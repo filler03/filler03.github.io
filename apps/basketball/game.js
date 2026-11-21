@@ -10,7 +10,8 @@ var GRAVITY = 0.55, AIR = 0.997, FRICTION = 0.98;
 var STEP = 1 / 60;
 var MAX_SHOT_SPEED = 60;
 var BALL_SEND_MS = 16;
-var COLORS = { 1: '#ff6b6b', 2: '#4a9eff' };
+var MAX_PLAYERS = 4;
+var COLORS = { 1: '#ff6b6b', 2: '#4a9eff', 3: '#46d17f', 4: '#c07bff' };
 var DEFAULTS = { speed: 1.1, shotClock: 10, halfLength: 60, bounce: 0.7 };
 
 var FRENZY_DEFAULTS = { speed: 1.1, halfLength: 60, bounce: 0.7, balls: 6, pointsPer: 5, bonusSecs: 10, scoreMode: 'own' };
@@ -56,14 +57,37 @@ function sanitizeOptions(o) {
   };
 }
 
+// Accepts either an array of names (seat order, holes allowed) or a map keyed
+// by player number. Returns the player numbers that are actually seated.
+function playerNumbersFrom(names) {
+  var out = [];
+  if (Array.isArray(names)) {
+    for (var i = 0; i < Math.min(names.length, MAX_PLAYERS); i++) if (names[i]) out.push(i + 1);
+  } else if (names && typeof names === 'object') {
+    for (var k = 1; k <= MAX_PLAYERS; k++) if (names[k]) out.push(k);
+  }
+  return out;
+}
+
 class Match {
-  constructor(options, name1, name2, send, onEnd) {
+  constructor(options, names, send, onEnd) {
     this.send = send;
     this.onEnd = onEnd || null;
     this.options = sanitizeOptions(options);
     this.mode = this.options.mode;
-    this.names = { 1: name1 || 'Player 1', 2: name2 || 'Player 2' };
-    this.connected = { 1: true, 2: true };
+    this.names = {};
+    this.order = playerNumbersFrom(names);
+    for (var i = 0; i < this.order.length; i++) {
+      var p = this.order[i];
+      this.names[p] = Array.isArray(names) ? names[p - 1] : names[p];
+    }
+    if (this.order.length < 2) {
+      this.order = [1, 2];
+      this.names = { 1: this.names[1] || 'Player 1', 2: this.names[2] || 'Player 2' };
+    }
+    this.n = this.order.length;
+    this.connected = {};
+    for (var j = 0; j < this.order.length; j++) this.connected[this.order[j]] = true;
     this.lastBallSent = 0;
     this.lastHeartbeat = 0;
     this._timers = [];
@@ -71,11 +95,17 @@ class Match {
     this.reset();
   }
 
+  _newPlayers() {
+    var p = {};
+    for (var i = 0; i < this.order.length; i++) p[this.order[i]] = { score: 0, shots: 0, made: 0, turnovers: 0 };
+    return p;
+  }
+
   reset() {
     if (this.mode === 'frenzy') { this.resetFrenzy(); return; }
     this.phase = 'playing';
-    this.players = { 1: { score: 0, shots: 0, made: 0, turnovers: 0 }, 2: { score: 0, shots: 0, made: 0, turnovers: 0 } };
-    this.currentPlayer = 1; this.half = 1; this.sidesSwapped = false;
+    this.players = this._newPlayers();
+    this.currentPlayer = this.order[0]; this.half = 1; this.sidesSwapped = false;
     this.shotClock = this.options.shotClock; this.gameTimer = this.options.halfLength;
     this.initialDrop = true; this.waitingForNextTurn = false; this.shotClockActive = false;
     this.scoredThisShot = false; this.wentThroughBelow = false; this.shotOriginX = WORLD_W / 2; this.lastBallY = 0;
@@ -101,13 +131,13 @@ class Match {
   start() {
     if (this.mode === 'frenzy') return this.startFrenzy();
     this.reset(); this.dropBall();
-    this.send({ t: 'start', o: this.options, p1: this.names[1], p2: this.names[2] });
+    this.send({ t: 'start', o: this.options, names: this.names, n: this.n });
     this.sendState(); this.sendBall(true);
   }
   rematch() {
     if (this.mode === 'frenzy') return this.startFrenzy();
     this.reset(); this.dropBall();
-    this.send({ t: 'start', o: this.options, p1: this.names[1], p2: this.names[2] });
+    this.send({ t: 'start', o: this.options, names: this.names, n: this.n });
     this.sendState(); this.sendBall(true);
   }
   onDisconnect(role) { this.connected[role] = false; }
@@ -117,13 +147,13 @@ class Match {
   }
   resyncPayload() {
     if (this.mode === 'frenzy') {
-      return { t: 'resync', o: this.options, p1: this.names[1], p2: this.names[2], st: this.stateObj(), balls: this.ballsArray() };
+      return { t: 'resync', o: this.options, names: this.names, n: this.n, st: this.stateObj(), balls: this.ballsArray() };
     }
     var b = this.ball;
-    return { t: 'resync', o: this.options, p1: this.names[1], p2: this.names[2], st: this.stateObj(), ball: { x: Math.round(b.x), y: Math.round(b.y), r: b.rot, g: b.grounded ? 1 : 0 } };
+    return { t: 'resync', o: this.options, names: this.names, n: this.n, st: this.stateObj(), ball: { x: Math.round(b.x), y: Math.round(b.y), r: b.rot, g: b.grounded ? 1 : 0 } };
   }
 
-  targetHoop(player) { return player === 1 ? 'right' : 'left'; }
+  targetHoop(player) { return this.order.indexOf(player) % 2 === 0 ? 'right' : 'left'; }
   isThree(x, side) {
     var tpr = WORLD_W / 3;
     if (side === 'left') return x > (hoopLeft.x + HOOP_W / 2) + tpr;
@@ -232,7 +262,8 @@ class Match {
   }
   switchTurn() {
     if (this.phase !== 'playing') return;
-    this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
+    var idx = this.order.indexOf(this.currentPlayer);
+    this.currentPlayer = this.order[(idx + 1) % this.order.length];
     this.scoredThisShot = false; this.waitingForNextTurn = false;
     this.shotClock = this.options.shotClock; this.lastClock = now(); this.shotClockActive = true;
     this.sendTurn(); this.sendState();
@@ -271,37 +302,42 @@ class Match {
   }
   secondHalf() {
     this.half = 2; this.phase = 'playing'; this.sidesSwapped = false;
-    this.gameTimer = this.options.halfLength; this.currentPlayer = 2;
+    this.gameTimer = this.options.halfLength; this.currentPlayer = this.order[1] || this.order[0];
     this.initialDrop = true; this.waitingForNextTurn = false; this.shotClockActive = false;
     this.dropBall();
     this.sendPhase('second'); this.sendState(); this.sendBall(true);
   }
   gameOver() {
     this.phase = 'gameover'; this.shotClockActive = false;
-    var s1 = this.players[1].score, s2 = this.players[2].score;
-    // Server-authoritative final result on the game-over message so the ended
-    // screen is always correct even if a state update was missed.
-    // winner: 0 = draw, otherwise the seat number (1 or 2).
-    var winner = (s1 === s2) ? 0 : (s1 > s2 ? 1 : 2);
+    var scores = this.scoreArray();
+    var best = -1, bestCount = 0, bestPlayer = 0;
+    for (var i = 0; i < this.order.length; i++) {
+      var p = this.order[i], s = scores[p];
+      if (s > best) { best = s; bestCount = 1; bestPlayer = p; }
+      else if (s === best) { bestCount++; }
+    }
+    // winner: 0 = draw, otherwise the seat number (1..4).
+    var winner = bestCount === 1 ? bestPlayer : 0;
     var winnerName = winner === 0 ? null : this.names[winner];
     this.send({
       t: 'phase', ph: 'gameover',
       gt: this.gameTimer,
-      s1: s1, s2: s2,
-      p1: this.names[1], p2: this.names[2],
+      s: scores,
+      names: this.names, n: this.n,
       winner: winner, winnerName: winnerName
     });
-    var self = this; setTimeout(function () { if (self.onEnd) self.onEnd(); }, 0);
+    var result = { mode: this.mode, n: this.n, winner: winner, scores: scores };
+    var self = this; setTimeout(function () { if (self.onEnd) self.onEnd(result); }, 0);
   }
 
   // ---- Frenzy mode ----
   resetFrenzy() {
     this.phase = 'playing';
-    this.players = { 1: { score: 0, shots: 0, made: 0, turnovers: 0 }, 2: { score: 0, shots: 0, made: 0, turnovers: 0 } };
+    this.players = this._newPlayers();
     this.gameTimer = this.options.halfLength;
     this.started = false;
-    this.held = { 1: -1, 2: -1 };
-    this.heldSince = { 1: 0, 2: 0 };
+    this.held = {}; this.heldSince = {};
+    for (var i = 0; i < this.order.length; i++) { this.held[this.order[i]] = -1; this.heldSince[this.order[i]] = 0; }
     this.bonusCount = 0;
     this.acc = 0; this.lastGameClock = 0;
     this._lastBallsStr = '';
@@ -318,12 +354,18 @@ class Match {
   startFrenzy() {
     this.reset();
     this.started = true; this.lastGameClock = now();
-    this.send({ t: 'start', o: this.options, p1: this.names[1], p2: this.names[2] });
+    this.send({ t: 'start', o: this.options, names: this.names, n: this.n });
     this.sendState(); this.sendBalls(true);
   }
 
-  heldByOf(i) { return this.held[1] === i ? 1 : (this.held[2] === i ? 2 : 0); }
-  targetHoopFrenzy(player) { return player === 1 ? 'right' : 'left'; }
+  heldByOf(i) {
+    for (var k = 0; k < this.order.length; k++) {
+      var p = this.order[k];
+      if (this.held[p] === i) return p;
+    }
+    return 0;
+  }
+  targetHoopFrenzy(player) { return this.order.indexOf(player) % 2 === 0 ? 'right' : 'left'; }
   // Grabbable doesn't require the ball to be fully at rest -- just resting on
   // (or very near) the floor and slow enough that snatching it feels fair
   // rather than plucking it out of a fast bounce.
@@ -357,6 +399,7 @@ class Match {
 
   release(player, i) {
     if (this.mode !== 'frenzy') return;
+    if (!(player in this.held)) return;
     var held = this.held[player];
     if (held < 0) return;
     if (i != null && Number(i) !== held) return;
@@ -387,7 +430,8 @@ class Match {
   stepFrenzy(dtMs) {
     if (this._destroyed || this.phase !== 'playing') return;
     var t = now();
-    for (var pl = 1; pl <= 2; pl++) {
+    for (var oi = 0; oi < this.order.length; oi++) {
+      var pl = this.order[oi];
       if (this.held[pl] >= 0 && t - this.heldSince[pl] > MAX_HOLD_MS) this.release(pl, this.held[pl]);
     }
     this.acc += Math.min(dtMs / 1000, 0.1);
@@ -501,7 +545,8 @@ class Match {
   }
 
   onScoreFrenzy() {
-    var total = this.players[1].score + this.players[2].score;
+    var total = 0;
+    for (var i = 0; i < this.order.length; i++) total += this.players[this.order[i]].score;
     var reached = Math.floor(total / this.options.pointsPer);
     if (reached > this.bonusCount) {
       var add = (reached - this.bonusCount) * this.options.bonusSecs;
@@ -514,7 +559,10 @@ class Match {
   updateClocksFrenzy() {
     if (this.phase !== 'playing') return;
     var t = now();
-    if (!this.started || !this.connected[1] || !this.connected[2]) { this.lastGameClock = t; return; }
+    if (!this.started) { this.lastGameClock = t; return; }
+    for (var i = 0; i < this.order.length; i++) {
+      if (!this.connected[this.order[i]]) { this.lastGameClock = t; return; }
+    }
     var el = (t - this.lastGameClock) / 1000;
     if (el >= 1) {
       this.gameTimer -= Math.floor(el); this.lastGameClock = t;
@@ -550,17 +598,24 @@ class Match {
     if (contact) m.f = 1;
     this.send(m);
   }
+  scoreArray() {
+    var out = [];
+    for (var i = 0; i < this.order.length; i++) { var k = this.order[i]; out[k] = this.players[k].score; }
+    return out;
+  }
   stateObj() {
-    var p = this.players;
+    var p = this.players, s = [], h = [], m = [], o = [];
+    for (var i = 0; i < this.order.length; i++) {
+      var k = this.order[i];
+      s[k] = p[k].score; h[k] = p[k].shots; m[k] = p[k].made; o[k] = p[k].turnovers;
+    }
     if (this.mode === 'frenzy') {
       return {
-        md: 'frenzy', s1: p[1].score, s2: p[2].score, h1: p[1].shots, h2: p[2].shots,
-        m1: p[1].made, m2: p[2].made, gt: this.gameTimer, ph: this.phase, pp: this.options.pointsPer
+        md: 'frenzy', n: this.n, s: s, h: h, m: m, gt: this.gameTimer, ph: this.phase, pp: this.options.pointsPer
       };
     }
     return {
-      s1: p[1].score, s2: p[2].score, h1: p[1].shots, h2: p[2].shots,
-      m1: p[1].made, m2: p[2].made, o1: p[1].turnovers, o2: p[2].turnovers,
+      n: this.n, s: s, h: h, m: m, o: o,
       cp: this.currentPlayer, sc: this.shotClock, gt: this.gameTimer, hf: this.half,
       sw: this.sidesSwapped ? 1 : 0, gr: this.ball.grounded ? 1 : 0, wn: this.waitingForNextTurn ? 1 : 0, ph: this.phase
     };
@@ -570,4 +625,4 @@ class Match {
   sendPhase(ph) { this.send({ t: 'phase', ph: ph, cp: this.currentPlayer, gt: this.gameTimer, hf: this.half, sw: this.sidesSwapped ? 1 : 0 }); }
 }
 
-module.exports = { Match: Match, sanitizeOptions: sanitizeOptions };
+module.exports = { Match: Match, sanitizeOptions: sanitizeOptions, playerNumbersFrom: playerNumbersFrom, MAX_PLAYERS: MAX_PLAYERS };

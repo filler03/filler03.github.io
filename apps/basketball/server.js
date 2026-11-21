@@ -24,7 +24,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const rooms = new Rooms({
-  max: 2,
+  max: 4,
   graceMs: 120000, // hold the seat (and the paused match) for 2 min so a player can close the tab and reopen
   log: (...args) => console.log('[rooms]', ...args),
 });
@@ -72,7 +72,7 @@ const server = http.createServer((req, res) => {
   // Health check (works whether or not nginx strips the path prefix).
   if (pathname === '/health' || pathname.endsWith('/health')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.count(), uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, version: Rooms.VERSION, rooms: rooms.count(), uptime: Math.round(process.uptime()) }));
     return;
   }
 
@@ -129,6 +129,6 @@ const tick = setInterval(() => {
 if (tick.unref) tick.unref();
 
 server.listen(PORT, HOST, () => {
-  console.log('Basketball multiplayer server listening on ' + HOST + ':' + PORT);
+  console.log('Basketball multiplayer server listening on ' + HOST + ':' + PORT + ' (version ' + Rooms.VERSION + ')');
   console.log('Serving ' + PUBLIC_DIR);
 });

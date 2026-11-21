@@ -16,9 +16,9 @@ Both apps follow the same pattern:
 
 ## Basketball (`apps/basketball/`) — Port 3100
 
-Two game modes:
-- **Duel** — turn-based: players alternate shots with a shot clock and timed halves
-- **Frenzy** — simultaneous: both players shoot at once over a shared pool of balls (2–10), with bonus time for scoring
+Two game modes (rooms seat up to 4 players; once everyone is ready the host presses Start):
+- **Duel** — turn-based: players take turns in seat order with a shot clock and timed halves
+- **Frenzy** — simultaneous: everyone shoots at once over a shared pool of balls (2–10), with bonus time for scoring
 
 ### Files
 

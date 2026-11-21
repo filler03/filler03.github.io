@@ -19,7 +19,7 @@ A GitHub Pages site (`filler03.github.io`) plus two companion Node.js multiplaye
 │   └── tools/               ← Standalone utility apps
 │
 ├── apps/                    ← Multiplayer game servers (Node.js, run on VPS)
-│   ├── basketball/          ← 🏀 2-player multiplayer (port 3100)
+│   ├── basketball/          ← 🏀 2–4 player multiplayer (port 3100)
 │   └── soccer/              ← ⚽ 2-player multiplayer (port 3200)
 │
 ├── PATCH_NOTES.md           ← Changelog for multiplayer game-over bug fixes

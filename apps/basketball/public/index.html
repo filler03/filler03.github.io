@@ -18,6 +18,8 @@
     --amber-dim: #b98a1f;
     --p1: #ff6b6b;
     --p2: #4a9eff;
+    --p3: #46d17f;
+    --p4: #c07bff;
     --ink: #eaf1f8;
     --muted: rgba(234,241,248,0.55);
     --glass: rgba(255,255,255,0.06);
@@ -51,7 +53,7 @@
     background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03));
     border: 1px solid var(--glass-line);
     border-radius: 20px;
-    padding: 22px 22px 20px;
+    padding: 16px 18px 14px;
     box-shadow: 0 24px 60px rgba(0,0,0,0.5);
   }
   .eyebrow {
@@ -62,7 +64,7 @@
     margin: 0 0 4px; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -0.5px;
   }
   h1.title .ball { filter: drop-shadow(0 3px 8px rgba(255,140,50,0.4)); }
-  .sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
   label.field { display: block; margin: 0 0 14px; }
   label.field .lab { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; display: block; }
   input.txt {
@@ -85,12 +87,14 @@
   }
   .mini-btn:active { transform: scale(0.97); }
   .btn {
-    width: 100%; padding: 15px; margin-top: 8px; border: none; border-radius: 14px; cursor: pointer;
+    width: 100%; padding: 13px; margin-top: 8px; border: none; border-radius: 14px; cursor: pointer;
     font-size: 17px; font-weight: 800; letter-spacing: 0.02em; font-family: inherit;
     background: linear-gradient(135deg, #ff8c42, #ff6b35); color: #1a0c04;
     box-shadow: 0 10px 24px rgba(255,107,53,0.32);
   }
   .btn:active { transform: translateY(1px); }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row .btn { flex: 1; min-width: 0; margin-top: 8px; }
   .btn.ghost { background: transparent; color: var(--muted); box-shadow: none; border: 1px solid var(--glass-line); }
   .btn.secondary { background: linear-gradient(135deg, #4a9eff, #2a7ed8); color: #04121f; box-shadow: 0 10px 24px rgba(42,126,216,0.3); }
   .err { color: var(--danger); font-size: 13px; min-height: 18px; margin: 10px 2px 0; text-align: center; }
@@ -98,14 +102,28 @@
   .back-link { display: inline-block; margin-top: 16px; color: var(--muted); font-size: 12.5px; letter-spacing: .04em; text-decoration: none; border-bottom: 1px solid transparent; transition: color .2s ease, border-color .2s ease; }
   .back-link:hover { color: var(--amber); border-bottom-color: var(--line); }
   .code-badge {
-    margin: 4px auto 18px; text-align: center;
+    margin: 2px auto 12px; text-align: center;
     font-family: "SFMono-Regular", ui-monospace, "Courier New", monospace;
-    font-size: 44px; font-weight: 800; letter-spacing: 0.28em; color: var(--amber);
+    font-size: 38px; font-weight: 800; letter-spacing: 0.28em; color: var(--amber);
     text-shadow: 0 0 18px rgba(255,204,51,0.5); padding-left: 0.28em;
   }
+  #waitStatus { margin: 6px 0 2px; }
   .waiting-dots::after { content: ""; animation: dots 1.4s steps(4, end) infinite; }
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
   .settings { margin: 6px 0 4px; }
+  details.rules {
+    margin: 8px 0 6px; border: 1px solid var(--glass-line); border-radius: 12px;
+    background: rgba(0,0,0,0.20); overflow: hidden;
+  }
+  details.rules summary {
+    list-style: none; cursor: pointer; padding: 9px 12px; font-size: 12.5px; font-weight: 700;
+    color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  details.rules summary::-webkit-details-marker { display: none; }
+  details.rules summary::after { content: "\25B8"; color: var(--amber); font-size: 13px; }
+  details.rules[open] summary { border-bottom: 1px solid var(--glass-line); }
+  details.rules[open] summary::after { content: "\25BE"; }
+  details.rules #hostSettings { padding: 2px 12px 10px; }
   .set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0; }
   .set-row .name { font-size: 13.5px; color: var(--ink); }
   .set-row .val { font-size: 13px; color: var(--amber); font-variant-numeric: tabular-nums; min-width: 54px; text-align: right; }
@@ -113,13 +131,13 @@
   .seg button { background: transparent; color: var(--muted); border: none; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; -webkit-appearance: none; }
   .seg button.on { background: var(--amber); color: #1a1205; }
   .set-row.mode-row { margin-bottom: 16px; }
-  .ready-block { margin: 16px 0 12px; }
-  .ready-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,0.05); margin: 7px 0; }
+  .ready-block { margin: 10px 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .ready-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 9px; background: rgba(255,255,255,0.05); margin: 0; min-width: 0; }
   .ready-row.me { outline: 1px solid rgba(255,255,255,0.20); }
   .ready-row .rr-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.25); flex: none; }
   .ready-row.on .rr-dot { background: #3ddc84; box-shadow: 0 0 8px rgba(61,220,132,0.8); }
-  .ready-row .rr-name { flex: 1; font-size: 14px; color: var(--ink); text-align: left; }
-  .ready-row .rr-state { font-size: 12.5px; color: var(--muted); }
+  .ready-row .rr-name { flex: 1; min-width: 0; font-size: 13px; color: var(--ink); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ready-row .rr-state { flex: none; font-size: 11.5px; color: var(--muted); }
   .ready-row.on .rr-state { color: #3ddc84; font-weight: 600; }
   input[type=range] { -webkit-appearance: none; appearance: none; width: 150px; height: 4px; border-radius: 4px; background: rgba(255,255,255,0.18); outline: none; }
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--amber); cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
@@ -128,28 +146,31 @@
   /* ---------- in-game HUD ---------- */
   #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
   #topbar {
-    position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px;
-    display: flex; align-items: stretch; gap: 8px;
+    position: absolute; top: max(6px, env(safe-area-inset-top)); left: 8px; right: 8px;
+    display: flex; align-items: center; gap: 6px;
   }
+  .stack { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
   .pcard {
-    flex: 1; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 14px;
-    padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; transition: box-shadow 0.2s, border-color 0.2s;
+    width: 100%; min-width: 0; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 10px;
+    padding: 4px 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    transition: box-shadow 0.2s, border-color 0.2s;
   }
-  .pcard.p2 { align-items: flex-end; text-align: right; }
-  .pcard .pname { font-size: 12px; color: var(--muted); font-weight: 600; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pcard .pscore { font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-  .pcard.active { border-color: currentColor; box-shadow: 0 0 0 1px currentColor, 0 0 22px -4px currentColor; }
+  .pcard .pname { font-size: 10.5px; color: var(--muted); font-weight: 600; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcard .pscore { font-size: 20px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .pcard.active { border-color: currentColor; box-shadow: 0 0 0 1px currentColor, 0 0 18px -6px currentColor; }
   .pcard.you .pname::after { content: " (you)"; color: var(--amber); font-weight: 700; }
   #p1card { color: var(--p1); }
   #p2card { color: var(--p2); }
-  #p1card .pscore, #p2card .pscore { color: var(--ink); }
+  #p3card { color: var(--p3); }
+  #p4card { color: var(--p4); }
+  #p1card .pscore, #p2card .pscore, #p3card .pscore, #p4card .pscore { color: var(--ink); }
   #center {
-    flex: 0 0 auto; min-width: 96px; background: var(--glass); border: 1px solid var(--glass-line);
-    border-radius: 14px; padding: 6px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    flex: 0 0 auto; min-width: 88px; background: var(--glass); border: 1px solid var(--glass-line);
+    border-radius: 12px; padding: 4px 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   }
-  #gtimer { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-  #half { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-  #shotclock { font-size: 13px; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; min-height: 16px; }
+  #gtimer { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+  #half { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  #shotclock { font-size: 12px; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; min-height: 14px; }
   #shotclock.warn { color: var(--danger); }
   #turnhint {
     position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
@@ -179,6 +200,17 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .waiting-dots::after, #pill.warn .dot { animation: none; }
+  }
+  /* Short landscape phones: keep the ready button on screen without scrolling. */
+  @media (max-height: 430px) {
+    .card { padding: 12px 16px 12px; }
+    h1.title { font-size: 30px; }
+    .sub { margin-bottom: 10px; font-size: 13px; }
+    .code-badge { font-size: 30px; margin: 0 auto 8px; }
+    #waitStatus { margin: 4px 0 0; }
+    .ready-block { margin: 6px 0 4px; }
+    .ready-row { padding: 5px 9px; }
+    .btn { padding: 10px; margin-top: 5px; }
   }
   #leaveBtn {
     position: absolute;
@@ -217,9 +249,15 @@
 <canvas id="game"></canvas>
 <div id="hud">
   <div id="topbar">
-    <div class="pcard p1" id="p1card"><span class="pname" id="p1name">Player 1</span><span class="pscore" id="p1score">0</span></div>
+    <div class="stack" id="leftStack">
+      <div class="pcard p1" id="p1card"><span class="pname" id="p1name">Player 1</span><span class="pscore" id="p1score">0</span></div>
+      <div class="pcard p3" id="p3card"><span class="pname" id="p3name">Player 3</span><span class="pscore" id="p3score">0</span></div>
+    </div>
     <div id="center"><div id="gtimer">1:00</div><div id="half">1st</div><div id="shotclock"></div></div>
-    <div class="pcard p2" id="p2card"><span class="pname" id="p2name">Player 2</span><span class="pscore" id="p2score">0</span></div>
+    <div class="stack" id="rightStack">
+      <div class="pcard p2" id="p2card"><span class="pname" id="p2name">Player 2</span><span class="pscore" id="p2score">0</span></div>
+      <div class="pcard p4" id="p4card"><span class="pname" id="p4name">Player 4</span><span class="pscore" id="p4score">0</span></div>
+    </div>
   </div>
   <div id="turnhint"></div>
   <button id="leaveBtn" type="button">Leave</button>
@@ -229,7 +267,7 @@
   <div class="card">
     <p class="eyebrow">Multiplayer</p>
     <h1 class="title"><span class="ball">🏀</span> Basketball</h1>
-    <p class="sub">Pick a code, share it with a friend. When you both enter the same code, the game starts.</p>
+    <p class="sub">Pick a code and share it. Up to four players can join the same code — when everyone is ready, the game starts.</p>
     <label class="field"><span class="lab">Your name</span><input class="txt" id="nameInput" maxlength="20" placeholder="e.g. Malachi" autocomplete="off" /></label>
     <label class="field"><span class="lab">Room code</span>
       <div class="code-row">
@@ -239,7 +277,7 @@
     </label>
     <button class="btn" id="playBtn" type="button">Play</button>
     <div class="err" id="menuErr"></div>
-    <p class="how">One taps <b>Play</b> to host and set the rules; the other enters the same code to join. Pick <b>Duel</b> (take turns) or <b>Frenzy</b> (both shoot at once with a pile of balls). Swipe on the court to shoot.</p>
+    <p class="how">One taps <b>Play</b> to host and set the rules; up to three others enter the same code to join. Pick <b>Duel</b> (take turns) or <b>Frenzy</b> (everyone shoots at once with a pile of balls). Swipe on the court to shoot.</p>
     <p class="how" id="iosHint" style="display:none">iPhone browsers can't go fullscreen. For an app-like fullscreen: open this in <b>Safari</b> → Share → <b>Add to Home Screen</b>, then launch it from the home screen.</p>
     <div style="text-align:center"><a class="back-link" href="/">← Back to site</a></div>
   </div>
@@ -248,36 +286,38 @@
   <div class="card">
     <p class="eyebrow" id="waitEyebrow">Waiting</p>
     <h1 class="title" style="font-size:30px" id="waitTitle">Share this code</h1>
-    <p class="sub" id="waitSub">Your friend enters this exact code to join you.</p>
+    <p class="sub" id="waitSub">Up to three friends can enter this exact code to join you.</p>
     <div class="code-badge" id="waitCode">----</div>
-    <div class="settings" id="hostSettings">
-      <div class="set-row mode-row"><span class="name">Mode</span>
-        <span class="seg" id="segMode">
-          <button type="button" data-mode="duel">Duel</button>
-          <button type="button" data-mode="frenzy">Frenzy</button>
-        </span>
+    <details class="rules" id="rulesDetails">
+      <summary id="rulesSummary">Game rules</summary>
+      <div id="hostSettings">
+        <div class="set-row mode-row"><span class="name">Mode</span>
+          <span class="seg" id="segMode">
+            <button type="button" data-mode="duel">Duel</button>
+            <button type="button" data-mode="frenzy">Frenzy</button>
+          </span>
+        </div>
+        <div class="set-row"><span class="name">Game speed</span><input type="range" id="sSpeed" min="0.6" max="1.8" step="0.1"><span class="val" id="vSpeed">1.1x</span></div>
+        <div class="set-row" id="rowClock"><span class="name">Shot clock</span><input type="range" id="sClock" min="5" max="24" step="1"><span class="val" id="vClock">10s</span></div>
+        <div class="set-row" id="rowBalls"><span class="name">Balls</span><input type="range" id="sBalls" min="2" max="10" step="2"><span class="val" id="vBalls">6</span></div>
+        <div class="set-row" id="rowPoints"><span class="name">Bonus every</span><input type="range" id="sPoints" min="2" max="20" step="1"><span class="val" id="vPoints">5 pts</span></div>
+        <div class="set-row" id="rowBonus"><span class="name">Bonus time</span><input type="range" id="sBonus" min="5" max="30" step="5"><span class="val" id="vBonus">+10s</span></div>
+        <div class="set-row" id="rowHalf"><span class="name" id="nameHalf">Half length</span><input type="range" id="sHalf" min="30" max="180" step="15"><span class="val" id="vHalf">1:00</span></div>
+        <div class="set-row"><span class="name">Ball bounce</span><input type="range" id="sBounce" min="0.4" max="0.85" step="0.05"><span class="val" id="vBounce">0.70</span></div>
+        <div class="set-row" id="rowScore"><span class="name">Score in</span>
+          <span class="seg" id="segScore">
+            <button type="button" data-score="own">Own hoop</button>
+            <button type="button" data-score="any">Either</button>
+          </span>
+        </div>
       </div>
-      <div class="set-row"><span class="name">Game speed</span><input type="range" id="sSpeed" min="0.6" max="1.8" step="0.1"><span class="val" id="vSpeed">1.1x</span></div>
-      <div class="set-row" id="rowClock"><span class="name">Shot clock</span><input type="range" id="sClock" min="5" max="24" step="1"><span class="val" id="vClock">10s</span></div>
-      <div class="set-row" id="rowBalls"><span class="name">Balls</span><input type="range" id="sBalls" min="2" max="10" step="2"><span class="val" id="vBalls">6</span></div>
-      <div class="set-row" id="rowPoints"><span class="name">Bonus every</span><input type="range" id="sPoints" min="2" max="20" step="1"><span class="val" id="vPoints">5 pts</span></div>
-      <div class="set-row" id="rowBonus"><span class="name">Bonus time</span><input type="range" id="sBonus" min="5" max="30" step="5"><span class="val" id="vBonus">+10s</span></div>
-      <div class="set-row" id="rowHalf"><span class="name" id="nameHalf">Half length</span><input type="range" id="sHalf" min="30" max="180" step="15"><span class="val" id="vHalf">1:00</span></div>
-      <div class="set-row"><span class="name">Ball bounce</span><input type="range" id="sBounce" min="0.4" max="0.85" step="0.05"><span class="val" id="vBounce">0.70</span></div>
-      <div class="set-row" id="rowScore"><span class="name">Score in</span>
-        <span class="seg" id="segScore">
-          <button type="button" data-score="own">Own hoop</button>
-          <button type="button" data-score="any">Either</button>
-        </span>
-      </div>
-      <div class="divider"></div>
-    </div>
+    </details>
     <p class="sub" id="waitStatus"><span class="waiting-dots">Waiting for opponent</span></p>
-    <div class="ready-block" id="readyBlock">
-      <div class="ready-row" id="rRow1"><span class="rr-dot"></span><span class="rr-name" id="rName1">Player 1</span><span class="rr-state" id="rState1"></span></div>
-      <div class="ready-row" id="rRow2"><span class="rr-dot"></span><span class="rr-name" id="rName2">Player 2</span><span class="rr-state" id="rState2"></span></div>
+    <div class="ready-block" id="readyBlock"></div>
+    <div class="btn-row">
+      <button class="btn" id="readyBtn" type="button">I&rsquo;m ready</button>
+      <button class="btn secondary" id="startBtn" type="button" style="display:none">Start game</button>
     </div>
-    <button class="btn" id="readyBtn" type="button">I&rsquo;m ready</button>
     <button class="btn ghost" id="cancelBtn" type="button">Cancel</button>
   </div>
 </div>
@@ -310,7 +350,7 @@
 <div class="overlay hidden" id="confirmLeave">
   <div class="card" style="text-align:center">
     <h1 class="title" style="font-size:24px">Leave the game?</h1>
-    <p class="sub" style="margin-bottom:18px">Your opponent will be sent back to the menu.</p>
+    <p class="sub" style="margin-bottom:18px">Everyone in the match will be sent back to the menu.</p>
     <button class="btn" id="confirmLeaveYes" type="button" style="background:linear-gradient(135deg,#ff5b5b,#c62828);color:#fff;box-shadow:0 10px 24px rgba(198,40,40,0.32)">Leave game</button>
     <button class="btn ghost" id="confirmLeaveNo" type="button">Keep playing</button>
   </div>
@@ -332,18 +372,19 @@ var BALL_R = 18, HOOP_W = 60, RIM_R = 5, NET_H = 30;
 var GRAVITY = 0.55, AIR = 0.997, FRICTION = 0.98;
 var STEP = 1 / 60;
 var MAX_SHOT_SPEED = 60;
-var COLORS = { 1: '#ff6b6b', 2: '#4a9eff' };
+var COLORS = { 1: '#ff6b6b', 2: '#4a9eff', 3: '#46d17f', 4: '#c07bff' };
 var DEFAULTS = { speed: 1.1, shotClock: 10, halfLength: 60, bounce: 0.7 };
 var FRENZY_DEFAULTS = { balls: 6, pointsPer: 5, bonusSecs: 10, scoreMode: 'own' };
 var GRAB_R = 70;
 var hoopLeft = { x: 15, y: WORLD_H * 0.4, side: 'left' };
 var hoopRight = { x: WORLD_W - 15, y: WORLD_H * 0.4, side: 'right' };
+var CLIENT_VERSION = 'bmp-4p-2';
 var net = {
-  ws: null, role: 0, code: '', token: '', name: '', opponent: '',
+  ws: null, role: 0, hostRole: 0, code: '', token: '', name: '', opponent: '', serverVersion: '', updateRequired: false,
   connected: false, reconnecting: false, retries: 0, manualClose: false, ended: false
 };
-var lobby = { p1: null, p2: null, r1: false, r2: false };
-function isHost() { return net.role === 1; }
+var lobby = { p: [], n: 0, max: 4, host: 0 };
+function isHost() { return net.role === (net.hostRole || 1); }
 var G = null;
 var particles = [], popups = [];
 var turnover = { active: false, start: 0, player: 1 };
@@ -353,14 +394,44 @@ var lastHeartbeat = 0;
 function now() { return Date.now(); }
 function formatTime(s) { s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60); var r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
 function clampSpeed(vx, vy) { var sp = Math.hypot(vx, vy); if (sp > MAX_SHOT_SPEED) { vx = vx * MAX_SHOT_SPEED / sp; vy = vy * MAX_SHOT_SPEED / sp; } return [vx, vy]; }
-function newGame(options, p1, p2) {
+function namesFromMsg(m) {
+  var out = {}, src = m && m.names;
+  if (src) { for (var k = 1; k <= 4; k++) if (src[k]) out[k] = String(src[k]); }
+  else {
+    if (m && m.p1) out[1] = m.p1;
+    if (m && m.p2) out[2] = m.p2;
+  }
+  if (!Object.keys(out).length) { out[1] = 'Player 1'; out[2] = 'Player 2'; }
+  return out;
+}
+function playerNums(g) {
+  var out = [];
+  for (var k = 1; k <= 4; k++) if (g && g.names[k]) out.push(k);
+  return out;
+}
+// The server now sends a seat array (`p`); accept the older two-player
+// (`p1`/`p2`/`r1`/`r2`) shape too so a rolling deploy can't leave the ready
+// lobby stuck with blank rows.
+function normalizeLobby(m) {
+  var p = [];
+  if (m && Array.isArray(m.p)) p = m.p;
+  else if (m) {
+    p[0] = m.p1 ? { name: m.p1, ready: !!m.r1 } : null;
+    p[1] = m.p2 ? { name: m.p2, ready: !!m.r2 } : null;
+  }
+  return { p: p, n: (m && m.n) || p.filter(Boolean).length, max: (m && m.max) || 4, host: (m && m.host) || 0 };
+}
+function newGame(options, names) {
   var mode = (options && options.mode === 'frenzy') ? 'frenzy' : 'duel';
+  names = names || { 1: 'Player 1', 2: 'Player 2' };
+  var players = {};
+  for (var pk = 1; pk <= 4; pk++) if (names[pk]) players[pk] = { score: 0, shots: 0, made: 0, turnovers: 0 };
   var g = {
     mode: mode,
     phase: 'playing',
     options: options,
-    names: { 1: p1 || 'Player 1', 2: p2 || 'Player 2' },
-    players: { 1: { score: 0, shots: 0, made: 0, turnovers: 0 }, 2: { score: 0, shots: 0, made: 0, turnovers: 0 } },
+    names: names,
+    players: players,
     gameTimer: options.halfLength,
     pausedByPeer: false,
     lastClock: 0, lastGameClock: 0,
@@ -372,7 +443,7 @@ function newGame(options, p1, p2) {
     g.pointsPer = options.pointsPer;
     g._gotBalls = false;
   } else {
-    g.currentPlayer = 1; g.half = 1; g.sidesSwapped = false;
+    g.currentPlayer = playerNums(g)[0] || 1; g.half = 1; g.sidesSwapped = false;
     g.shotClock = options.shotClock;
     g.initialDrop = true; g.waitingForNextTurn = false; g.shotClockActive = false;
     g.scoredThisShot = false; g.wentThroughBelow = false; g.shotOriginX = WORLD_W / 2; g.lastBallY = 0;
@@ -381,7 +452,7 @@ function newGame(options, p1, p2) {
   }
   return g;
 }
-function targetHoop(player) { return player === 1 ? 'right' : 'left'; }
+function targetHoop(player) { return player % 2 === 1 ? 'right' : 'left'; }
 function isThree(x, side) {
   var tpr = WORLD_W / 3;
   if (side === 'left') return x > (hoopLeft.x + HOOP_W / 2) + tpr;
@@ -398,6 +469,20 @@ function wsUrl() {
   return proto + '//' + location.host + dir + 'ws';
 }
 function send(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(o)); }
+// Lightweight client-side telemetry so a bad join/start shows up in the server
+// log even when the browser console isn't available. The server sanitizes and
+// rate-limits these entries.
+function diag(ev, extra) {
+  if (!net.ws || net.ws.readyState !== 1 || !net.code) return;
+  var m = { t: 'diag', ev: ev };
+  if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) m[k] = extra[k];
+  try { net.ws.send(JSON.stringify(m)); } catch (e) {}
+}
+window.addEventListener('error', function (e) { diag('js-error', { err: (e && e.message) || 'error' }); });
+window.addEventListener('unhandledrejection', function (e) {
+  var r = e && e.reason;
+  diag('js-reject', { err: (r && r.message) || r || 'rejection' });
+});
 function connect(onOpen) {
   var ws;
   try { ws = new WebSocket(wsUrl()); }
@@ -416,11 +501,15 @@ function handleControl(m) {
   switch (m.type) {
     case 'joined':
       net.role = m.role; net.token = m.token; net.code = m.roomCode;
+      net.hostRole = m.host || net.hostRole || m.role;
+      net.serverVersion = m.v || '';
       if (m.opponent) net.opponent = m.opponent;
       net.connecting = false;
       saveSession();
+      if (m.v && m.v !== CLIENT_VERSION) { diag('version-mismatch', { v: CLIENT_VERSION, sv: m.v }); showUpdate(); return; }
+      diag('joined', { role: net.role, host: net.hostRole, v: CLIENT_VERSION, sv: net.serverVersion, st: net.reconnecting ? 'reconnect' : 'new' });
       if (net.reconnecting) { handleReconnected(m); return; }
-      if (m.role === 1) { showWaiting(true); sendSetup(); }
+      if (isHost()) { showWaiting(true); sendSetup(); }
       else { showWaiting(false); waitForStart(); }
       break;
     case 'peer-joined':
@@ -430,12 +519,18 @@ function handleControl(m) {
     case 'peer-disconnected': onPeerDropped(); break;
     case 'peer-reconnected': onPeerBack(m); break;
     case 'peer-left': onPeerLeftForGood(); break;
-    case 'lobby': lobby = m; updateReadyUI(); break;
+    case 'lobby':
+      lobby = normalizeLobby(m);
+      updateReadyUI();
+      diag('lobby', { n: lobby.n, host: lobby.host, st: (lobby.p || []).filter(Boolean).map(function (x) { return x.ready ? '1' : '0'; }).join('') });
+      break;
     case 'room-full':
-      showMenuError('That room already has two players. Try another code.');
+      diag('room-full', { reason: 'full-or-live' });
+      showMenuError('That room is full or already in progress. Try another code.');
       closeSocket();
       break;
     case 'error':
+      diag('join-error', { reason: m.reason || 'unknown' });
       showMenuError(m.reason || 'Could not join. Try again.');
       closeSocket();
       break;
@@ -629,15 +724,18 @@ canvas.addEventListener('touchmove', onDrag, { passive: false });
 canvas.addEventListener('touchend', onUp, { passive: false });
 canvas.addEventListener('touchcancel', cancelDrag);
 function joinerStart(m) {
-  G = newGame(m.o, m.p1, m.p2);
+  G = newGame(m.o, namesFromMsg(m));
   particles = []; popups = []; turnover.active = false;
   if (G.mode !== 'frenzy') { G.ball.grounded = false; G.ball.y = -BALL_R; }
   hideOverlays(); showGameUI(); setPill(false);
   acquireWakeLock();
+  diag('match-start', { mode: G.mode, role: net.role, n: playerNums(G).length });
 }
 function joinerResync(m) {
-  if (!G) G = newGame(m.o, m.p1, m.p2);
-  G.options = m.o; G.names = { 1: m.p1, 2: m.p2 };
+  var names = namesFromMsg(m);
+  if (!G) G = newGame(m.o, names);
+  G.options = m.o; G.names = names;
+  for (var pk = 1; pk <= 4; pk++) if (names[pk] && !G.players[pk]) G.players[pk] = { score: 0, shots: 0, made: 0, turnovers: 0 };
   applyStateObj(m.st);
   if (G.mode === 'frenzy') {
     if (m.balls) { G.balls = []; setBalls({ b: m.balls }); }
@@ -653,12 +751,21 @@ function joinerResync(m) {
 function applyStateObj(s) {
   if (!G || !s) return;
   var p = G.players;
-  p[1].score = s.s1; p[2].score = s.s2; p[1].shots = s.h1; p[2].shots = s.h2;
-  p[1].made = s.m1; p[2].made = s.m2;
+  if (s.s) {
+    for (var k = 1; k <= 4; k++) {
+      if (!p[k]) continue;
+      p[k].score = s.s[k] || 0;
+      p[k].shots = (s.h && s.h[k]) || 0;
+      p[k].made = (s.m && s.m[k]) || 0;
+      if (s.o) p[k].turnovers = s.o[k] || 0;
+    }
+  } else {
+    if (p[1]) { p[1].score = s.s1; p[1].shots = s.h1; p[1].made = s.m1; if (s.o1 != null) p[1].turnovers = s.o1; }
+    if (p[2]) { p[2].score = s.s2; p[2].shots = s.h2; p[2].made = s.m2; if (s.o2 != null) p[2].turnovers = s.o2; }
+  }
   G.gameTimer = s.gt;
   if (s.ph) G.phase = s.ph;
   if (G.mode === 'frenzy' || s.md === 'frenzy') { if (s.pp != null) G.pointsPer = s.pp; return; }
-  p[1].turnovers = s.o1; p[2].turnovers = s.o2;
   G.currentPlayer = s.cp; G.shotClock = s.sc; G.half = s.hf;
   G.sidesSwapped = !!s.sw; G.ball.grounded = !!s.gr; G.waitingForNextTurn = !!s.wn;
 }
@@ -715,14 +822,28 @@ function applyPhase(m) {
     G.phase = 'playing'; particles = []; popups = []; G._gotBall = false; hideHalftime(); showGameUI();
   } else if (m.ph === 'gameover') {
     // Prefer the authoritative fields on the game-over payload (server sends the
-    // definitive final score, names, and winner). Fall back to whatever local
+    // definitive final scores, names, and winner). Fall back to whatever local
     // state we happen to hold.
-    if (m.s1 != null) { G.players[1].score = m.s1; G.players[2].score = m.s2; }
-    if (m.p1) G.names[1] = m.p1;
-    if (m.p2) G.names[2] = m.p2;
+    if (m.s) {
+      for (var gk = 1; gk <= 4; gk++) {
+        if (!G.players[gk]) continue;
+        G.players[gk].score = m.s[gk] || 0;
+      }
+    } else if (m.s1 != null) {
+      if (G.players[1]) G.players[1].score = m.s1;
+      if (G.players[2]) G.players[2].score = m.s2;
+    }
+    if (m.names) {
+      for (var nk = 1; nk <= 4; nk++) {
+        if (!m.names[nk]) continue;
+        G.names[nk] = m.names[nk];
+        if (!G.players[nk]) G.players[nk] = { score: 0, shots: 0, made: 0, turnovers: 0 };
+      }
+    }
     if (m.winner != null) G._winner = m.winner;
     if (m.winnerName != null) G._winnerName = m.winnerName;
     G.phase = 'gameover';
+    diag('game-over', { winner: G._winner || 0, scores: playerNums(G).map(function (x) { return G.players[x].score; }).join(',') });
     showGameOver();
   }
 }
@@ -951,21 +1072,24 @@ function drawIdleCourt() {
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function resetPlayButton() { var b = $('playBtn'); b.textContent = 'Play'; b.disabled = false; }
 function updateHud() {
-  $('p1name').textContent = G.names[1];
-  $('p2name').textContent = G.names[2];
-  $('p1score').textContent = G.players[1].score;
-  $('p2score').textContent = G.players[2].score;
+  for (var k = 1; k <= 4; k++) {
+    var card = $('p' + k + 'card');
+    var seated = !!G.names[k];
+    card.style.display = seated ? 'flex' : 'none';
+    if (!seated) continue;
+    $('p' + k + 'name').textContent = G.names[k];
+    $('p' + k + 'score').textContent = G.players[k] ? G.players[k].score : 0;
+    card.classList.toggle('you', net.role === k);
+    var active = (G.mode === 'frenzy') ? (G.phase === 'playing') : (G.currentPlayer === k && G.phase === 'playing');
+    card.classList.toggle('active', active);
+  }
   $('gtimer').textContent = formatTime(G.gameTimer);
-  $('p1card').classList.toggle('you', net.role === 1);
-  $('p2card').classList.toggle('you', net.role === 2);
   if (G.mode === 'frenzy') {
     $('half').textContent = 'FRENZY';
     var scF = $('shotclock'); scF.textContent = ''; scF.classList.remove('warn');
-    $('p1card').classList.toggle('active', G.phase === 'playing');
-    $('p2card').classList.toggle('active', G.phase === 'playing');
     var thF = $('turnhint');
     thF.innerHTML = (G.phase === 'playing')
-      ? 'Grab a ball&nbsp;&nbsp;<span class="swipe">\u2014 swipe to shoot, both at once</span>'
+      ? 'Grab a ball&nbsp;&nbsp;<span class="swipe">\u2014 swipe to shoot, everyone at once</span>'
       : '';
     return;
   }
@@ -975,14 +1099,12 @@ function updateHud() {
     sc.textContent = ':' + (G.shotClock < 10 ? '0' + G.shotClock : G.shotClock);
     sc.classList.toggle('warn', G.shotClock <= 3);
   } else { sc.textContent = ''; sc.classList.remove('warn'); }
-  $('p1card').classList.toggle('active', G.currentPlayer === 1 && G.phase === 'playing');
-  $('p2card').classList.toggle('active', G.currentPlayer === 2 && G.phase === 'playing');
   var th = $('turnhint');
   if (G.phase === 'playing') {
     if (G.currentPlayer === net.role) {
       if (G.ball.grounded && !G.waitingForNextTurn && !turnover.active) th.innerHTML = 'Your shot&nbsp;&nbsp;<span class="swipe">\u2014 swipe to shoot</span>';
       else th.textContent = 'Your ball';
-    } else { th.textContent = G.names[G.currentPlayer] + '\u2019s shot'; }
+    } else { th.textContent = (G.names[G.currentPlayer] || 'Player') + '\u2019s shot'; }
   } else { th.textContent = ''; }
 }
 function hideOverlays() { ['menu', 'waiting', 'msg', 'halftime', 'gameover', 'confirmLeave'].forEach(function (id) { $(id).classList.add('hidden'); }); }
@@ -990,7 +1112,7 @@ function showGameUI() { hideOverlays(); $('hud').style.display = 'block'; checkO
 function hideGameUI() { $('hud').style.display = 'none'; }
 function showMenu() {
   clearPeerDropTimer(); releaseWakeLock();
-  G = null; net.role = 0; net.opponent = '';
+  G = null; net.role = 0; net.hostRole = 0; net.opponent = '';
   hideGameUI(); hideOverlays(); resetPlayButton();
   $('menu').classList.remove('hidden');
   $('menuErr').textContent = '';
@@ -1007,77 +1129,122 @@ function showMenuError(msg) {
 }
 function showWaiting(hostFlag) {
   resetPlayButton(); hideGameUI(); hideOverlays();
-  lobby = { p1: null, p2: null, r1: false, r2: false };
+  lobby = { p: [], n: 0, max: 4 };
   $('waiting').classList.remove('hidden');
   $('waitCode').textContent = net.code;
-  $('hostSettings').style.display = hostFlag ? 'block' : 'none';
+  $('rulesDetails').style.display = hostFlag ? 'block' : 'none';
   if (hostFlag) {
     $('waitEyebrow').textContent = "You're hosting";
     $('waitTitle').textContent = 'Share this code';
-    $('waitSub').textContent = 'Set the rules, then ready up when your friend joins.';
+    $('waitSub').textContent = 'Up to three friends can join. Set the rules, then ready up.';
   } else {
     $('waitEyebrow').textContent = 'Joining';
     $('waitTitle').textContent = 'Getting you in';
     $('waitSub').textContent = 'The host sets the rules \u2014 ready up when you\u2019re set.';
   }
   updateReadyUI();
-  setPill(true);
+  setPill(false);
 }
 function updateReadyUI() {
-  var bothHere = !!(lobby.p1 && lobby.p2);
-  var myReady = net.role === 2 ? lobby.r2 : lobby.r1;
-  var oppReady = net.role === 2 ? lobby.r1 : lobby.r2;
-  var setRow = function (rowId, nameId, stateId, present, name, ready, isMe) {
-    $(rowId).classList.toggle('on', !!ready);
-    $(rowId).classList.toggle('me', !!isMe);
-    $(nameId).textContent = (name || (present ? '' : 'Waiting to join\u2026')) + (isMe ? ' (you)' : '');
-    $(stateId).textContent = present ? (ready ? 'Ready' : 'Not ready') : '';
-  };
-  setRow('rRow1', 'rName1', 'rState1', !!lobby.p1, lobby.p1, lobby.r1, net.role === 1);
-  setRow('rRow2', 'rName2', 'rState2', !!lobby.p2, lobby.p2, lobby.r2, net.role === 2);
+  var seats = lobby.p || [];
+  var present = seats.filter(Boolean);
+  var html = '', shown = 0;
+  for (var i = 0; i < 4; i++) {
+    var s = seats[i];
+    if (!s) continue;
+    var isMe = net.role === i + 1;
+    var cls = 'ready-row' + (s.ready ? ' on' : '') + (isMe ? ' me' : '');
+    var nm = escapeHtml(s.name) + (isMe ? ' (you)' : '');
+    var state = s.ready ? 'Ready' : 'Not ready';
+    html += '<div class="' + cls + '"><span class="rr-dot"></span><span class="rr-name" style="color:' + COLORS[i + 1] + '">' + nm + '</span><span class="rr-state">' + state + '</span></div>';
+    shown++;
+  }
+  if (shown < 4) {
+    html += '<div class="ready-row"><span class="rr-dot"></span><span class="rr-name" style="color:var(--muted)">Open slot</span><span class="rr-state"></span></div>';
+  }
+  $('readyBlock').innerHTML = html;
+  if (lobby.host) net.hostRole = lobby.host;
+  var amHost = isHost();
+  $('rulesDetails').style.display = amHost ? 'block' : 'none';
+  var mine = seats[net.role - 1];
+  var myReady = !!(mine && mine.ready);
+  var allReady = present.length >= 2 && present.every(function (s) { return s.ready; });
   var rb = $('readyBtn');
   if (myReady) { rb.textContent = 'Cancel ready'; rb.classList.add('ghost'); }
   else { rb.textContent = 'I\u2019m ready'; rb.classList.remove('ghost'); }
+  var sb = $('startBtn');
+  if (amHost && allReady) {
+    sb.style.display = 'block';
+    if (!sb.disabled) sb.textContent = 'Start game';
+  } else {
+    sb.style.display = 'none';
+    sb.disabled = false;
+    sb.textContent = 'Start game';
+  }
   var st = $('waitStatus');
-  if (!bothHere) st.innerHTML = '<span class="waiting-dots">Waiting for your opponent to join</span>';
-  else if (myReady && oppReady) st.innerHTML = '<span class="waiting-dots">Starting the match</span>';
-  else if (myReady && !oppReady) st.innerHTML = '<span class="waiting-dots">Waiting for your opponent to ready up</span>';
-  else st.textContent = 'Tap Ready when you\u2019re set \u2014 the match starts once you both are.';
+  if (present.length < 2) st.innerHTML = '<span class="waiting-dots">Waiting for at least one more player</span>';
+  else if (allReady && amHost) st.textContent = 'Everyone is ready \u2014 start the game when you want.';
+  else if (allReady) st.innerHTML = '<span class="waiting-dots">Everyone is ready \u2014 waiting for the host to start</span>';
+  else if (myReady) st.innerHTML = '<span class="waiting-dots">Waiting for everyone to ready up</span>';
+  else if (amHost) st.textContent = 'Tap Ready when you\u2019re set \u2014 then start once everyone is ready.';
+  else st.textContent = 'Tap Ready when you\u2019re set \u2014 the host starts when everyone is.';
 }
 function toggleReady() {
-  var myReady = net.role === 2 ? lobby.r2 : lobby.r1;
-  send({ t: 'ready', v: !myReady });
+  var mine = lobby.p && lobby.p[net.role - 1];
+  var v = !(mine && mine.ready);
+  diag('ready-click', { v: v, host: net.hostRole, n: lobby.n });
+  send({ t: 'ready', v: v });
+}
+function startGame() {
+  if (!isHost()) return;
+  var b = $('startBtn');
+  b.disabled = true; b.textContent = 'Starting\u2026';
+  diag('start-click', { host: 1, n: lobby.n, st: (lobby.p || []).filter(Boolean).map(function (x) { return x.ready ? '1' : '0'; }).join('') });
+  send({ t: 'start' });
+  setTimeout(function () {
+    if (!G && !$('waiting').classList.contains('hidden')) { b.disabled = false; b.textContent = 'Start game'; }
+  }, 1500);
 }
 function waitForStart() { }
 function rowHtml(pl) {
   var p = G.players[pl];
+  if (!p) return '';
   var pct = p.shots ? Math.round(p.made / p.shots * 100) : 0;
   return '<div class="result-row"><div><div class="rn" style="color:' + COLORS[pl] + '">' + escapeHtml(G.names[pl]) +
     '</div><div class="rd">' + p.made + '/' + p.shots + ' \u00b7 ' + pct + '% \u00b7 ' + p.turnovers + ' TO</div></div>' +
     '<div class="rs">' + p.score + '</div></div>';
 }
-function scoreRows() { return rowHtml(1) + rowHtml(2); }
+function scoreRows(sortByScore) {
+  var nums = playerNums(G);
+  if (sortByScore) nums.sort(function (a, b) { return G.players[b].score - G.players[a].score; });
+  var out = '';
+  for (var i = 0; i < nums.length; i++) out += rowHtml(nums[i]);
+  return out;
+}
 function showHalftime() { hideGameUI(); $('halftime').classList.remove('hidden'); $('htScores').innerHTML = scoreRows(); }
 function hideHalftime() { $('halftime').classList.add('hidden'); }
 function showGameOver() {
   hideGameUI(); $('gameover').classList.remove('hidden');
-  $('finalScores').innerHTML = scoreRows();
-  var s1 = G.players[1].score, s2 = G.players[2].score, w = $('winner'), fs = $('finalScoreLine');
+  $('finalScores').innerHTML = scoreRows(true);
+  var nums = playerNums(G);
+  var best = -1, bestCount = 0, bestPlayer = 0;
+  for (var i = 0; i < nums.length; i++) {
+    var s = G.players[nums[i]].score;
+    if (s > best) { best = s; bestCount = 1; bestPlayer = nums[i]; }
+    else if (s === best) { bestCount++; }
+  }
   // Prefer the server's authoritative winner; fall back to computing from the
-  // score if we somehow didn't get a phase message (e.g. joined right at the end
+  // scores if we somehow didn't get a phase message (e.g. joined right at the end
   // and only saw a state).
-  var winner = (G._winner != null) ? G._winner : (s1 === s2 ? 0 : (s1 > s2 ? 1 : 2));
+  var winner = (G._winner != null) ? G._winner : (bestCount === 1 ? bestPlayer : 0);
   var winnerName = G._winnerName || (winner ? G.names[winner] : null);
-  var hi = Math.max(s1, s2), lo = Math.min(s1, s2);
-  if (winner === 1) {
-    w.style.color = COLORS[1]; w.textContent = '\ud83c\udfc6 ' + winnerName + ' wins';
-    fs.style.color = COLORS[1]; fs.textContent = hi + ' \u2013 ' + lo;
-  } else if (winner === 2) {
-    w.style.color = COLORS[2]; w.textContent = '\ud83c\udfc6 ' + winnerName + ' wins';
-    fs.style.color = COLORS[2]; fs.textContent = hi + ' \u2013 ' + lo;
+  var w = $('winner'), fs = $('finalScoreLine');
+  if (winner) {
+    w.style.color = COLORS[winner]; w.textContent = '\ud83c\udfc6 ' + winnerName + ' wins';
+    fs.style.color = COLORS[winner]; fs.textContent = best + ' pts';
   } else {
     w.style.color = 'var(--amber)'; w.textContent = 'It\u2019s a tie';
-    fs.style.color = 'var(--ink)'; fs.textContent = s1 + ' \u2013 ' + s2;
+    fs.style.color = 'var(--ink)'; fs.textContent = 'Tie at ' + best;
   }
   $('gameoverStatus').textContent = '';
   $('rematchBtn').textContent = 'Rematch';
@@ -1087,13 +1254,29 @@ function showGameOver() {
   net.ended = true; clearSession();
 }
 function showMsg(title, body, showBtn) {
+  net.updateRequired = false;
   $('msg').classList.remove('hidden');
   $('msgTitle').textContent = title; $('msgBody').textContent = body;
+  $('msgBtn').textContent = 'Back to menu';
   $('msgBtn').style.display = showBtn ? 'block' : 'none';
+}
+function showUpdate() {
+  diag('show-update', { v: CLIENT_VERSION, sv: net.serverVersion });
+  hideGameUI();
+  net.updateRequired = true; net.reconnecting = false; net.retries = 0;
+  closeSocket();
+  hideOverlays();
+  $('msg').classList.remove('hidden');
+  $('msgTitle').textContent = 'Game updated';
+  $('msgBody').textContent = 'A newer version is live. Reload the page to continue.';
+  $('msgBtn').textContent = 'Reload';
+  $('msgBtn').style.display = 'block';
+  setPill(false);
 }
 function hideMsg() { $('msg').classList.add('hidden'); }
 function showReconnecting(text) { showMsg('Reconnecting', text || 'Trying to reconnect\u2026', false); setPill('warn'); }
 function showEnded(msg) {
+  diag('ended', { reason: msg });
   clearSession(); clearPeerDropTimer(); releaseWakeLock();
   net.manualClose = true; net.reconnecting = false; try { if (net.ws) net.ws.close(); } catch (e) {}
   net.ws = null; net.connected = false; G = null;
@@ -1134,7 +1317,7 @@ function tryReconnect() {
   var backoff = Math.min(400 * net.retries, 3000);
   setTimeout(function () {
     if (!net.reconnecting) return;
-    connect(function () { send({ type: 'join', code: net.code, name: net.name, token: net.token }); });
+    connect(function () { send({ type: 'join', code: net.code, name: net.name, token: net.token, v: CLIENT_VERSION }); });
   }, backoff);
 }
 function handleReconnected(m) {
@@ -1147,12 +1330,14 @@ function handleReconnected(m) {
     return;
   }
   net.role = m.role; net.token = m.token || net.token; net.code = m.roomCode;
+  net.hostRole = m.host || net.hostRole || m.role;
+  diag('reconnected', { role: net.role, host: net.hostRole, match: m.match ? 1 : 0 });
   if (m.opponent) net.opponent = m.opponent;
   saveSession();
   if (m.match) {
     showReconnecting('Rejoining game\u2026'); setPill('warn');
   } else {
-    showWaiting(net.role === 1); setPill(true);
+    showWaiting(isHost());
   }
 }
 var peerDropTimer = null;
@@ -1169,7 +1354,13 @@ function onPeerBack(m) {
   if (m && m.name) net.opponent = m.name;
   if (inGame()) { restoreScreen(); setPill(false); }
 }
-function onPeerLeftForGood() { clearPeerDropTimer(); clearSession(); showEnded('Your opponent left the game.'); }
+function onPeerLeftForGood() {
+  diag('peer-left', { inGame: inGame() ? 1 : 0 });
+  clearPeerDropTimer();
+  // In a live match a seat emptying ends the match. In the lobby, just let the
+  // room carry on -- the server reassigns the host and sends fresh lobby state.
+  if (inGame()) { clearSession(); showEnded('A player left the game.'); }
+}
 function leaveGame() {
   try { send({ t: 'leave' }); } catch (e) {}
   clearSession();
@@ -1186,7 +1377,7 @@ function saveSettings() { try { localStorage.setItem('bmp_settings', JSON.string
 function bindSlider(id, valId, key, fmt) {
   var el = $(id), vv = $(valId);
   el.value = setState[key]; vv.textContent = fmt(setState[key]);
-  el.addEventListener('input', function () { setState[key] = parseFloat(el.value); vv.textContent = fmt(setState[key]); saveSettings(); sendSetup(); });
+  el.addEventListener('input', function () { setState[key] = parseFloat(el.value); vv.textContent = fmt(setState[key]); saveSettings(); updateSettingsVisibility(); sendSetup(); });
 }
 bindSlider('sSpeed', 'vSpeed', 'speed', function (v) { return v.toFixed(1) + 'x'; });
 bindSlider('sClock', 'vClock', 'shotClock', function (v) { return v + 's'; });
@@ -1207,6 +1398,9 @@ function updateSettingsVisibility() {
   for (var i = 0; i < mb.length; i++) mb[i].classList.toggle('on', mb[i].getAttribute('data-mode') === setState.mode);
   var sb = $('segScore').getElementsByTagName('button');
   for (var j = 0; j < sb.length; j++) sb[j].classList.toggle('on', sb[j].getAttribute('data-score') === setState.scoreMode);
+  $('rulesSummary').textContent = frenzy
+    ? 'Game rules \u00b7 Frenzy \u00b7 ' + setState.balls + ' balls \u00b7 ' + formatTime(setState.halfLength)
+    : 'Game rules \u00b7 Duel \u00b7 ' + formatTime(setState.halfLength) + ' halves';
 }
 $('segMode').addEventListener('click', function (e) {
   var t = e.target; while (t && t !== this && !t.getAttribute('data-mode')) t = t.parentNode;
@@ -1234,7 +1428,7 @@ function startPlay() {
   $('menuErr').textContent = '';
   try { localStorage.setItem('bmp_name', net.name); } catch (e) {}
   var b = $('playBtn'); b.textContent = 'Connecting\u2026'; b.disabled = true;
-  connect(function () { send({ type: 'join', code: net.code, name: net.name }); });
+  connect(function () { send({ type: 'join', code: net.code, name: net.name, v: CLIENT_VERSION }); });
 }
 function currentOptions() {
   if (setState.mode === 'frenzy') {
@@ -1246,10 +1440,11 @@ function currentOptions() {
   return { mode: 'duel', speed: setState.speed, shotClock: Math.round(setState.shotClock), halfLength: Math.round(setState.halfLength), bounce: setState.bounce };
 }
 function sendSetup() {
-  if (net.role === 1 && net.connected && net.ws) { try { send({ t: 'setup', o: currentOptions() }); } catch (e) {} }
+  if (isHost() && net.connected && net.ws) { try { send({ t: 'setup', o: currentOptions() }); } catch (e) {} }
 }
 $('playBtn').addEventListener('click', startPlay);
 $('readyBtn').addEventListener('click', toggleReady);
+$('startBtn').addEventListener('click', startGame);
 $('randomBtn').addEventListener('click', function () { $('codeInput').value = randomCode(); });
 $('cancelBtn').addEventListener('click', function () {
   // Tell the server to free this seat right away -- without an explicit
@@ -1268,7 +1463,10 @@ $('exitBtn').addEventListener('click', function () {
 $('leaveBtn').addEventListener('click', function () { $('confirmLeave').classList.remove('hidden'); });
 $('confirmLeaveNo').addEventListener('click', function () { $('confirmLeave').classList.add('hidden'); });
 $('confirmLeaveYes').addEventListener('click', function () { $('confirmLeave').classList.add('hidden'); leaveGame(); });
-$('msgBtn').addEventListener('click', function () { clearSession(); closeSocket(); showMenu(); });
+$('msgBtn').addEventListener('click', function () {
+  if (net.updateRequired) { location.reload(); return; }
+  clearSession(); closeSocket(); showMenu();
+});
 $('rematchBtn').addEventListener('click', function () {
   // The finished room is gone server-side, and its socket was closed on the
   // 'session-ended' control message. A rematch is a truly fresh game under the
@@ -1284,7 +1482,7 @@ $('rematchBtn').addEventListener('click', function () {
   clearSession(); G = null;
   connect(function () {
     net.connecting = false;
-    send({ type: 'join', code: code, name: name });
+    send({ type: 'join', code: code, name: name, v: CLIENT_VERSION });
   });
 });
 $('codeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') startPlay(); });
@@ -1330,7 +1528,7 @@ function init() {
     net.name = sess.name || 'Player'; net.code = sess.code; net.token = sess.token; net.role = sess.role || 0;
     net.reconnecting = true; net.manualClose = false; net.retries = 0;
     showReconnecting('Rejoining game\u2026'); setPill('warn');
-    connect(function () { send({ type: 'join', code: net.code, name: net.name, token: net.token }); });
+    connect(function () { send({ type: 'join', code: net.code, name: net.name, token: net.token, v: CLIENT_VERSION }); });
   } else {
     showMenu();
   }
