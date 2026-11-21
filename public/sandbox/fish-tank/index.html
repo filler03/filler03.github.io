@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fish Tank — Sandbox</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="game-build" content="20261121-3" />
+    <!-- Bump BUILD here and in build.txt whenever the game changes; stale
+         cached copies then reload themselves with a fresh, cache-busted URL. -->
+    <script>
+      (function () {
+        var BUILD = "20261121-3";
+        window.FISH_TANK_BUILD = BUILD;
+        if (!window.fetch) return;
+        fetch("build.txt?ts=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.text() : ""; })
+          .then(function (txt) {
+            var live = txt.trim();
+            if (!live || live === BUILD) return;
+            var url = new URL(location.href);
+            if (url.searchParams.get("v") === live) return;
+            url.searchParams.set("v", live);
+            location.replace(url.href);
+          })
+          .catch(function () {});
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --panel: rgba(4, 26, 40, 0.62);
+        --panel-line: rgba(140, 230, 255, 0.22);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #041a28;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color: #e6f7ff;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #tank {
+        position: fixed;
+        inset: 0;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .brand {
+        position: fixed;
+        top: 16px;
+        left: 18px;
+        pointer-events: none;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+      }
+      .brand p {
+        margin: 3px 0 0;
+        font-size: 12px;
+        opacity: 0.68;
+      }
+      .brand a {
+        color: inherit;
+        text-decoration: none;
+        border-bottom: 1px solid rgba(230, 247, 255, 0.28);
+      }
+      .hud {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 9px 14px;
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: 999px;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
+        font-size: 12px;
+        max-width: calc(100vw - 24px);
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .hud label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+        opacity: 0.92;
+      }
+      .hud input[type="range"] {
+        width: 92px;
+        accent-color: #4fd8e8;
+        height: 18px;
+      }
+      .hud output {
+        min-width: 30px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.8;
+      }
+      .hud button {
+        appearance: none;
+        border: 1px solid var(--panel-line);
+        background: rgba(120, 220, 245, 0.12);
+        color: inherit;
+        font: inherit;
+        padding: 3px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .hud button:hover {
+        background: rgba(120, 220, 245, 0.22);
+      }
+      .hint {
+        position: fixed;
+        left: 50%;
+        bottom: 82px;
+        transform: translateX(-50%);
+        font-size: 12px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(4, 26, 40, 0.5);
+        border: 1px solid rgba(140, 230, 255, 0.16);
+        opacity: 0.9;
+        transition: opacity 1.2s ease;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      .hint.gone {
+        opacity: 0;
+      }
+      @media (max-width: 560px) {
+        .brand h1 {
+          font-size: 17px;
+        }
+        .hud {
+          gap: 6px 10px;
+          padding: 7px 12px;
+          font-size: 11px;
+          border-radius: 18px;
+          width: calc(100vw - 20px);
+          justify-content: center;
+        }
+        .hud label {
+          gap: 6px;
+        }
+        .hud input[type="range"] {
+          width: 52px;
+        }
+        .hud output {
+          min-width: 24px;
+        }
+        .hint {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="tank" aria-label="Animated fish tank"></canvas>
+
+    <div class="brand">
+      <h1>🐠 Fish Tank</h1>
+      <p>36 fish · 12 sea creatures · <a href="../../">filler03 site</a></p>
+    </div>
+
+    <div class="hint" id="hint">tap or click the water to add a fish</div>
+
+    <div class="hud">
+      <button id="pause" type="button" aria-pressed="false">Pause</button>
+      <label>
+        Fish
+        <input id="count" type="range" min="4" max="500" step="1" value="22" />
+        <output id="countOut">22</output>
+      </label>
+      <label>
+        Speed
+        <input id="speed" type="range" min="20" max="200" step="5" value="100" />
+        <output id="speedOut">1.0×</output>
+      </label>
+    </div>
+
+    <script>
+      (function () {
+        const canvas = document.getElementById("tank");
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const hint = document.getElementById("hint");
+        const pauseBtn = document.getElementById("pause");
+        const countInput = document.getElementById("count");
+        const countOut = document.getElementById("countOut");
+        const speedInput = document.getElementById("speed");
+        const speedOut = document.getElementById("speedOut");
+        const hud = document.querySelector(".hud");
+
+        const SPECIES = 36;
+        const MAX_FISH = 500;
+        const BUILD = window.FISH_TANK_BUILD || "0";
+        const CREATURES = [
+          "crab", "dolphin", "octopus", "seahorse",
+          "shark", "stingray", "whale", "jellyfish",
+          "turtle", "starfish", "anglerfish", "eel",
+        ];
+
+        // Movement profile per creature: size/speed ranges, vertical-motion
+        // style, and a wag amplitude tuned so each one moves like it should.
+        //   band: normal swimming depth range   bed: rest on the sea floor
+        //   rise: drift upward (jellyfish)      burst: occasional lunges
+        const MOVES = {
+          fish:       { size: [0.85, 1.25], speed: [24, 74],  amp: [7, 26],   freq: [0.30, 0.70], wag: [3.2, 7.2], wagAmp: [0.035, 0.065], rot: 0.70, band: [0.14, 0.84] },
+          crab:       { size: [0.50, 0.78], speed: [9, 22],   amp: [1, 2.5],  freq: [1.60, 3.00], wag: [7.0, 12.0], wagAmp: [0.02, 0.045], rot: 0.12, bed: 0.93 },
+          dolphin:    { size: [1.25, 1.65], speed: [80, 130], amp: [30, 60],  freq: [0.16, 0.30], wag: [2.2, 3.6], wagAmp: [0.03, 0.055], rot: 0.90, band: [0.16, 0.62] },
+          octopus:    { size: [0.85, 1.15], speed: [10, 24],  amp: [6, 16],   freq: [0.25, 0.50], wag: [1.6, 3.0], wagAmp: [0.03, 0.060], rot: 0.25, band: [0.25, 0.80], pulseY: true },
+          seahorse:   { size: [0.40, 0.60], speed: [6, 16],   amp: [3, 9],    freq: [0.40, 0.80], wag: [1.0, 2.0], wagAmp: [0.012, 0.028], rot: 0.15, band: [0.30, 0.80] },
+          shark:      { size: [1.25, 1.70], speed: [65, 105], amp: [5, 14],   freq: [0.15, 0.30], wag: [1.6, 2.8], wagAmp: [0.02, 0.045], rot: 0.35, band: [0.20, 0.75] },
+          stingray:   { size: [0.90, 1.20], speed: [18, 34],  amp: [10, 22],  freq: [0.50, 0.90], wag: [1.4, 2.6], wagAmp: [0.03, 0.050], rot: 0.25, bed: 0.89 },
+          whale:      { size: [1.60, 2.10], speed: [12, 24],  amp: [16, 34],  freq: [0.09, 0.18], wag: [0.9, 1.6], wagAmp: [0.025, 0.045], rot: 0.30, band: [0.20, 0.70] },
+          jellyfish:  { size: [0.60, 0.90], speed: [16, 34],  amp: [0, 0],    freq: [1, 1],       wag: [1.8, 2.8], wagAmp: [0.05, 0.090], rot: 0.06, rise: [6, 14], pulseY: true },
+          turtle:     { size: [0.95, 1.25], speed: [16, 30],  amp: [5, 12],   freq: [0.40, 0.80], wag: [1.6, 2.8], wagAmp: [0.02, 0.040], rot: 0.40, band: [0.20, 0.80] },
+          starfish:   { size: [0.62, 0.90], speed: [1.5, 4],  amp: [0.4, 1.2], freq: [0.50, 1.10], wag: [0.7, 1.4], wagAmp: [0.014, 0.030], rot: 0.06, bed: 0.94 },
+          anglerfish: { size: [0.75, 1.05], speed: [6, 14],   amp: [1.5, 4],  freq: [0.80, 1.60], wag: [2.0, 3.6], wagAmp: [0.02, 0.045], rot: 0.15, bed: 0.90, burst: [3, 7] },
+          eel:        { size: [0.95, 1.30], speed: [28, 48],  amp: [10, 24],  freq: [0.90, 1.60], wag: [3.0, 5.0], wagAmp: [0.06, 0.100], rot: 0.50, band: [0.55, 0.90] },
+        };
+
+        const state = {
+          w: 0,
+          h: 0,
+          dpr: 1,
+          t: 0,
+          paused: false,
+          speed: 1,
+          target: 22,
+          fish: [],
+          bubbles: [],
+          ripples: [],
+          deck: [],
+          unit: 1,
+        };
+
+        const rand = (a, b) => a + Math.random() * (b - a);
+        const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+        let bgLayer = null;
+        let vignetteLayer = null;
+
+        function resize() {
+          state.dpr = Math.min(2, window.devicePixelRatio || 1);
+          state.w = window.innerWidth;
+          state.h = window.innerHeight;
+          const unit = clamp(Math.min(state.w, state.h) / 820, 0.52, 1.2);
+          if (state.unit !== unit) {
+            const k = unit / state.unit;
+            for (const f of state.fish) {
+              f.w *= k;
+              f.h *= k;
+              f.speed *= k;
+              f.gap *= k;
+              f.amp1 *= k;
+              f.amp2 *= k;
+              f.riseSpeed *= k;
+              f.restOffset *= k;
+              f.x = f.x * k + (state.w * (1 - k)) / 2;
+              f.baseY *= k;
+              f.targetY *= k;
+              f.y *= k;
+            }
+            for (const b of state.bubbles) {
+              b.r *= k;
+              b.v *= k;
+              b.x *= k;
+              b.y *= k;
+            }
+            state.unit = unit;
+          }
+          canvas.width = Math.round(state.w * state.dpr);
+          canvas.height = Math.round(state.h * state.dpr);
+          canvas.style.width = state.w + "px";
+          canvas.style.height = state.h + "px";
+          ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+          if (state.bubbles.length === 0) {
+            for (let i = 0; i < 46; i++) state.bubbles.push(newBubble(true));
+          }
+          buildBackground();
+          requestAnimationFrame(() => {
+            hint.style.bottom = hud.offsetHeight + 28 + "px";
+          });
+        }
+
+        function newBubble(anywhere) {
+          return {
+            x: rand(0, state.w),
+            y: anywhere ? rand(0, state.h) : state.h + rand(4, 40),
+            r: rand(0.8, 3.4),
+            v: rand(10, 34),
+            ph: rand(0, Math.PI * 2),
+            a: rand(0.12, 0.38),
+          };
+        }
+
+        function nextSpecies() {
+          if (state.deck.length === 0) {
+            state.deck = Array.from({ length: state.pool.length }, (_, i) => i);
+            for (let i = state.deck.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [state.deck[i], state.deck[j]] = [state.deck[j], state.deck[i]];
+            }
+          }
+          return state.deck.pop();
+        }
+
+        class Fish {
+          constructor(pool, opts) {
+            opts = opts || {};
+            const idx = nextSpecies();
+            this.spec = pool[idx];
+            this.img = this.spec.img;
+            this.kind = this.spec.kind;
+            this.move = MOVES[this.kind] || MOVES.fish;
+            this.dead = false;
+
+            const M = this.move;
+            this.depth = opts.depth || rand(0.5, 1.15);
+            const sizeMul = rand(M.size[0], M.size[1]);
+            this.baseW = rand(74, 152) * (0.76 + this.depth * 0.4) * sizeMul * state.unit;
+            this.w = this.baseW;
+            this.h = (this.w * this.img.height) / this.img.width;
+            this.dir = Math.random() < 0.5 ? -1 : 1;
+            this.speed = rand(M.speed[0], M.speed[1]) * (0.55 + this.depth * 0.6) * state.unit;
+            this.gap = this.w * 0.65 + 30;
+            this.restOffset = rand(-9, 9) * state.unit;
+
+            this.amp1 = rand(M.amp[0], M.amp[1]) * state.unit;
+            this.freq1 = rand(M.freq[0], M.freq[1]);
+            this.amp2 = this.amp1 * 0.32;
+            this.freq2 = this.freq1 * 2.3;
+            this.p1 = rand(0, Math.PI * 2);
+            this.p2 = rand(0, Math.PI * 2);
+            this.wagRate = rand(M.wag[0], M.wag[1]);
+            this.wagAmp = rand(M.wagAmp[0], M.wagAmp[1]);
+            this.wagPhase = rand(0, Math.PI * 2);
+            this.rotK = M.rot;
+            this.riseSpeed = M.rise ? rand(M.rise[0], M.rise[1]) * state.unit : 0;
+            this.burstT = rand(2, 5);
+            this.burstLeft = 0;
+
+            const band = M.band || [0.14, 0.84];
+            if (opts.x != null) {
+              this.x = opts.x;
+              this.y = opts.y;
+              this.baseY = opts.y;
+              this.targetY = opts.y;
+              this.turnAt = null;
+              if (M.rise) this.dir = this.x < state.w / 2 ? -1 : 1;
+            } else if (M.rise) {
+              // start mid-tank and drift diagonally toward the nearest side
+              this.x = rand(state.w * 0.08, state.w * 0.92);
+              this.dir = this.x < state.w / 2 ? -1 : 1;
+              this.baseY = state.h * rand(0.35, 0.95);
+              this.y = this.baseY;
+              this.targetY = this.baseY;
+              this.turnAt = null;
+            } else {
+              this.x = this.dir === 1 ? -this.gap : state.w + this.gap;
+              if (M.bed != null) this.baseY = this.restY();
+              else this.baseY = state.h * rand(band[0], band[1]);
+              this.y = this.baseY;
+              this.targetY = this.baseY;
+              this.turnAt = rand(2.5, 7.5);
+            }
+
+            this.age = 0;
+            this.vy = 0;
+            this.rot = 0;
+            this.ripple = opts.x != null ? 0 : 1;
+          }
+
+          restY() {
+            return state.h * this.move.bed - this.h * 0.5 + this.restOffset;
+          }
+
+          update(dt) {
+            this.age += dt;
+
+            if (this.move.rise) {
+              const pulse = 0.55 + 0.45 * Math.sin(state.t * this.wagRate + this.wagPhase);
+              this.y -= this.riseSpeed * pulse * state.speed * dt;
+              this.x += this.dir * this.speed * state.speed * dt;
+              this.vy = -this.riseSpeed * pulse;
+              this.baseY = this.y;
+              this.targetY = this.y;
+              this.rot += (-this.dir * 0.06 - this.rot) * Math.min(1, dt * 2);
+              if (
+                this.y < -this.h ||
+                this.x - this.w * 0.5 > state.w + this.gap ||
+                this.x + this.w * 0.5 < -this.gap
+              ) {
+                this.dead = true;
+              }
+              return;
+            }
+
+            let sp = this.speed;
+            if (this.move.burst) {
+              this.burstT -= dt;
+              if (this.burstT <= 0) {
+                this.burstT = rand(this.move.burst[0], this.move.burst[1]);
+                this.burstLeft = rand(0.5, 1.1);
+              }
+              if (this.burstLeft > 0) {
+                this.burstLeft -= dt;
+                sp *= 2.8;
+              }
+            }
+
+            if (this.turnAt != null) {
+              this.turnAt -= dt;
+              if (this.turnAt <= 0) {
+                this.turnAt = rand(3, 8);
+                if (this.move.bed != null) {
+                  this.targetY = this.restY() + rand(-6, 6) * state.unit;
+                } else {
+                  const band = this.move.band;
+                  this.targetY = state.h * rand(band[0], band[1]);
+                }
+              }
+            }
+            const dy = this.targetY - this.baseY;
+            const ease = this.move.bed != null ? 1.6 : 0.55;
+            this.baseY += clamp(dy * ease * dt, -18 * dt * state.unit, 18 * dt * state.unit);
+
+            const w1 = state.t * this.freq1 + this.p1;
+            const w2 = state.t * this.freq2 + this.p2;
+            this.y = this.baseY + Math.sin(w1) * this.amp1 + Math.sin(w2) * this.amp2;
+            this.vy =
+              Math.cos(w1) * this.amp1 * this.freq1 +
+              Math.cos(w2) * this.amp2 * this.freq2;
+
+            this.x += this.dir * sp * state.speed * dt;
+
+            const tilt = clamp(-this.vy * 0.016, -0.26, 0.26) * this.rotK;
+            this.rot += (-this.dir * tilt - this.rot) * Math.min(1, dt * 6);
+
+            const edge = this.gap;
+            if (
+              (this.dir === 1 && this.x - this.w * 0.5 > state.w + edge) ||
+              (this.dir === -1 && this.x + this.w * 0.5 < -edge)
+            ) {
+              this.dead = true;
+            }
+          }
+
+          draw() {
+            const wig = Math.sin(state.t * this.wagRate + this.wagPhase);
+            const ax = this.move.pulseY ? -0.5 : 1;
+            const ay = this.move.pulseY ? 0.9 : -0.55;
+            const sx = (this.w / this.img.width) * (1 + wig * this.wagAmp * ax);
+            const sy = (this.h / this.img.height) * (1 + wig * this.wagAmp * ay);
+            const swayK = this.move.rise ? 0.04 : 0.012;
+            const sway = Math.sin(state.t * this.wagRate * 0.5 + this.wagPhase) * swayK;
+
+            ctx.save();
+            ctx.globalAlpha = 0.55 + this.depth * 0.4;
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rot + sway);
+            ctx.scale(-this.dir * sx, sy);
+            ctx.drawImage(this.img, -this.img.width / 2, -this.img.height / 2);
+            ctx.restore();
+          }
+        }
+
+        function addFish(opts) {
+          if (!state.pool || state.fish.length >= MAX_FISH) return;
+          state.fish.push(new Fish(state.pool, opts));
+        }
+
+        function syncCount() {
+          let guard = 0;
+          while (state.fish.length < state.target && guard++ < 60) addFish();
+          while (state.fish.length > state.target) state.fish.pop();
+        }
+
+        function buildBackground() {
+          bgLayer = document.createElement("canvas");
+          bgLayer.width = Math.max(1, Math.round(state.w));
+          bgLayer.height = Math.max(1, Math.round(state.h));
+          const g2 = bgLayer.getContext("2d");
+
+          const g = g2.createLinearGradient(0, 0, 0, state.h);
+          g.addColorStop(0, "#0b5d78");
+          g.addColorStop(0.32, "#08445e");
+          g.addColorStop(0.72, "#05293c");
+          g.addColorStop(1, "#03141f");
+          g2.fillStyle = g;
+          g2.fillRect(0, 0, state.w, state.h);
+
+          const sun = g2.createRadialGradient(
+            state.w * 0.72,
+            -state.h * 0.12,
+            10,
+            state.w * 0.72,
+            -state.h * 0.12,
+            state.h * 1.05,
+          );
+          sun.addColorStop(0, "rgba(150, 240, 255, 0.22)");
+          sun.addColorStop(0.55, "rgba(120, 220, 245, 0.06)");
+          sun.addColorStop(1, "rgba(120, 220, 245, 0)");
+          g2.fillStyle = sun;
+          g2.fillRect(0, 0, state.w, state.h);
+
+          g2.save();
+          g2.globalCompositeOperation = "lighter";
+          for (let i = 0; i < 5; i++) {
+            const x = state.w * (0.08 + i * 0.22);
+            const wdt = state.w * (0.045 + (i % 3) * 0.022);
+            const rg = g2.createLinearGradient(x, 0, x + state.w * 0.16, state.h);
+            rg.addColorStop(0, "rgba(180, 250, 255, 0.075)");
+            rg.addColorStop(0.55, "rgba(160, 240, 255, 0.022)");
+            rg.addColorStop(1, "rgba(160, 240, 255, 0)");
+            g2.fillStyle = rg;
+            g2.beginPath();
+            g2.moveTo(x, 0);
+            g2.lineTo(x + wdt, 0);
+            g2.lineTo(x + wdt + state.w * 0.14, state.h);
+            g2.lineTo(x + state.w * 0.05, state.h);
+            g2.closePath();
+            g2.fill();
+          }
+          g2.restore();
+
+          const bedY = state.h * 0.94;
+          g2.beginPath();
+          g2.moveTo(0, state.h);
+          g2.lineTo(0, bedY);
+          for (let x = 0; x <= state.w; x += 40) {
+            const y = bedY + Math.sin(x * 0.006) * 10 + Math.sin(x * 0.013) * 5;
+            g2.lineTo(x, y);
+          }
+          g2.lineTo(state.w, state.h);
+          g2.closePath();
+          const bed = g2.createLinearGradient(0, bedY - 20, 0, state.h);
+          bed.addColorStop(0, "rgba(20, 92, 104, 0.55)");
+          bed.addColorStop(1, "rgba(4, 30, 42, 0.95)");
+          g2.fillStyle = bed;
+          g2.fill();
+
+          vignetteLayer = document.createElement("canvas");
+          vignetteLayer.width = bgLayer.width;
+          vignetteLayer.height = bgLayer.height;
+          const v2 = vignetteLayer.getContext("2d");
+          const v = v2.createRadialGradient(
+            state.w / 2,
+            state.h * 0.45,
+            Math.min(state.w, state.h) * 0.28,
+            state.w / 2,
+            state.h * 0.45,
+            Math.max(state.w, state.h) * 0.78,
+          );
+          v.addColorStop(0, "rgba(0, 0, 0, 0)");
+          v.addColorStop(1, "rgba(0, 10, 18, 0.42)");
+          v2.fillStyle = v;
+          v2.fillRect(0, 0, state.w, state.h);
+        }
+
+        function drawBackground() {
+          if (bgLayer) ctx.drawImage(bgLayer, 0, 0, state.w, state.h);
+          else {
+            ctx.fillStyle = "#062c3d";
+            ctx.fillRect(0, 0, state.w, state.h);
+          }
+          drawWeeds();
+        }
+
+        function drawWeeds() {
+          const bedY = state.h * 0.945;
+          const base = [
+            [0.04, 74, 0.9],
+            [0.1, 52, 0.7],
+            [0.17, 88, 1.05],
+            [0.83, 66, 0.75],
+            [0.9, 92, 1.0],
+            [0.96, 58, 0.65],
+          ];
+          ctx.save();
+          ctx.lineCap = "round";
+          for (const [fx, height, weight] of base) {
+            const x = state.w * fx;
+            const sway = Math.sin(state.t * 0.55 + fx * 12) * 12;
+            ctx.strokeStyle = `rgba(24, 116, 108, ${0.42 * weight})`;
+            ctx.lineWidth = 5 * weight;
+            ctx.beginPath();
+            ctx.moveTo(x, bedY + 8);
+            ctx.quadraticCurveTo(x + sway * 0.5, bedY - height * 0.5, x + sway, bedY - height);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(40, 150, 132, ${0.22 * weight})`;
+            ctx.lineWidth = 2 * weight;
+            ctx.beginPath();
+            ctx.moveTo(x + 3, bedY + 6);
+            ctx.quadraticCurveTo(x + sway * 0.55 + 6, bedY - height * 0.48, x + sway + 5, bedY - height * 0.92);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function drawBubbles(dt) {
+          ctx.save();
+          for (const b of state.bubbles) {
+            b.y -= b.v * (0.5 + state.speed * 0.7) * dt;
+            b.x += Math.sin(state.t * 1.4 + b.ph) * 6 * dt;
+            if (b.y < -12) Object.assign(b, newBubble(false));
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(200, 248, 255, ${b.a})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.35, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(230, 253, 255, ${b.a * 0.7})`;
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawRipples(dt) {
+          for (let i = state.ripples.length - 1; i >= 0; i--) {
+            const r = state.ripples[i];
+            r.age += dt;
+            const p = r.age / 1.1;
+            if (p >= 1) {
+              state.ripples.splice(i, 1);
+              continue;
+            }
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, 6 + p * 46, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(190, 245, 255, ${0.45 * (1 - p)})`;
+            ctx.lineWidth = 2 * (1 - p) + 0.4;
+            ctx.stroke();
+          }
+        }
+
+        function spawnAt(x, y) {
+          state.ripples.push({ x, y, age: 0 });
+          addFish({ x, y, depth: rand(0.85, 1.15) });
+          state.target = state.fish.length;
+          countInput.value = Math.min(Number(countInput.max), state.target);
+          countOut.textContent = state.target;
+          hideHint();
+        }
+
+        function hideHint() {
+          hint.classList.add("gone");
+        }
+
+        let last = performance.now();
+        function frame(now) {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          if (!state.paused) state.t += dt;
+
+          drawBackground();
+
+          if (!state.paused) {
+            for (const f of state.fish) f.update(dt);
+            state.fish = state.fish.filter((f) => !f.dead);
+            while (state.fish.length < state.target) addFish();
+          }
+
+          state.fish.sort((a, b) => a.depth - b.depth);
+          for (const f of state.fish) f.draw();
+
+          drawBubbles(state.paused ? 0 : dt);
+          drawRipples(state.paused ? 0 : dt);
+          drawVignette();
+
+          requestAnimationFrame(frame);
+        }
+
+        function drawVignette() {
+          if (vignetteLayer) ctx.drawImage(vignetteLayer, 0, 0, state.w, state.h);
+        }
+
+        canvas.addEventListener("pointerdown", (e) => {
+          spawnAt(e.clientX, e.clientY);
+        });
+
+        pauseBtn.addEventListener("click", () => {
+          state.paused = !state.paused;
+          pauseBtn.textContent = state.paused ? "Play" : "Pause";
+          pauseBtn.setAttribute("aria-pressed", String(state.paused));
+        });
+
+        countInput.addEventListener("input", () => {
+          state.target = Number(countInput.value);
+          countOut.textContent = state.target;
+          syncCount();
+          hideHint();
+        });
+
+        speedInput.addEventListener("input", () => {
+          state.speed = Number(speedInput.value) / 100;
+          speedOut.textContent = state.speed.toFixed(1) + "×";
+        });
+
+        window.addEventListener("resize", resize);
+        window.addEventListener("orientationchange", () => setTimeout(resize, 120));
+        setTimeout(hideHint, 9000);
+
+        function loadImage(src) {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error(src));
+            img.src = src;
+          });
+        }
+
+        async function boot() {
+          resize();
+          const fish = await Promise.all(
+            Array.from({ length: SPECIES }, (_, i) =>
+              loadImage("fish/fish" + String(i + 1).padStart(2, "0") + ".png?v=" + BUILD),
+            ),
+          );
+          const creatures = await Promise.all(
+            CREATURES.map((name) => loadImage("creatures/" + name + ".png?v=" + BUILD)),
+          );
+          const pool = fish.map((img) => ({ img, kind: "fish" }));
+          creatures.forEach((img, i) => pool.push({ img, kind: CREATURES[i] }));
+          state.pool = pool;
+
+          for (let i = 0; i < state.target; i++) {
+            const f = new Fish(pool, {});
+            f.x = rand(state.w * 0.05, state.w * 0.95);
+            if (f.move.bed != null) {
+              f.baseY = f.y = f.targetY = f.restY();
+            } else if (f.move.rise) {
+              f.baseY = f.y = f.targetY = state.h * rand(0.35, 0.95);
+              f.dir = f.x < state.w / 2 ? -1 : 1;
+            } else {
+              f.baseY = f.y = f.targetY =
+                (state.h * (i + 0.5)) / state.target + rand(-18, 18) * state.unit;
+            }
+            f.ripple = 0;
+            state.fish.push(f);
+          }
+          window.fishTank = { state, addFish, spawnAt };
+          requestAnimationFrame(frame);
+        }
+
+        boot().catch((err) => {
+          ctx.fillStyle = "#041a28";
+          ctx.fillRect(0, 0, state.w, state.h);
+          ctx.fillStyle = "#e6f7ff";
+          ctx.font = "16px system-ui, sans-serif";
+          ctx.fillText("Could not load fish sprites (" + err.message + ")", 24, 40);
+        });
+      })();
+    </script>
+  </body>
+</html>
