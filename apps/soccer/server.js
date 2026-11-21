@@ -8,7 +8,7 @@
 // mixed-content problem: an https page gets a wss socket automatically.
 //
 // Deploy note: put this behind nginx with the WebSocket upgrade headers
-// (see README.md). Run it under pm2 like the other bots.
+// (see README.md). Run it under systemd like the other bots.
 
 const http = require('http');
 const fs = require('fs');

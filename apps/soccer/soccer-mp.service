@@ -1,0 +1,33 @@
+[Unit]
+Description=Soccer multiplayer server (port 3200)
+Documentation=file:///root/Users/FILLER-SITE-IO/.agents/deployment.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/root/Users/FILLER-SITE-IO/apps/soccer
+Environment=NODE_ENV=production
+Environment=PORT=3200
+Environment=HOST=127.0.0.1
+ExecStart=/root/.nvm/versions/node/v26.3.0/bin/node server.js
+Restart=always
+RestartSec=2
+
+# Hardening: read-only filesystem except private /tmp, no privilege escalation.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=read-only
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

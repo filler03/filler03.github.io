@@ -10,26 +10,59 @@ The `public/` directory is deployed via **GitHub Pages**. Deployment is automati
 
 ## Multiplayer Servers (VPS)
 
-Both multiplayer apps run on a VPS under **pm2** and are reverse-proxied through **nginx** so they appear under the site's domain without exposed port numbers.
+Both multiplayer apps run on a VPS as **systemd services** and are reverse-proxied through **nginx** so they appear under the site's domain without exposed port numbers.
 
 ### Ports
 
-| App | Port | pm2 Name | URL Path |
-|-----|------|----------|----------|
-| Basketball | 3100 | `basketball-mp` | `/multiplayer/basketball/` |
-| Soccer | 3200 | `soccer-mp` | `/multiplayer/soccer/` |
+| App | Port | systemd Unit | URL Path |
+|-----|------|--------------|----------|
+| Basketball | 3100 | `basketball-mp.service` | `/multiplayer/basketball/` |
+| Soccer | 3200 | `soccer-mp.service` | `/multiplayer/soccer/` |
 
-### Starting / Restarting
+### Service Units
+
+The unit files are committed next to each app and installed into `/etc/systemd/system/`:
+
+```text
+apps/basketball/basketball-mp.service  →  /etc/systemd/system/basketball-mp.service
+apps/soccer/soccer-mp.service          →  /etc/systemd/system/soccer-mp.service
+```
+
+They run as `www-data` (same as nginx), bind `127.0.0.1` only, set the port via
+`Environment=PORT=…`, use `Restart=always`, and log to journald.
 
 ```bash
-# Start
-cd apps/basketball && pm2 start ecosystem.config.js && pm2 save
-cd apps/soccer && pm2 start ecosystem.config.js && pm2 save
+# Install / update after editing a unit file
+sudo install -m 0644 apps/basketball/basketball-mp.service /etc/systemd/system/
+sudo install -m 0644 apps/soccer/soccer-mp.service /etc/systemd/system/
+sudo systemctl daemon-reload
 
-# Restart after code changes
-pm2 restart basketball-mp --update-env
-pm2 restart soccer-mp --update-env
+# Enable at boot + start now (first time)
+sudo systemctl enable --now basketball-mp soccer-mp
+
+# Restart after code changes, and check status/logs
+sudo systemctl restart basketball-mp soccer-mp
+systemctl status basketball-mp soccer-mp
+sudo journalctl -u basketball-mp -f
 ```
+
+### Node Path (important)
+
+The units call the nvm Node binary by absolute path:
+
+```text
+/root/.nvm/versions/node/v26.3.0/bin/node
+```
+
+If Node is upgraded or a different version is selected, update `ExecStart=` in both
+unit files, reinstall them, and `sudo systemctl daemon-reload && sudo systemctl restart basketball-mp soccer-mp`.
+A missing/moved Node binary is the most common cause of a service that exits immediately
+(symptom: nginx returns **502 Bad Gateway**).
+
+### Legacy: pm2
+
+Earlier deployments used pm2 via each app's `ecosystem.config.js`. pm2 is **no longer
+used or installed**; those files are kept only for reference. Use systemd.
 
 ### nginx Configuration
 
@@ -87,4 +120,6 @@ Both return `{"ok": true, ...}`.
 
 ### Changing Ports
 
-Set the port in the app's `ecosystem.config.js` and match it in the nginx `proxy_pass` line.
+Set the port in the app's systemd unit (`Environment=PORT=…`), reinstall the unit, then
+match it in the nginx `proxy_pass` line. (`ecosystem.config.js` is legacy pm2 config and
+is not read by systemd.)

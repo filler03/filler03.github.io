@@ -10,7 +10,7 @@ Both apps follow the same pattern:
 - **Custom WebSocket** — `ws-lite.js` is a hand-rolled, dependency-free WebSocket server (handshake + framing). Shared between both apps.
 - **Reconnect support** — players can disconnect and rejoin within a 2-minute grace window using a token stored in `localStorage`. The match continues during the disconnect.
 - **Room-code matchmaking** — `rooms.js` handles room creation, joining, presence, and match lifecycle.
-- **pm2 managed** — each app has an `ecosystem.config.js` for pm2 process management.
+- **systemd managed** — each app has a `.service` unit (`basketball-mp.service`, `soccer-mp.service`) installed under `/etc/systemd/system/`. The old `ecosystem.config.js` files are legacy pm2 config and unused.
 
 ---
 
@@ -31,7 +31,8 @@ Two game modes:
 | `public/index.html` | The entire game client (HTML + CSS + JS, all inline) |
 | `public/manifest.webmanifest` | PWA manifest |
 | `test-server.js` | End-to-end test of HTTP + WebSocket protocol |
-| `ecosystem.config.js` | pm2 configuration (port 3100) |
+| `basketball-mp.service` | systemd unit (port 3100, runs as `www-data`) |
+| `ecosystem.config.js` | Legacy pm2 config — unused |
 | `_relay-backup/` | Previous browser-authoritative version + `REVERT.md` |
 | `README.md` | Full architecture and deployment docs |
 
@@ -56,7 +57,8 @@ Free-play mode: one shared ball, either player can kick at any time, goals at ea
 | `public/gameover-patch.js` | Drop-in patch for game-over / rematch flow (see `PATCH_NOTES.md`) |
 | `public/manifest.webmanifest` | PWA manifest |
 | `test-server.js` | End-to-end test (exercises scoring a goal + reconnect) |
-| `ecosystem.config.js` | pm2 configuration (port 3200) |
+| `soccer-mp.service` | systemd unit (port 3200, runs as `www-data`) |
+| `ecosystem.config.js` | Legacy pm2 config — unused |
 | `README.md` | Full architecture and deployment docs |
 
 ### Fixed World Frame

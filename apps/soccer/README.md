@@ -88,31 +88,36 @@ node test-server.js
 
 ## Simplest deploy: link straight to the port (no nginx)
 
-Run it under pm2 on its port and open that port on the firewall, then link to
-`http://your-domain:3200/` from your site:
+Run it as a systemd service on its port and open that port on the firewall, then link
+to `http://your-domain:3200/` from your site:
 
 ```bash
-pm2 start ecosystem.config.js && pm2 save
+sudo install -m 0644 soccer-mp.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now soccer-mp
 sudo ufw allow 3200/tcp
 ```
 
 The reverse proxy below is the tidier option if your site is served over HTTPS
 (it keeps everything same-origin `https`/`wss`).
 
-## Deploy on the VPS (nginx + pm2)
+## Deploy on the VPS (nginx + systemd)
 
 Built to live inside your existing site at `apps/soccer/` (or wherever you keep
 the bots) and be reverse-proxied under `/multiplayer/soccer/` on your domain.
 Because the page and the socket share an origin, an `https://` page automatically
 gets a `wss://` socket — no mixed-content issues.
 
-**1. Start it under pm2:**
+**1. Install and start the systemd unit:**
 
 ```bash
 cd /path/to/your-site/apps/soccer
-pm2 start ecosystem.config.js   # port is set to 3200 in ecosystem.config.js
-pm2 save
+sudo install -m 0644 soccer-mp.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now soccer-mp   # port is set to 3200 in the unit
 ```
+
+Update `ExecStart=` in `soccer-mp.service` if your Node binary is at a different path.
 
 **2. Add this location block inside your site's `server { ... }` in nginx:**
 

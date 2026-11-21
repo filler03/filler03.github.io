@@ -90,31 +90,36 @@ node test-server.js
 
 ## Simplest deploy: link straight to the port (no nginx)
 
-You don't strictly need nginx. Run the app under pm2 on its port and open that port
-on the firewall, then link to `http://your-domain:3100/` from your site:
+You don't strictly need nginx. Run the app as a systemd service on its port and open
+that port on the firewall, then link to `http://your-domain:3100/` from your site:
 
 ```bash
-pm2 start ecosystem.config.js && pm2 save
+sudo install -m 0644 basketball-mp.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now basketball-mp
 sudo ufw allow 3100/tcp
 ```
 
 The reverse proxy below is the tidier option if your site is served over HTTPS (it
 keeps everything same-origin `https`/`wss`). See `DEPLOY.md` for the tradeoffs.
 
-## Deploy on the VPS (nginx + pm2, optional)
+## Deploy on the VPS (nginx + systemd, optional)
 
 This is built to live inside your existing site at `multiplayer/basketball/` and
 be reverse-proxied under `/multiplayer/basketball/` on your domain. Because the
 page and the socket share an origin, an `https://` page automatically gets a
 `wss://` socket — no mixed-content issues.
 
-**1. Start it under pm2:**
+**1. Install and start the systemd unit:**
 
 ```bash
 cd /path/to/your-site/multiplayer/basketball
-pm2 start ecosystem.config.js   # port is set to 3100 in ecosystem.config.js
-pm2 save
+sudo install -m 0644 basketball-mp.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now basketball-mp   # port is set to 3100 in the unit
 ```
+
+Update `ExecStart=` in `basketball-mp.service` if your Node binary is at a different path.
 
 (Pick any free port; match it in the nginx block below.)
 

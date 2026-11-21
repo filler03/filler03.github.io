@@ -18,7 +18,7 @@ This is the source for **filler03.github.io** — a personal site hosting HTML5 
 - **Node.js** — zero external dependencies
 - **Custom WebSocket server** (`ws-lite.js`) — no `ws`, no `socket.io`
 - **Server-authoritative physics** at 60 Hz tick rate
-- Managed with **pm2**, reverse-proxied through **nginx**
+- Managed with **systemd**, reverse-proxied through **nginx**
 - Basketball on port **3100**, soccer on port **3200**
 
 ## Design Conventions

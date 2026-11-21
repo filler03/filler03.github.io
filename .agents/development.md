@@ -91,8 +91,8 @@ These tests:
 ### After Code Changes (on VPS)
 
 ```bash
-pm2 restart basketball-mp --update-env
-pm2 restart soccer-mp --update-env
+sudo systemctl restart basketball-mp soccer-mp
+sudo journalctl -u basketball-mp -n 50 --no-pager   # check for startup errors
 ```
 
 ### Manual Smoke Test (Multiplayer)

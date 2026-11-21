@@ -34,7 +34,7 @@ A GitHub Pages site (`filler03.github.io`) plus two companion Node.js multiplaye
 | [`.agents/overview.md`](.agents/overview.md) | High-level architecture, tech stack, and conventions |
 | [`.agents/public-site.md`](.agents/public-site.md) | The `public/` static site — pages, games, tools, sandbox |
 | [`.agents/multiplayer-apps.md`](.agents/multiplayer-apps.md) | The `apps/` multiplayer servers — architecture, files, deployment |
-| [`.agents/deployment.md`](.agents/deployment.md) | How to deploy: GitHub Pages for static, nginx + pm2 for multiplayer |
+| [`.agents/deployment.md`](.agents/deployment.md) | How to deploy: GitHub Pages for static, nginx + systemd for multiplayer |
 | [`.agents/development.md`](.agents/development.md) | Development workflow, testing, and coding conventions |
 | [`.agents/specs/context-aware-music-system.md`](.agents/specs/context-aware-music-system.md) | Imported context-aware music taste and song-building spec |
 | [`.agents/specs/context-aware-music-system-plan.md`](.agents/specs/context-aware-music-system-plan.md) | Implementation breakdown, review passes, and v0.1 scope |

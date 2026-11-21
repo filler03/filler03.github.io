@@ -94,8 +94,8 @@ apps/basketball/public/index.html                (replace)
 Then:
 
 ```bash
-pm2 restart soccer-mp     --update-env
-pm2 restart basketball-mp --update-env
+sudo systemctl restart soccer-mp
+sudo systemctl restart basketball-mp
 
 # Existing regression suites still pass:
 cd apps/soccer     && node test-server.js

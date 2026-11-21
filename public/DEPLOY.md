@@ -12,12 +12,13 @@ multiplayer/
 
 1. Copy `index.html` (overwriting the old one) and the `multiplayer/` folder into your web root.
 
-2. Start the game under pm2 (runs on port **3100**, set in `ecosystem.config.js`):
+2. Start the game as a systemd service (runs on port **3100**, set in `basketball-mp.service`):
 
    ```bash
    cd /path/to/your-site/multiplayer/basketball
-   pm2 start ecosystem.config.js
-   pm2 save
+   sudo install -m 0644 basketball-mp.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now basketball-mp
    ```
 
 3. Add this `location` block inside the `server { ... }` that serves your domain,
@@ -65,7 +66,7 @@ automatically — no more "Not secure", and no port in the address bar.
 
 ## Changing the port
 
-Set it in one place — `multiplayer/basketball/ecosystem.config.js` — and match it in the
+Set it in one place — `Environment=PORT=…` in `basketball-mp.service` — and match it in the
 nginx `proxy_pass` line.
 
 ## Note
