@@ -5,7 +5,7 @@
 
 ## What This Repo Is
 
-A GitHub Pages site (`filler03.github.io`) plus two companion Node.js multiplayer game servers. The static site hosts single-player HTML5 canvas games, utility tools, and sandbox experiments. The multiplayer servers (basketball & soccer) run on a VPS behind nginx and are linked from the site's homepage.
+A GitHub Pages site (`filler03.github.io`) plus companion Node.js multiplayer game servers. The static site hosts single-player HTML5 canvas games, utility tools, and sandbox experiments. The multiplayer servers (basketball, soccer, and the admin-controlled Orbit Live) run on a VPS behind nginx and are linked from the site's homepage.
 
 ## Repository Map
 
@@ -20,7 +20,8 @@ A GitHub Pages site (`filler03.github.io`) plus two companion Node.js multiplaye
 │
 ├── apps/                    ← Multiplayer game servers (Node.js, run on VPS)
 │   ├── basketball/          ← 🏀 2–4 player multiplayer (port 3100)
-│   └── soccer/              ← ⚽ 2-player multiplayer (port 3200)
+│   ├── soccer/              ← ⚽ 2-player multiplayer (port 3200)
+│   └── orbit/               ← 🪐 Orbit Live, admin-controlled gravity (port 3400)
 │
 ├── PATCH_NOTES.md           ← Changelog for multiplayer game-over bug fixes
 ├── .agents/                 ← Detailed docs for agents (indexed from this file)

@@ -1,0 +1,36 @@
+[Unit]
+Description=Orbit Live gravity sandbox (port 3400)
+Documentation=file:///root/Users/FILLER-SITE-IO/.agents/deployment.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/root/Users/FILLER-SITE-IO/apps/orbit
+Environment=NODE_ENV=production
+Environment=PORT=3400
+Environment=HOST=127.0.0.1
+Environment=ADMIN_PASSWORD=DINO
+# Writable persistent state for recently used admin emoji.
+StateDirectory=orbit-live
+ExecStart=/root/.nvm/versions/node/v26.3.0/bin/node server.js
+Restart=always
+RestartSec=2
+
+# Hardening: read-only filesystem except private /tmp, no privilege escalation.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=read-only
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

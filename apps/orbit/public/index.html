@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Orbit Live · Gravity Sandbox</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Exo+2:wght@300;400;600&display=swap");
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        background: #000;
+        overflow: hidden;
+        font-family: "Exo 2", sans-serif;
+        cursor: crosshair;
+        user-select: none;
+        -webkit-user-select: none;
+        color: #e6f4ff;
+      }
+
+      canvas { display: block; position: fixed; top: 0; left: 0; z-index: 0; }
+
+      #emoji-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+      .emoji-sprite { position: absolute; top: 0; left: 0; pointer-events: none; line-height: 1; text-align: center; will-change: transform; }
+
+      #ui-overlay { position: fixed; top: 0; left: 0; width: 100%; pointer-events: none; z-index: 10; }
+
+      #title {
+        font-family: "Orbitron", sans-serif;
+        color: #4fc3f7;
+        font-size: 18px;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        padding: 18px 26px;
+        text-shadow: 0 0 20px rgba(79, 195, 247, 0.5);
+      }
+      #title .live { color: #ffcf5a; text-shadow: 0 0 18px rgba(255, 207, 90, 0.6); }
+
+      #stats {
+        position: fixed; top: 18px; right: 26px;
+        color: rgba(255, 255, 255, 0.5); font-size: 12px; letter-spacing: 1px;
+        text-align: right; pointer-events: none; z-index: 10; line-height: 1.9;
+      }
+      #stats .code { color: #4fc3f7; font-family: "Orbitron", sans-serif; font-size: 14px; letter-spacing: 2px; }
+      #stats .on { color: #ffd777; }
+      #stats .warn { color: #ff9d9d; }
+
+      #instructions {
+        position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+        color: rgba(255, 255, 255, 0.5); font-size: 13px; letter-spacing: 1.5px;
+        text-align: center; pointer-events: none; z-index: 10;
+      }
+      #instructions span { color: #4fc3f7; font-weight: 600; }
+
+      #controls {
+        position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%);
+        display: flex; gap: 10px; z-index: 10; pointer-events: all; flex-wrap: wrap; justify-content: center;
+      }
+
+      .btn {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: rgba(255, 255, 255, 0.68);
+        padding: 8px 16px; font-family: "Exo 2", sans-serif; font-size: 12px;
+        letter-spacing: 1.5px; cursor: pointer; border-radius: 5px;
+        transition: all 0.2s; text-transform: uppercase;
+      }
+      .btn:hover { background: rgba(79, 195, 247, 0.12); border-color: rgba(79, 195, 247, 0.4); color: #4fc3f7; }
+      .btn.admin { border-color: rgba(255, 207, 90, 0.35); color: #ffd777; }
+      .btn.admin:hover { background: rgba(255, 207, 90, 0.12); border-color: rgba(255, 207, 90, 0.6); color: #ffe7a3; }
+      .btn.danger { border-color: rgba(255, 100, 100, 0.4); color: #ff9d9d; }
+      .btn.danger:hover { background: rgba(255, 100, 100, 0.12); border-color: rgba(255, 100, 100, 0.6); color: #ffb3b3; }
+      .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+      /* ── admin side panel ── */
+      #admin { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+      #admin[hidden] { display: none !important; }
+      #admin .panel {
+        width: min(300px, 92vw); max-height: calc(100vh - 32px); overflow-y: auto; pointer-events: auto;
+        background: linear-gradient(160deg, rgba(14, 24, 44, 0.97), rgba(8, 12, 26, 0.98));
+        border: 1px solid rgba(255, 207, 90, 0.3);
+        border-radius: 12px; padding: 14px;
+        box-shadow: 0 20px 70px rgba(0, 0, 0, 0.7), 0 0 40px rgba(255, 207, 90, 0.08);
+      }
+      .panel h2 { font-family: "Orbitron", sans-serif; font-size: 18px; letter-spacing: 2px; color: #ffcf5a; }
+      .panel h3 { font-family: "Orbitron", sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9fb3c8; margin: 16px 0 8px; }
+      .panel .sub { color: #9fb3c8; font-size: 13px; line-height: 1.5; margin-top: 6px; }
+
+      label { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #8aa2bb; margin: 12px 0 6px; }
+      input {
+        width: 100%; background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 7px;
+        color: #e6f4ff; padding: 11px 13px; font-size: 15px; font-family: "Exo 2", sans-serif;
+        outline: none; letter-spacing: 1px;
+      }
+      input:focus { border-color: rgba(79, 195, 247, 0.6); box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.1); }
+      input.emoji-input { font-size: 22px; text-align: center; letter-spacing: 0; }
+
+      /* One-row admin control bar: <= ~10% of the top of the screen. */
+      #control-bar {
+        position: fixed; top: 6px; left: 50%; transform: translateX(-50%);
+        z-index: 55; display: flex; flex-direction: column; align-items: center; gap: 2px;
+        box-sizing: border-box; padding: 3px 7px 4px;
+        background: rgba(10, 20, 36, 0.94);
+        border: 1px solid rgba(79, 195, 247, 0.35);
+        border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 24px rgba(79, 195, 247, 0.08);
+        max-width: 96vw;
+      }
+      #control-bar[hidden] { display: none !important; }
+      .control-info {
+        font-size: 9px; line-height: 10px; letter-spacing: 1px; text-transform: uppercase;
+        color: #7f95a8; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+      }
+      .control-row { display: flex; align-items: center; gap: 5px; max-width: 92vw; overflow-x: auto; scrollbar-width: none; }
+      .control-row::-webkit-scrollbar { display: none; }
+      #control-bar input { padding: 4px 8px; font-size: 14px; border-radius: 6px; }
+      #control-bar .control-emoji { width: 118px; text-align: left; }
+      .count-btn {
+        min-width: 24px; height: 26px; padding: 0 5px; flex: 0 0 auto;
+        font-family: "Exo 2", sans-serif; font-size: 12px; font-weight: 600;
+        border: 1px solid rgba(79, 195, 247, 0.35); background: rgba(79, 195, 247, 0.10);
+        color: #bfeaff; border-radius: 6px; cursor: pointer; transition: background 0.15s;
+      }
+      .count-btn:hover { background: rgba(79, 195, 247, 0.24); }
+      .recents-row {
+        display: flex; align-items: center; gap: 4px; max-width: 92vw;
+        overflow-x: auto; padding-top: 1px; scrollbar-width: none;
+      }
+      .recents-row[hidden] { display: none !important; }
+      .recents-row::-webkit-scrollbar { display: none; }
+      .recent-btn {
+        min-width: 26px; height: 22px; padding: 0 4px; flex: 0 0 auto; line-height: 1;
+        font-size: 15px; border-radius: 5px; cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04);
+      }
+      .recent-btn:hover { background: rgba(79, 195, 247, 0.16); border-color: rgba(79, 195, 247, 0.4); }
+      #control-bar .ctrl-stop {
+        width: 30px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 12px;
+        border: 1px solid rgba(255, 100, 100, 0.4); background: rgba(255, 100, 100, 0.08); color: #ff9d9d;
+      }
+      #control-bar .ctrl-stop:hover { background: rgba(255, 100, 100, 0.18); }
+      .control-queue {
+        display: flex; align-items: center; gap: 4px; max-width: 92vw;
+        overflow-x: auto; padding-top: 2px; scrollbar-width: none;
+      }
+      .control-queue[hidden] { display: none !important; }
+      .control-queue::-webkit-scrollbar { display: none; }
+      .control-queue .q {
+        font-size: 10px; line-height: 14px; padding: 0 5px; white-space: nowrap;
+        border: 1px solid rgba(255,255,255,0.14); border-radius: 5px; color: #cfe9ff;
+        background: rgba(255,255,255,0.04);
+      }
+      .control-queue .q.now { color: #8fe7bf; border-color: rgba(80,220,150,0.4); }
+
+      button.primary {
+        width: 100%; margin-top: 16px; padding: 12px; border: none; border-radius: 8px; cursor: pointer;
+        font-family: "Orbitron", sans-serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+        color: #04121f; background: linear-gradient(135deg, #4fc3f7, #7be0c8);
+        box-shadow: 0 8px 24px rgba(79, 195, 247, 0.25); transition: transform 0.1s, box-shadow 0.2s;
+      }
+      button.primary:hover { box-shadow: 0 10px 30px rgba(79, 195, 247, 0.4); }
+      button.primary:active { transform: translateY(1px); }
+      button.link { background: none; border: none; color: #7fb3d5; cursor: pointer; font-size: 12px; letter-spacing: 1px; text-decoration: underline; }
+      button.x { background: none; border: none; color: #9fb3c8; cursor: pointer; font-size: 18px; line-height: 1; }
+      button.x:hover { color: #fff; }
+
+      .row { display: flex; gap: 10px; align-items: center; }
+      .row.space { justify-content: space-between; }
+      .row .primary { width: auto; flex: 1; margin-top: 10px; padding: 10px 14px; font-size: 12px; }
+      .row .btn { margin-top: 10px; }
+
+      .msg { min-height: 18px; font-size: 13px; margin-top: 12px; color: #ffcf8a; }
+      .msg.err { color: #ff8f8f; }
+      .msg.ok { color: #8fe7bf; }
+
+      .status-pill { display: inline-block; font-size: 11px; letter-spacing: 1px; padding: 3px 10px; border-radius: 999px; background: rgba(79, 195, 247, 0.14); color: #7fd8ff; }
+      .status-pill.gold { background: rgba(255, 207, 90, 0.14); color: #ffd777; }
+      .status-pill.green { background: rgba(80, 220, 150, 0.15); color: #8fe7bf; }
+      .status-pill.red { background: rgba(255, 100, 100, 0.15); color: #ff9d9d; }
+
+      .session-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
+      .session {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 9px; padding: 10px 12px;
+      }
+      .session .meta { min-width: 0; }
+      .session .code-name { font-family: "Orbitron", sans-serif; letter-spacing: 2px; color: #4fc3f7; font-size: 14px; }
+      .session .detail { font-size: 11px; color: #8aa2bb; margin-top: 2px; }
+      .session button { padding: 7px 12px; font-size: 11px; white-space: nowrap; }
+      .session button.watching { background: rgba(255, 207, 90, 0.16); color: #ffd777; border-color: rgba(255, 207, 90, 0.5); }
+      .empty { color: #6f8599; font-size: 13px; padding: 10px 2px; line-height: 1.5; }
+
+      .toast {
+        position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%) translateY(10px);
+        background: rgba(10, 20, 36, 0.95); border: 1px solid rgba(79, 195, 247, 0.4);
+        color: #d7f1ff; padding: 10px 18px; border-radius: 8px; font-size: 13px;
+        z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; max-width: 90vw; text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      @media (max-width: 640px) {
+        #title { font-size: 14px; letter-spacing: 2px; padding: 14px 16px; }
+        #stats { font-size: 10px; right: 14px; top: 14px; }
+        #instructions { font-size: 11px; width: 92%; }
+        #controls { bottom: 48px; }
+        .btn { padding: 7px 12px; font-size: 11px; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <div id="emoji-layer"></div>
+
+    <div id="ui-overlay"><div id="title">Orbital <span class="live">Live</span></div></div>
+    <div id="stats"></div>
+
+    <div id="instructions"><span>drag</span> from a spot to fling an object</div>
+
+    <div id="controls">
+      <button class="btn" id="btn-clear">Clear</button>
+      <button class="btn" id="btn-trails">Trails</button>
+      <button class="btn danger" id="btn-quit" hidden>Quit</button>
+    </div>
+
+    <!-- Admin login / session picker (shown only when not controlling). -->
+    <div id="admin" class="overlay" hidden>
+      <div class="panel admin-panel">
+        <div id="admin-login-box">
+          <input id="admin-pass" type="password" placeholder="admin password" autocomplete="off" />
+          <button class="primary" id="admin-login-btn">Log in</button>
+          <div id="admin-msg" class="msg"></div>
+        </div>
+
+        <div id="admin-main" hidden>
+          <div id="session-list" class="session-list"><div class="empty">Looking for sessions…</div></div>
+          <div class="row" style="justify-content:flex-end; margin-top: 8px">
+            <button class="link" id="admin-logout">Log out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact control bar shown while controlling a session: a tiny session
+         label above one row of controls. -->
+    <div id="control-bar" hidden>
+      <div id="control-info" class="control-info"></div>
+      <div id="recents-row" class="recents-row" hidden></div>
+      <div class="control-row">
+        <input id="ctrl-emoji" class="control-emoji" maxlength="32" placeholder="enter emoji" autocomplete="off" />
+        <button class="count-btn" data-count="1" title="Queue 1">1</button>
+        <button class="count-btn" data-count="3" title="Queue 3">3</button>
+        <button class="count-btn" data-count="5" title="Queue 5">5</button>
+        <button class="count-btn" data-count="10" title="Queue 10">10</button>
+        <button class="count-btn" data-count="20" title="Queue 20">20</button>
+        <button id="ctrl-stop" class="ctrl-stop" title="Stop controlling">✕</button>
+      </div>
+      <div id="queue-list" class="control-queue" hidden></div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // ── routes ──────────────────────────────────────────────────────
+        // /orbit-live/        → single-player game (local sim, no socket until
+        //                       an admin controls this session)
+        // /orbit-live/admin/  → admin login + session browser (HTTP), socket
+        //                       opens only when a session is being controlled
+        const IS_ADMIN_PAGE = /\/admin\/?$/i.test(location.pathname);
+        const ROOT = IS_ADMIN_PAGE
+          ? location.pathname.replace(/\/admin\/?$/i, "/")
+          : location.pathname.replace(/[^/]*$/, "");
+        const API = ROOT + "api/";
+        const WS_URL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + ROOT + "ws";
+        if (IS_ADMIN_PAGE) document.title = "Orbit Live · Admin";
+
+        // ── DOM ─────────────────────────────────────────────────────────
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        const statsEl = document.getElementById("stats");
+        const emojiLayer = document.getElementById("emoji-layer");
+        const adminEl = document.getElementById("admin");
+        const toastEl = document.getElementById("toast");
+        const instructionsEl = document.getElementById("instructions");
+
+        // ── world / view ────────────────────────────────────────────────
+        // The LEGACY game runs physics in screen pixels: earth at (W/2,H/2),
+        // radii in px, and drag velocity in px/s. We reproduce that exactly for
+        // the player (WORLD === the screen, VIEW is identity). Only an admin
+        // viewing someone else's screen letterboxes that remote world.
+        const G = 800, EARTH_MASS = 5000, EARTH_RADIUS = 36, MOON_RADIUS = 6;
+        const MAX_MOONS = 120;
+        const COLORS = ["#e0e0e0","#b0bec5","#ffcc80","#ce93d8","#80cbc4","#ef9a9a","#a5d6a7","#90caf9","#fff59d","#f48fb1"];
+        let WORLD = { w: 0, h: 0, earthX: 0, earthY: 0, earthR: EARTH_RADIUS, moonR: MOON_RADIUS };
+        let VIEW = { scale: 1, offX: 0, offY: 0 };
+        let W = 0, H = 0;
+        let stars = [];
+        let remoteWorld = null;
+        const localSim = !IS_ADMIN_PAGE;
+
+        function resize() {
+          W = canvas.width = window.innerWidth;
+          H = canvas.height = window.innerHeight;
+          if (localSim) {
+            // Legacy: the world IS the viewport; no scaling at all.
+            WORLD = { w: W, h: H, earthX: W / 2, earthY: H / 2, earthR: EARTH_RADIUS, moonR: MOON_RADIUS };
+            VIEW = { scale: 1, offX: 0, offY: 0 };
+          } else {
+            applyRemoteView();
+          }
+          generateStars();
+          updateSpriteSizes();
+        }
+        function applyRemoteView() {
+          if (!remoteWorld || !remoteWorld.w || !remoteWorld.h) {
+            // Admin idle view: an ordinary screen-sized world centred like the game.
+            WORLD = { w: W, h: H, earthX: W / 2, earthY: H / 2, earthR: EARTH_RADIUS, moonR: MOON_RADIUS };
+            VIEW = { scale: 1, offX: 0, offY: 0 };
+            return;
+          }
+          WORLD = {
+            w: remoteWorld.w, h: remoteWorld.h,
+            earthX: remoteWorld.earthX, earthY: remoteWorld.earthY,
+            earthR: remoteWorld.earthR || EARTH_RADIUS,
+            moonR: remoteWorld.moonR || MOON_RADIUS,
+          };
+          const s = Math.min(W / WORLD.w, H / WORLD.h);
+          VIEW = { scale: s, offX: (W - WORLD.w * s) / 2, offY: (H - WORLD.h * s) / 2 };
+        }
+        function setRemoteWorld(w) {
+          if (!w || !w.w || !w.h) return;
+          const p = remoteWorld;
+          if (p && p.w === w.w && p.h === w.h && p.earthX === w.earthX && p.earthY === w.earthY && p.earthR === w.earthR && p.moonR === w.moonR) return;
+          remoteWorld = {
+            w: w.w, h: w.h, earthX: w.earthX, earthY: w.earthY,
+            earthR: w.earthR || EARTH_RADIUS, moonR: w.moonR || MOON_RADIUS,
+          };
+          applyRemoteView();
+          updateSpriteSizes();
+        }
+        function moonFontSize(factor) {
+          factor = factor || 1;
+          return Math.max(10 * factor, Math.round(WORLD.moonR * 3 * VIEW.scale * factor)) + "px";
+        }
+        function updateSpriteSizes() {
+          earthEl.style.fontSize = Math.round(WORLD.earthR * 2.2 * VIEW.scale) + "px";
+          for (const m of moons) m.el.style.fontSize = moonFontSize(m.factor || 1);
+        }
+        function w2sx(x) { return x * VIEW.scale + VIEW.offX; }
+        function w2sy(y) { return y * VIEW.scale + VIEW.offY; }
+        function s2wx(x) { return (x - VIEW.offX) / VIEW.scale; }
+        function s2wy(y) { return (y - VIEW.offY) / VIEW.scale; }
+
+        function generateStars() {
+          stars = [];
+          const count = Math.min(Math.round((W * H) / 4200), 420);
+          for (let i = 0; i < count; i++) {
+            stars.push({
+              x: Math.random() * W, y: Math.random() * H,
+              r: Math.random() * 1.3 + 0.2,
+              brightness: Math.random() * 0.5 + 0.2,
+              twinkleSpeed: Math.random() * 0.02 + 0.005,
+              twinkleOffset: Math.random() * Math.PI * 2,
+            });
+          }
+        }
+
+        // ── sprites ─────────────────────────────────────────────────────
+        function createEmojiSprite(emoji, sizePx) {
+          const el = document.createElement("div");
+          el.className = "emoji-sprite";
+          el.textContent = emoji;
+          el.style.fontSize = sizePx;
+          emojiLayer.appendChild(el);
+          return el;
+        }
+        function positionSprite(el, x, y) {
+          el.style.transform = "translate(" + x + "px, " + y + "px) translate(-50%, -50%)";
+        }
+        function removeSprite(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+
+        const earthEl = createEmojiSprite("\u{1F30D}", "80px");
+
+        // ── game state ──────────────────────────────────────────────────
+        let moons = [];            // {id,x,y,vx,vy,rx,ry,emoji,color,el,trail}
+        let nextId = 1;
+        let colorIndex = 0;
+        let policy = { emoji: null, remaining: 0, version: 0 };
+        let explosions = [];
+        let placing = null;
+        let mouseWorld = { x: 0, y: 0 };
+        let showTrails = true;
+        let lastTap = null;
+        let quitting = false;
+
+        // ── emoji policy ────────────────────────────────────────────────
+        function rollEmoji() {
+          const roll = Math.random();
+          if (roll < 0.05) return "\u2615";          // coffee
+          if (roll < 0.12) return "\u{1F369}";       // donut
+          return "\u{1F315}";                        // moon
+        }
+        function nextEmoji() {
+          if (policy.remaining > 0 && policy.emoji) {
+            policy.remaining -= 1;
+            return { emoji: policy.emoji, admin: true };
+          }
+          return { emoji: rollEmoji(), admin: false };
+        }
+        function applyPolicy(p) {
+          if (!p) return;
+          // Applied silently on the player's screen — queued admin emoji are a surprise.
+          policy = { emoji: p.emoji || null, remaining: Math.max(0, Number(p.remaining) || 0), version: Number(p.version) || 0 };
+        }
+        function resetPolicy() { policy = { emoji: null, remaining: 0, version: policy.version }; }
+
+        function escapeHtml(s) {
+          return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        }
+
+        // ── spawn / physics (local single-player) ───────────────────────
+        function spawnMoon(x, y, vx, vy, forced) {
+          // Match the legacy game exactly: no bounds clamp, no push-out, no
+          // speed clamp. A body dropped on the earth simply explodes next frame.
+          x = finite(x, WORLD.earthX);
+          y = finite(y, WORLD.earthY);
+          vx = finite(vx, 0);
+          vy = finite(vy, 0);
+          const pick = forced
+            ? (typeof forced === "string" ? { emoji: forced, admin: false } : { emoji: forced.emoji, admin: !!forced.admin })
+            : nextEmoji();
+          const factor = pick.admin ? 1.5 : 1;
+          const color = COLORS[colorIndex++ % COLORS.length];
+          const moon = {
+            id: nextId++, x, y, vx, vy, rx: x, ry: y,
+            emoji: pick.emoji, admin: !!pick.admin, factor, color,
+            el: createEmojiSprite(pick.emoji, moonFontSize(factor)), trail: [],
+          };
+          moons.push(moon);
+          if (moons.length > MAX_MOONS) { const old = moons.shift(); removeSprite(old.el); }
+          saveSoon();
+          return moon;
+        }
+        function clearMoons() {
+          for (const m of moons) removeSprite(m.el);
+          moons = [];
+          explosions = [];
+          policy = { emoji: null, remaining: 0, version: policy.version };
+          saveSoon();
+        }
+
+        function stepPhysics(dt) {
+          dt = Math.min(Math.max(dt, 0), 0.05);
+          const ex = WORLD.earthX, ey = WORLD.earthY;
+          const substeps = 4, subDt = dt / substeps;
+          const gone = [];
+          for (const moon of moons) {
+            let dead = false;
+            for (let s = 0; s < substeps; s++) {
+              const dx = ex - moon.x, dy = ey - moon.y;
+              const distSq = dx * dx + dy * dy;
+              const dist = Math.sqrt(distSq) || 1;
+              if (dist < WORLD.earthR + WORLD.moonR) {
+                const angle = Math.atan2(moon.y - ey, moon.x - ex);
+                const speed = Math.hypot(moon.vx, moon.vy);
+                gone.push({
+                  x: ex + Math.cos(angle) * WORLD.earthR * 0.85,
+                  y: ey + Math.sin(angle) * WORLD.earthR * 0.85,
+                  power: Math.min(speed / 60, 8),
+                });
+                dead = true;
+                break;
+              }
+              const force = (G * EARTH_MASS) / distSq;
+              moon.vx += (force * dx / dist) * subDt;
+              moon.vy += (force * dy / dist) * subDt;
+              moon.x += moon.vx * subDt;
+              moon.y += moon.vy * subDt;
+            }
+            if (dead) { removeSprite(moon.el); moon.dead = true; }
+            else {
+              moon.rx = moon.x; moon.ry = moon.y;
+              if (showTrails) { moon.trail.push({ x: moon.x, y: moon.y }); if (moon.trail.length > 600) moon.trail.shift(); }
+            }
+          }
+          for (const g of gone) addExplosion(g.x, g.y, g.power);
+          if (moons.some((m) => m.dead)) moons = moons.filter((m) => !m.dead);
+        }
+
+        // ── remote state (admin renders player's stream) ────────────────
+        function applyRemoteMoons(list) {
+          const seen = new Set();
+          const byId = new Map(moons.map((m) => [m.id, m]));
+          for (const d of list) {
+            if (!d || d.id == null) continue;
+            seen.add(d.id);
+            let m = byId.get(d.id);
+            const big = !!d.big;
+            if (!m) {
+              const factor = big ? 1.5 : 1;
+              m = {
+                id: d.id, x: d.x, y: d.y, rx: d.x, ry: d.y,
+                emoji: d.emoji || "\u{1F315}", color: d.color || "#fff",
+                admin: big, factor,
+                el: createEmojiSprite(d.emoji || "\u{1F315}", moonFontSize(factor)), trail: [],
+              };
+              moons.push(m);
+            }
+            m.x = finite(d.x, m.x); m.y = finite(d.y, m.y);
+            if (d.emoji && d.emoji !== m.emoji) { m.emoji = d.emoji; m.el.textContent = d.emoji; }
+            if (d.color) m.color = d.color;
+            if (!!m.admin !== big) {
+              m.admin = big;
+              m.factor = big ? 1.5 : 1;
+              m.el.style.fontSize = moonFontSize(m.factor);
+            }
+          }
+          const kept = [];
+          for (const m of moons) {
+            if (seen.has(m.id)) kept.push(m);
+            else removeSprite(m.el);
+          }
+          moons = kept;
+        }
+
+        // ── effects ─────────────────────────────────────────────────────
+        function addExplosion(wx, wy, power) {
+          const p = Math.max(1, Number(power) || 3);
+          const particles = [];
+          for (let i = 0; i < 26; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = (Math.random() * 2 + 1) * p;
+            particles.push({
+              x: wx, y: wy,
+              vx: Math.cos(a) * v + (Math.random() - 0.5) * 2,
+              vy: Math.sin(a) * v + (Math.random() - 0.5) * 2,
+              color: ["#ff6d00", "#ffab00", "#ffd600", "#ff3d00", "#ffffff"][Math.floor(Math.random() * 5)],
+              size: Math.random() * 3 + 1,
+            });
+          }
+          explosions.push({ x: wx, y: wy, age: 0, particles });
+        }
+        function updateExplosions(dt) {
+          for (const e of explosions) {
+            e.age += dt;
+            for (const p of e.particles) {
+              p.x += p.vx * dt; p.y += p.vy * dt;
+              p.vx *= 0.96; p.vy *= 0.96; p.size *= 0.98;
+            }
+          }
+          explosions = explosions.filter((e) => e.age < 1.4);
+        }
+
+        // ── render ──────────────────────────────────────────────────────
+        function drawStars(time) {
+          for (const s of stars) {
+            const alpha = s.brightness + Math.sin(time * s.twinkleSpeed + s.twinkleOffset) * 0.15;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(255,255,255," + Math.max(0.05, alpha) + ")"; ctx.fill();
+          }
+        }
+        function drawEarth(time) {
+          const ex = w2sx(WORLD.earthX), ey = w2sy(WORLD.earthY), er = WORLD.earthR * VIEW.scale;
+          const g = ctx.createRadialGradient(ex, ey, er * 0.8, ex, ey, er * 4);
+          g.addColorStop(0, "rgba(79,195,247,0.12)");
+          g.addColorStop(0.5, "rgba(79,195,247,0.03)");
+          g.addColorStop(1, "rgba(79,195,247,0)");
+          ctx.beginPath(); ctx.arc(ex, ey, er * 4, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+          for (let i = 1; i <= 4; i++) {
+            ctx.beginPath(); ctx.arc(ex, ey, er * 2 * i, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(79,195,247," + (0.04 / i) + ")"; ctx.lineWidth = 1; ctx.stroke();
+          }
+          positionSprite(earthEl, ex, ey + 2);
+        }
+        function drawMoons() {
+          const ex = w2sx(WORLD.earthX), ey = w2sy(WORLD.earthY);
+          for (const m of moons) {
+            const sx = w2sx(m.rx), sy = w2sy(m.ry);
+            if (showTrails && m.trail.length > 1) {
+              ctx.beginPath();
+              ctx.moveTo(w2sx(m.trail[0].x), w2sy(m.trail[0].y));
+              for (let i = 1; i < m.trail.length; i++) ctx.lineTo(w2sx(m.trail[i].x), w2sy(m.trail[i].y));
+              ctx.strokeStyle = m.color + "30"; ctx.lineWidth = 1.5; ctx.stroke();
+            }
+            const mr = WORLD.moonR * 3 * VIEW.scale * (m.factor || 1);
+            const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, mr);
+            glow.addColorStop(0, m.color + "22");
+            glow.addColorStop(1, "transparent");
+            ctx.beginPath(); ctx.arc(sx, sy, mr, 0, Math.PI * 2); ctx.fillStyle = glow; ctx.fill();
+            const dx = ex - sx, dy = ey - sy;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const la = Math.max(0.02, Math.min(0.1, (200 * VIEW.scale) / dist));
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey);
+            ctx.strokeStyle = "rgba(79,195,247," + la + ")"; ctx.lineWidth = 0.5;
+            ctx.setLineDash([2, 6]); ctx.stroke(); ctx.setLineDash([]);
+            positionSprite(m.el, sx, sy + 1);
+          }
+        }
+        function drawExplosions() {
+          for (const e of explosions) {
+            const progress = e.age / 1.4;
+            for (const p of e.particles) {
+              const a = Math.max(0, 1 - progress);
+              ctx.beginPath(); ctx.arc(w2sx(p.x), w2sy(p.y), Math.max(0.3, p.size * VIEW.scale), 0, Math.PI * 2);
+              ctx.fillStyle = p.color + Math.floor(a * 255).toString(16).padStart(2, "0"); ctx.fill();
+            }
+          }
+        }
+        function drawRemoteFrame() {
+          if (localSim || !remoteWorld) return;
+          ctx.strokeStyle = "rgba(79,195,247,0.28)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(VIEW.offX, VIEW.offY, WORLD.w * VIEW.scale, WORLD.h * VIEW.scale);
+        }
+        function drawPlacingArrow() {
+          if (!placing) return;
+          const sx = w2sx(placing.x), sy = w2sy(placing.y);
+          const mx = w2sx(mouseWorld.x), my = w2sy(mouseWorld.y);
+          ctx.beginPath(); ctx.arc(sx, sy, WORLD.moonR * VIEW.scale + 2, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255,0.3)"; ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 1; ctx.stroke();
+          const dx = mx - sx, dy = my - sy;
+          if (Math.hypot(dx, dy) < 5) return;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(mx, my);
+          ctx.strokeStyle = "rgba(79,195,247,0.6)"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+          const ang = Math.atan2(dy, dx), aLen = 10;
+          ctx.beginPath();
+          ctx.moveTo(mx, my); ctx.lineTo(mx - aLen * Math.cos(ang - 0.4), my - aLen * Math.sin(ang - 0.4));
+          ctx.moveTo(mx, my); ctx.lineTo(mx - aLen * Math.cos(ang + 0.4), my - aLen * Math.sin(ang + 0.4));
+          ctx.strokeStyle = "rgba(79,195,247,0.8)"; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        // ── input ───────────────────────────────────────────────────────
+        function canSpawn() { return localSim || (relayOpen && !!remoteWorld); }
+        // The admin sees the player's board letterboxed; taps are mapped into
+        // that board and clamped to its edges so a click in the black surround
+        // can never spawn an object outside the player's screen.
+        function clampToWorld(x, y) {
+          return { x: Math.max(0, Math.min(WORLD.w, x)), y: Math.max(0, Math.min(WORLD.h, y)) };
+        }
+        function toWorld(sx, sy) {
+          const p = { x: s2wx(sx), y: s2wy(sy) };
+          return localSim ? p : clampToWorld(p.x, p.y);
+        }
+        function beginPlace(sx, sy) {
+          if (!canSpawn()) return;
+          mouseWorld = toWorld(sx, sy);
+          placing = { x: mouseWorld.x, y: mouseWorld.y };
+        }
+        function movePlace(sx, sy) { if (canSpawn()) mouseWorld = toWorld(sx, sy); }
+        function finishPlace(sx, sy) {
+          if (!placing) return;
+          const end = toWorld(sx, sy);
+          const vx = (end.x - placing.x) * 0.35;
+          const vy = (end.y - placing.y) * 0.35;
+          const tap = { t: "tap", x: round2(placing.x), y: round2(placing.y), vx: round2(vx), vy: round2(vy) };
+          lastTap = tap;
+          if (localSim) spawnMoon(tap.x, tap.y, tap.vx, tap.vy);
+          else if (relayOpen) relaySend(tap);
+          placing = null;
+        }
+        function round2(n) { return Math.round(n * 100) / 100; }
+
+        let touchId = null;
+        canvas.addEventListener("mousedown", (e) => { if (e.button === 0) beginPlace(e.clientX, e.clientY); });
+        canvas.addEventListener("mousemove", (e) => movePlace(e.clientX, e.clientY));
+        window.addEventListener("mouseup", (e) => finishPlace(e.clientX, e.clientY));
+        canvas.addEventListener("touchstart", (e) => {
+          if (!canSpawn()) return;
+          e.preventDefault(); const t = e.changedTouches[0]; touchId = t.identifier;
+          beginPlace(t.clientX, t.clientY);
+        }, { passive: false });
+        canvas.addEventListener("touchmove", (e) => {
+          if (!canSpawn()) return;
+          e.preventDefault();
+          for (const t of e.changedTouches) if (t.identifier === touchId) movePlace(t.clientX, t.clientY);
+        }, { passive: false });
+        canvas.addEventListener("touchend", (e) => {
+          if (!canSpawn()) return;
+          e.preventDefault();
+          for (const t of e.changedTouches) if (t.identifier === touchId) finishPlace(t.clientX, t.clientY);
+          touchId = null;
+        }, { passive: false });
+
+        document.getElementById("btn-trails").addEventListener("click", () => {
+          showTrails = !showTrails;
+          if (!showTrails) for (const m of moons) m.trail = [];
+        });
+        document.getElementById("btn-clear").addEventListener("click", () => {
+          if (localSim) clearMoons();
+          else if (relayOpen) relaySend({ t: "clear" });
+        });
+
+        function quitGame() {
+          if (!localSim || quitting) return;
+          quitting = true;
+          const id = player.sessionId;
+          // End the server-side session (best effort — the page is navigating).
+          try {
+            const blob = new Blob([JSON.stringify({ id })], { type: "application/json" });
+            if (navigator.sendBeacon && navigator.sendBeacon(API + "session/bye", blob)) {
+              // queued
+            } else {
+              fetch(API + "session/bye", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id }), keepalive: true,
+              }).catch(() => {});
+            }
+          } catch (e) {}
+          closePlayerRelay();
+          unstore("orbitLocalSave");
+          unstore("orbitSessionId");
+          window.location.href = "/";
+        }
+        document.getElementById("btn-quit").addEventListener("click", quitGame);
+
+        // ── stats ───────────────────────────────────────────────────────
+        let lastStatsHTML = null;
+        function setStats(html) {
+          if (html === lastStatsHTML) return;
+          lastStatsHTML = html;
+          statsEl.innerHTML = html;
+        }
+
+        // ── player persistence (localStorage-like, per tab) ─────────────
+        const LS_ID = "orbitSessionId";
+        const LS_SAVE = "orbitLocalSave";
+        // localStorage (not sessionStorage) so a session survives the phone
+        // backgrounding or discarding the tab entirely.
+        function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+        function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+        function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
+        function isVisible() { return document.visibilityState !== "hidden"; }
+
+        // ════════════════════════════════════════════════════════════════
+        //  PLAYER (single-player, local simulation)
+        // ════════════════════════════════════════════════════════════════
+        const player = { sessionId: null, pingTimer: null, saveTimer: null, relay: null, wantRelay: false, relayOpen: false };
+        let relay = null;          // shared socket handle
+        let relayOpen = false;
+        let relayRole = null;
+        let relayStream = null;
+        let relayConnects = 0; // increments each time a relay opens (debug/testing)
+
+        function ensureSessionId() {
+          let id = load(LS_ID);
+          if (!id || !/^[A-Za-z0-9_-]{6,48}$/.test(id)) {
+            id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            store(LS_ID, id);
+          }
+          return id;
+        }
+
+        function saveLocal() {
+          if (!localSim) return;
+          try {
+            const data = {
+              moons: moons.map((m) => ({ x: m.x, y: m.y, vx: m.vx, vy: m.vy, emoji: m.emoji, color: m.color, big: !!m.admin })),
+              ts: Date.now(),
+            };
+            store(LS_SAVE, JSON.stringify(data));
+          } catch (e) {}
+        }
+        let saveTimerId = null;
+        function saveSoon() { if (saveTimerId) return; saveTimerId = setTimeout(() => { saveTimerId = null; saveLocal(); }, 700); }
+
+        function restoreLocal() {
+          try {
+            const d = JSON.parse(load(LS_SAVE) || "null");
+            if (!d || !Array.isArray(d.moons)) return;
+            if (d.ts && Date.now() - d.ts > 60 * 60 * 1000) return; // too old
+            for (const m of d.moons.slice(0, MAX_MOONS)) {
+              const sp = spawnMoon(m.x, m.y, m.vx, m.vy, { emoji: m.emoji || "\u{1F315}", admin: !!m.big });
+              sp.color = m.color || sp.color;
+            }
+            for (const m of moons) { m.trail = []; }
+          } catch (e) {}
+        }
+
+        function pingNow() {
+          if (!localSim || quitting) return;
+          fetch(API + "session/ping", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: player.sessionId, moonCount: moons.length }),
+          }).then((r) => r.json()).then((d) => {
+            if (d && d.ended) {
+              // The server ended the old session after the player was away too
+              // long (or quit elsewhere). Start fresh with a brand-new session id
+              // so the admin sees a new session, not the old one.
+              unstore(LS_ID);
+              player.sessionId = ensureSessionId();
+              closePlayerRelay();
+              resetPolicy();
+              updatePlayerStats();
+              setTimeout(pingNow, 0);
+              return;
+            }
+            if (!d || !d.ok) return;
+            if (d.control) openPlayerRelay();
+            else {
+              // Admin is gone (or the control socket died and its grace expired):
+              // drop back to random so a stale emoji doesn't linger.
+              if (player.relayOpen || player.wantRelay) closePlayerRelay();
+              resetPolicy();
+            }
+            updatePlayerStats();
+          }).catch(() => { updatePlayerStats(); });
+        }
+        function startPing() {
+          pingNow();
+          if (player.pingTimer) clearInterval(player.pingTimer);
+          player.pingTimer = setInterval(pingNow, 2000);
+        }
+
+        function relayUsable() {
+          return relay && (relay.readyState === 0 || relay.readyState === 1);
+        }
+        function openPlayerRelay() {
+          if (quitting) return;
+          player.wantRelay = true;
+          if (relayUsable()) return;
+          // A backgrounded phone can leave a zombie socket (readyState CLOSING/
+          // CLOSED without onclose firing). Throw it away and reconnect.
+          if (relay) { try { relay.close(); } catch (e) {} relay = null; }
+          relayRole = "player";
+          let socket;
+          try { socket = new WebSocket(WS_URL); } catch (e) { return; }
+          relay = socket;
+          socket.onopen = () => {
+            if (relay !== socket) return;
+            relayOpen = true;
+            relayConnects += 1;
+            player.relayOpen = true;
+            relaySend({ type: "hello", role: "player", id: player.sessionId, policy: { emoji: policy.emoji, remaining: policy.remaining, version: policy.version } });
+            sendLocalState();
+            if (relayStream) clearInterval(relayStream);
+            relayStream = setInterval(sendLocalState, 70);
+            updatePlayerStats();
+          };
+          socket.onmessage = (ev) => {
+            if (relay !== socket) return;
+            let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+            handlePlayerRelay(m);
+          };
+          socket.onclose = () => {
+            if (relay !== socket) return;
+            relay = null;
+            relayOpen = false; player.relayOpen = false;
+            if (relayStream) { clearInterval(relayStream); relayStream = null; }
+            updatePlayerStats();
+            // If an admin still wants us, retry quickly (ping also does this).
+            if (player.wantRelay) setTimeout(pingNow, 400);
+          };
+          socket.onerror = () => {};
+        }
+        function closePlayerRelay() {
+          player.wantRelay = false;
+          if (relay && relayRole === "player") {
+            try { relay.close(); } catch (e) {}
+            relay = null; relayOpen = false;
+          }
+          player.relayOpen = false;
+          if (relayStream) { clearInterval(relayStream); relayStream = null; }
+        }
+        function sendLocalState() {
+          if (!relayOpen) return;
+          relaySend({
+            t: "state",
+            moons: moons.map((m) => ({ id: m.id, x: round2(m.x), y: round2(m.y), emoji: m.emoji, color: m.color, big: !!m.admin })),
+            moonCount: moons.length,
+            world: {
+              w: WORLD.w, h: WORLD.h,
+              earthX: WORLD.earthX, earthY: WORLD.earthY,
+              earthR: WORLD.earthR, moonR: WORLD.moonR,
+            },
+            policy: { emoji: policy.emoji, remaining: policy.remaining, version: policy.version },
+          });
+        }
+        function handlePlayerRelay(m) {
+          if (!m) return;
+          if (m.type === "hello-ok") {
+            applyPolicy(m.policy);
+            sendLocalState();
+          } else if (m.type === "hello-error") {
+            closePlayerRelay();
+          } else if (m.t === "policy") {
+            applyPolicy(m);
+            sendLocalState();
+          } else if (m.t === "tap") {
+            // Admin taps are already in the player's world; clamp defensively.
+            const tx = Math.max(0, Math.min(WORLD.w, Number(m.x)));
+            const ty = Math.max(0, Math.min(WORLD.h, Number(m.y)));
+            spawnMoon(tx, ty, Number(m.vx), Number(m.vy));
+            sendLocalState();
+          } else if (m.t === "clear") {
+            clearMoons();
+            sendLocalState();
+          } else if (m.t === "control-off") {
+            resetPolicy();
+            closePlayerRelay();
+          }
+        }
+        function updatePlayerStats() {
+          // Deliberately no admin/queue indicator: the next emoji is a surprise.
+          setStats('<div class="code">SINGLE PLAYER</div><div>OBJECTS: ' + moons.length + "</div>");
+        }
+
+        // ════════════════════════════════════════════════════════════════
+        //  ADMIN (HTTP login/list, socket only while controlling)
+        // ════════════════════════════════════════════════════════════════
+        const adm = { token: null, sessions: [], listTimer: null, controllingId: null, pendingId: null };
+        let adminReconnectTimer = null;
+        let adminQueue = { active: null, queued: [] };
+        let adminRecents = [];
+
+        const adminLoginBox = document.getElementById("admin-login-box");
+        const adminMain = document.getElementById("admin-main");
+        const sessionListEl = document.getElementById("session-list");
+        const adminMsg = document.getElementById("admin-msg");
+        const controlBar = document.getElementById("control-bar");
+        const controlInfo = document.getElementById("control-info");
+        const queueListEl = document.getElementById("queue-list");
+        const recentsRow = document.getElementById("recents-row");
+        const ctrlEmoji = document.getElementById("ctrl-emoji");
+
+        document.getElementById("admin-login-btn").addEventListener("click", adminLogin);
+        document.getElementById("admin-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") adminLogin(); });
+        document.getElementById("admin-logout").addEventListener("click", adminLogout);
+        document.getElementById("ctrl-stop").addEventListener("click", stopControlling);
+        document.querySelectorAll("#control-bar .count-btn").forEach((btn) => {
+          btn.addEventListener("click", () => queueEmoji(Number(btn.dataset.count)));
+        });
+        ctrlEmoji.addEventListener("keydown", (e) => { if (e.key === "Enter") queueEmoji(1); });
+
+        // Keep exactly one user-perceived character in the emoji field.
+        function firstGrapheme(str) {
+          try {
+            const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+            for (const part of seg.segment(String(str))) return part.segment;
+          } catch (e) {}
+          return Array.from(String(str))[0] || "";
+        }
+        function enforceSingleEmoji() {
+          const v = ctrlEmoji.value;
+          const cleaned = firstGrapheme(v.replace(/^\s+/, ""));
+          if (v !== cleaned) ctrlEmoji.value = cleaned;
+        }
+        ctrlEmoji.addEventListener("input", enforceSingleEmoji);
+
+        function renderQueue() {
+          const items = [];
+          if (adminQueue.active && adminQueue.active.remaining > 0) {
+            items.push({ emoji: adminQueue.active.emoji, remaining: adminQueue.active.remaining, now: true });
+          }
+          for (const q of (adminQueue.queued || [])) if (q.remaining > 0) items.push(q);
+          if (!items.length) { queueListEl.hidden = true; queueListEl.innerHTML = ""; return; }
+          queueListEl.hidden = false;
+          queueListEl.innerHTML = items.map((it) =>
+            '<span class="q' + (it.now ? " now" : "") + '">' + escapeHtml(it.emoji) + " \u00d7" + it.remaining + "</span>"
+          ).join("");
+        }
+        function resetQueue() {
+          adminQueue = { active: null, queued: [] };
+          renderQueue();
+        }
+
+        function renderRecents() {
+          if (!recentsRow) return;
+          if (!adminRecents.length || !adm.controllingId) { recentsRow.hidden = true; recentsRow.innerHTML = ""; return; }
+          recentsRow.hidden = false;
+          recentsRow.innerHTML = "";
+          for (const emoji of adminRecents) {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "recent-btn"; b.textContent = emoji; b.title = "Use " + emoji;
+            b.addEventListener("click", () => { ctrlEmoji.value = emoji; enforceSingleEmoji(); });
+            recentsRow.appendChild(b);
+          }
+        }
+
+        function adminToken() { return load("orbitAdminToken") || adm.token; }
+        function adminHeaders() { return { "Authorization": "Bearer " + (adm.token || adminToken() || ""), "Content-Type": "application/json" }; }
+
+        function adminLogin() {
+          const pw = document.getElementById("admin-pass").value;
+          adminMsg.textContent = "Checking…"; adminMsg.className = "msg";
+          fetch(API + "admin/login", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: pw }),
+          }).then((r) => r.json()).then((d) => {
+            if (!d || !d.ok) { adminMsg.textContent = (d && d.error) || "Wrong password."; adminMsg.className = "msg err"; return; }
+            adm.token = d.token;
+            store("orbitAdminToken", d.token);
+            adminMsg.textContent = "";
+            showAdminMain();
+            startSessionList();
+          }).catch(() => {
+            adminMsg.textContent = "Could not reach the server."; adminMsg.className = "msg err";
+          });
+        }
+        function adminLogout() {
+          fetch(API + "admin/logout", { method: "POST", headers: adminHeaders(), body: "{}" }).catch(() => {});
+          stopControlling();
+          adm.token = null;
+          unstore("orbitAdminToken");
+          if (adm.listTimer) { clearInterval(adm.listTimer); adm.listTimer = null; }
+          showAdminLogin();
+        }
+        function setControlInfo(status) {
+          const text = "session " + shortId(adm.controllingId || "") + (status ? " \u00b7 " + status : "");
+          if (controlInfo && controlInfo.textContent !== text) controlInfo.textContent = text;
+        }
+        function showAdminLogin() {
+          adminLoginBox.hidden = false; adminMain.hidden = true;
+          adminEl.hidden = false;
+        }
+        function showAdminMain() {
+          adminLoginBox.hidden = true; adminMain.hidden = false;
+          adminEl.hidden = false;
+        }
+
+        function startSessionList() {
+          refreshSessions();
+          if (adm.listTimer) clearInterval(adm.listTimer);
+          adm.listTimer = setInterval(refreshSessions, 2500);
+        }
+        function refreshSessions() {
+          fetch(API + "admin/sessions", { headers: adminHeaders() }).then((r) => {
+            if (r.status === 401) { adminLogout(); throw new Error("auth"); }
+            return r.json();
+          }).then((d) => {
+            if (!d || !d.ok) return;
+            adm.sessions = d.sessions || [];
+            if (Array.isArray(d.recents)) { adminRecents = d.recents; renderRecents(); }
+            renderSessions();
+          }).catch(() => {});
+        }
+        function renderSessions() {
+          const list = adm.sessions || [];
+          if (!list.length) {
+            sessionListEl.innerHTML = '<div class="empty">No live sessions yet. Open the game on a device and it will show up here.</div>';
+            return;
+          }
+          sessionListEl.innerHTML = "";
+          for (const s of list) {
+            const row = document.createElement("div");
+            row.className = "session";
+            row.dataset.id = s.id;
+            const ago = s.lastSeenAgo <= 4 ? "active now" : s.lastSeenAgo + "s ago";
+            const status = s.control ? "controlled" : ago;
+            row.innerHTML =
+              '<div class="meta"><div class="code-name">' + escapeHtml(shortId(s.id)) + "</div>" +
+              '<div class="detail">' + s.moonCount + " object" + (s.moonCount === 1 ? "" : "s") + " · " + status + "</div></div>";
+            const btn = document.createElement("button");
+            const watching = adm.controllingId === s.id;
+            btn.className = "btn" + (watching ? " watching" : "");
+            btn.textContent = watching ? "Watching" : "Control";
+            btn.addEventListener("click", () => controlSession(s.id));
+            row.appendChild(btn);
+            sessionListEl.appendChild(row);
+          }
+        }
+        function shortId(id) {
+          return id.length > 12 ? id.slice(0, 4) + "…" + id.slice(-4) : id;
+        }
+
+        function controlSession(id) {
+          stopControlling();
+          adm.controllingId = id;
+          adminEl.hidden = true;
+          controlBar.hidden = false;
+          setControlInfo("connecting");
+          resetQueue();
+          renderRecents();
+          ctrlEmoji.value = "";
+          connectAdminRelay();
+        }
+        // Can be called repeatedly; opens the socket only if it isn't already up.
+        function connectAdminRelay() {
+          const id = adm.controllingId;
+          if (!id) return;
+          if (relayUsable() && relayRole === "admin") return;
+          if (relay) { try { relay.close(); } catch (e) {} relay = null; }
+          relayRole = "admin";
+          let socket;
+          try { socket = new WebSocket(WS_URL); } catch (e) { scheduleAdminReconnect(); return; }
+          relay = socket;
+          socket.onopen = () => {
+            if (relay !== socket) return;
+            relayOpen = true;
+            relayConnects += 1;
+            relaySend({ type: "hello", role: "admin", id, token: adm.token || adminToken() });
+          };
+          socket.onmessage = (ev) => {
+            if (relay !== socket) return;
+            let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+            handleAdminRelay(m);
+          };
+          socket.onclose = () => {
+            if (relay !== socket) return;
+            relay = null; relayOpen = false;
+            if (adm.controllingId === id) { setControlInfo("reconnecting"); scheduleAdminReconnect(); }
+            renderSessions();
+          };
+          socket.onerror = () => {};
+        }
+        function scheduleAdminReconnect() {
+          if (adminReconnectTimer) return;
+          adminReconnectTimer = setTimeout(() => {
+            adminReconnectTimer = null;
+            if (adm.controllingId) connectAdminRelay();
+          }, 1200);
+        }
+        function stopControlling() {
+          if (adminReconnectTimer) { clearTimeout(adminReconnectTimer); adminReconnectTimer = null; }
+          if (relay && relayRole === "admin") {
+            // Deliberate stop releases immediately (no grace for the player).
+            try { relaySend({ t: "release" }); } catch (e) {}
+            try { relay.close(); } catch (e) {}
+          }
+          if (relayRole === "admin") { relay = null; relayOpen = false; relayRole = null; }
+          adm.controllingId = null; adm.pendingId = null;
+          controlBar.hidden = true;
+          adminEl.hidden = false;
+          resetQueue();
+          resetPolicy();
+          for (const m of moons) removeSprite(m.el);
+          moons = [];
+          if (IS_ADMIN_PAGE) updateAdminStats();
+          renderSessions();
+        }
+        function handleAdminRelay(m) {
+          if (!m) return;
+          if (m.type === "hello-ok") {
+            applyPolicy(m.policy);
+            if (m.queue) { adminQueue = { active: m.queue.active || null, queued: m.queue.queued || [] }; renderQueue(); }
+            if (Array.isArray(m.recents)) { adminRecents = m.recents; renderRecents(); }
+            setControlInfo(m.playerOnline ? "live" : "waiting for player");
+            if (!m.playerOnline) toast("Waiting for the player to come back…");
+          } else if (m.type === "hello-error") {
+            toast(m.reason || "Could not connect.");
+            adm.controllingId = null;
+            if (adminReconnectTimer) { clearTimeout(adminReconnectTimer); adminReconnectTimer = null; }
+            if (relay) { try { relay.close(); } catch (e) {} }
+            controlBar.hidden = true;
+            adminEl.hidden = false;
+          } else if (m.t === "state") {
+            if (m.world) setRemoteWorld(m.world);
+            applyRemoteMoons(m.moons || []);
+            applyPolicy(m.policy);
+            setControlInfo("live");
+            updateAdminStats();
+          } else if (m.t === "queue-state") {
+            adminQueue = { active: m.active || null, queued: m.queued || [] };
+            renderQueue();
+          } else if (m.t === "recents") {
+            if (Array.isArray(m.emojis)) { adminRecents = m.emojis; renderRecents(); }
+          } else if (m.t === "ack") {
+            toast(m.message || "Queued");
+            if (m.queue) { adminQueue = { active: m.queue.active || null, queued: m.queue.queued || [] }; renderQueue(); }
+            if (Array.isArray(m.recents)) { adminRecents = m.recents; renderRecents(); }
+            if (/^Queued/.test(m.message || "")) { ctrlEmoji.value = ""; }
+          } else if (m.t === "err") {
+            toast(m.reason || "Rejected.");
+          } else if (m.t === "player-gone") {
+            const waitSec = Math.max(1, Math.round((Number(m.awayMs) || 30000) / 1000));
+            setControlInfo("player away");
+            toast("Player away — waiting " + waitSec + "s for them to rejoin…");
+          } else if (m.t === "player-joined") {
+            setControlInfo("live");
+            toast("Player is back");
+          } else if (m.t === "session-ended") {
+            const left = m.reason === "player-left";
+            if (adm.controllingId === m.code) {
+              stopControlling();
+              toast(left ? "Player has left." : "Session ended.");
+            }
+            refreshSessions();
+          }
+        }
+
+        function queueEmoji(count) {
+          if (!adm.controllingId) { toast("Control a session first."); return; }
+          enforceSingleEmoji();
+          const emoji = ctrlEmoji.value.trim();
+          if (!emoji) { toast("Enter an emoji first."); return; }
+          if (![1, 3, 5, 10, 20].includes(count)) count = 1;
+          relaySend({ t: "queue", emoji, count });
+        }
+        function updateAdminStats() {
+          if (!adm.controllingId) { setStats(""); return; }
+          setStats(
+            '<div class="code">' + escapeHtml(shortId(adm.controllingId)) + "</div>" +
+            '<div class="on">CONTROLLING' + (relayOpen ? "" : "…") + "</div>" +
+            "<div>OBJECTS: " + moons.length + "</div>"
+          );
+        }
+
+        // ── relay send ──────────────────────────────────────────────────
+        function relaySend(obj) {
+          if (relay && relay.readyState === 1) { try { relay.send(JSON.stringify(obj)); } catch (e) {} }
+        }
+
+        // ── shared utilities ────────────────────────────────────────────
+        function finite(n, fallback) { return typeof n === "number" && Number.isFinite(n) ? n : fallback; }
+
+        let toastTimer = null;
+        function toast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add("show");
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+        }
+
+        // ── main loop ───────────────────────────────────────────────────
+        let lastTime = performance.now();
+        function loop(time) {
+          const dt = Math.min((time - lastTime) / 1000, 0.05);
+          lastTime = time;
+
+          ctx.fillStyle = "#05060f"; ctx.fillRect(0, 0, W, H);
+          drawStars(time / 1000);
+          if (localSim) stepPhysics(dt);
+          else for (const m of moons) {
+            m.rx += (m.x - m.rx) * Math.min(1, dt * 18);
+            m.ry += (m.y - m.ry) * Math.min(1, dt * 18);
+            if (showTrails) {
+              m.trail.push({ x: m.rx, y: m.ry });
+              if (m.trail.length > 600) m.trail.shift();
+            }
+          }
+          updateExplosions(dt);
+          drawEarth(time / 1000);
+          drawMoons();
+          drawExplosions();
+          drawRemoteFrame();
+          drawPlacingArrow();
+
+          if (localSim) updatePlayerStats();
+          requestAnimationFrame(loop);
+        }
+
+        // ── boot ────────────────────────────────────────────────────────
+        window.addEventListener("resize", resize);
+        resize();
+
+        if (localSim) {
+          player.sessionId = ensureSessionId();
+          restoreLocal();
+          startPing();
+          setInterval(saveLocal, 1200);
+          window.addEventListener("pagehide", saveLocal);
+          document.getElementById("btn-quit").hidden = false;
+          updatePlayerStats();
+        } else {
+          // Admin page: no game until a session is controlled.
+          adminEl.hidden = false;
+          instructionsEl.textContent = "Admin: choose a live session to control";
+          startAdmin();
+        }
+
+        // A backgrounded tab/phone can suspend timers and leave a dead relay.
+        // Recover the instant the page is active again, the network returns, or
+        // the browser restores the page from its back-forward cache.
+        function recoverConnection() {
+          if (localSim) pingNow();
+          else if (adm.controllingId) connectAdminRelay();
+        }
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) { if (localSim) saveLocal(); return; }
+          recoverConnection();
+        });
+        window.addEventListener("pageshow", recoverConnection);
+        window.addEventListener("focus", recoverConnection);
+        window.addEventListener("online", recoverConnection);
+        // Safety net for throttled background timers.
+        setInterval(() => {
+          if (localSim) { if (player.wantRelay && !relayOpen) pingNow(); }
+          else if (adm.controllingId && !relayOpen) connectAdminRelay();
+        }, 4000);
+
+        function startAdmin() {
+          const t = load("orbitAdminToken");
+          if (t) {
+            adm.token = t;
+            // Validate by listing; a stale token drops back to login.
+            fetch(API + "admin/sessions", { headers: adminHeaders() }).then((r) => {
+              if (r.status === 401) { adm.token = null; unstore("orbitAdminToken"); showAdminLogin(); return; }
+              return r.json();
+            }).then((d) => {
+              if (d && d.ok) { showAdminMain(); adm.sessions = d.sessions || []; renderSessions(); startSessionList(); }
+              else showAdminLogin();
+            }).catch(() => showAdminLogin());
+          } else {
+            showAdminLogin();
+          }
+          updateAdminStats();
+        }
+
+        requestAnimationFrame(loop);
+
+        // Debug handles (useful for smoke tests / console).
+        window.orbitState = {
+          get moons() { return moons; },
+          get policy() { return policy; },
+          get world() { return WORLD; },
+          get view() { return VIEW; },
+          get remoteWorld() { return remoteWorld; },
+          get W() { return W; },
+          get H() { return H; },
+          player, adm, localSim,
+          get relayOpen() { return relayOpen; },
+          get relayRole() { return relayRole; },
+          get lastTap() { return lastTap; },
+          get relayConnects() { return relayConnects; },
+          // Simulate the OS/browser killing the socket (used by smoke tests).
+          dropRelay() { if (relay) { try { relay.close(); } catch (e) {} } },
+        };
+      })();
+    </script>
+  </body>
+</html>
