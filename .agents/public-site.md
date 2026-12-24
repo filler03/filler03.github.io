@@ -46,7 +46,7 @@ Development versions of games before they go to production:
 
 - **`screensavers/christmas/`** — TV Christmas tree screensaver page (`index.html`, `state.json`, `media/test-pattern.png`). Keyboard/touch controls pan the camera (`0` speed is still), adjust tree height multiplier, and honor per-area tree density plus an offscreen cull margin. Sky, sun/moon position, star visibility, and landscape brightness follow local time of day (sun 6am–6pm, moon 6pm–6am).
 - **Admin link:** the homepage "Screen Savers" section links the screensaver and `/screensaver-admin/` (Node service; see [`.agents/screensaver-admin.md`](screensaver-admin.md)).
-- Every state poll applies `state.json` settings and/or a one-time local-storage reset; see [`screensaver-admin.md`](screensaver-admin.md) for the full field list.
+- Page code loads on screensaver restart (no periodic `state.json` poll or version reload). Newer page code fetches `/api/settings` and `/api/content`, opens SSE `/api/events` for live settings/content/reminders, falls back to 60s content/heartbeat sync, keeps device ID + schema marker in local storage, and renders reminders. The old static `state.json` path remains as a compatibility mirror for old loaded TV pages until a restart; `pollSeconds` is legacy-only.
 
 ## Sandbox (`public/sandbox/`)
 

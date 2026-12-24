@@ -24,9 +24,11 @@ The multiplayer apps run on a VPS as **systemd services** and are reverse-proxie
 ### Screensaver Admin Service
 
 `apps/tv-screensaver-admin/screensaver-admin.service` runs as `deploy-bot`, binds
-`127.0.0.1:3500`, serves `/screensaver-admin/`, and reads/writes
-`public/screensavers/christmas/state.json`. Install the unit and ensure the
-path route exists in the deploy bot's domain registry (see
+`127.0.0.1:3500`, serves `/screensaver-admin/`, and keeps runtime state in the
+systemd `StateDirectory` `/var/lib/screensaver-admin/` (`screensaver.db` SQLite and
+`content-token` mode 0600). It mirrors settings/content into
+`public/screensavers/christmas/state.json` for old static TV clients. Install the
+unit and ensure the path route exists in the deploy bot's domain registry (see
 [`screensaver-admin.md`](screensaver-admin.md)).
 
 ### Service Units

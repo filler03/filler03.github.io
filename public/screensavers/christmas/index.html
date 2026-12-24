@@ -133,6 +133,40 @@
     text-shadow: 0 0.2vmin 1vmin rgba(0, 0, 0, 0.8);
   }
   .caption[hidden] { display: none; }
+  .reminders {
+    position: fixed;
+    left: 50%;
+    bottom: 19vh;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.2vmin;
+    width: min(86vw, 900px);
+    pointer-events: none;
+  }
+  .reminder {
+    background: rgba(3, 10, 16, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 1.4vmin;
+    padding: 1.4vmin 2.4vmin;
+    color: #f8fafc;
+    text-align: center;
+    box-shadow: 0 1vmin 3vmin rgba(0, 0, 0, 0.35);
+    text-shadow: 0 0.2vmin 1vmin rgba(0, 0, 0, 0.8);
+  }
+  .reminder-title {
+    font-size: clamp(18px, 3vmin, 44px);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .reminder-body {
+    margin-top: 0.5vmin;
+    font-size: clamp(13px, 1.8vmin, 26px);
+    line-height: 1.35;
+    color: #e5e7eb;
+  }
   .top-right {
     position: fixed;
     top: 3.2vmin;
@@ -205,6 +239,7 @@
     </div>
   </main>
 </div>
+<div id="reminders" class="reminders" aria-live="polite"></div>
 <div class="top-right">
   <div id="interactiveHint" class="interactive-hint">
     <span>interactive</span>
@@ -226,6 +261,7 @@
     headline: document.getElementById('headline'),
     subtext: document.getElementById('subtext'),
     caption: document.getElementById('caption'),
+    reminders: document.getElementById('reminders'),
     canvas: document.getElementById('scene'),
     bg: [document.getElementById('bgA'), document.getElementById('bgB')]
   };
@@ -292,6 +328,48 @@
   var sceneInitialized = false;
   var SETTINGS_KEY = 'tvs-screensaver:settings:v1';
   var SCENE_KEY = 'tvs-screensaver:scene:v1';
+  var STORAGE_SCHEMA = 2;
+  var SCHEMA_KEY = 'tvs-screensaver:schema';
+  var DEVICE_KEY = 'tvs-screensaver:device:v1';
+  var CONTENT_API = '/screensaver-admin/api/content';
+  var EVENTS_API = '/screensaver-admin/api/events';
+  var HEARTBEAT_API = '/screensaver-admin/api/device/heartbeat';
+  var ACK_API = '/screensaver-admin/api/device/ack';
+  var contentRevision = 0;
+  var settingsRevision = 0;
+  var lastResetSettingsRevision = 0;
+  var reminderClockOffset = 0;
+  var currentReminders = [];
+  var reminderExpiryTimer = null;
+  var acknowledgedReminders = {};
+  var contentPollTimer = null;
+  var eventSource = null;
+
+  function storageGet(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function storageSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+
+  function migrateLocalStorage() {
+    var schema = Number(storageGet(SCHEMA_KEY));
+    if (!isFinite(schema) || schema < 1) schema = 1;
+    if (schema < STORAGE_SCHEMA) storageSet(SCHEMA_KEY, String(STORAGE_SCHEMA));
+  }
+
+  function ensureDeviceId() {
+    var id = storageGet(DEVICE_KEY);
+    if (id && /^[A-Za-z0-9_-]{8,80}$/.test(id)) return id;
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      id = window.crypto.randomUUID();
+    } else {
+      id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    }
+    storageSet(DEVICE_KEY, id);
+    return id;
+  }
 
   function saveSettings() {
     try {
@@ -317,7 +395,9 @@
     } catch (e) {}
   }
 
+  migrateLocalStorage();
   loadSettings();
+  var deviceId = ensureDeviceId();
 
   function finiteNum(value, fallback) {
     var n = Number(value);
@@ -962,34 +1042,9 @@
   lastSceneTime = performance.now();
   requestAnimationFrame(renderScene);
 
-  var pollTimer = null;
-  var pollSeconds = 600;
   var lastVersion = null;
   var lastItemsKey = '';
   var lastState = {};
-
-  function clampPoll(v) {
-    var n = Number(v);
-    if (!isFinite(n) || n <= 0) return 600;
-    return Math.max(5, Math.min(3600, n));
-  }
-
-  function safeSessionGet(key) {
-    try { return sessionStorage.getItem(key); } catch (e) { return null; }
-  }
-
-  function safeSessionSet(key, value) {
-    try { sessionStorage.setItem(key, value); } catch (e) {}
-  }
-
-  function cleanupSessionKeys(prefix, keep) {
-    try {
-      for (var i = sessionStorage.length - 1; i >= 0; i--) {
-        var k = sessionStorage.key(i);
-        if (k && k.indexOf(prefix) === 0 && k !== keep) sessionStorage.removeItem(k);
-      }
-    } catch (e) {}
-  }
 
   function setText(node, key, value) {
     var text = value == null ? '' : String(value);
@@ -1070,6 +1125,170 @@
     }
   }
 
+  function sendDeviceAck(kind, refId) {
+    try {
+      fetch(ACK_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: deviceId, kind: kind, refId: refId || '' }),
+        cache: 'no-store'
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function reminderNow() {
+    return Date.now() + reminderClockOffset;
+  }
+
+  function renderReminders() {
+    if (!el.reminders) return;
+    if (reminderExpiryTimer) {
+      clearTimeout(reminderExpiryTimer);
+      reminderExpiryTimer = null;
+    }
+    var now = reminderNow();
+    var active = [];
+    for (var i = 0; i < currentReminders.length; i++) {
+      var r = currentReminders[i];
+      if (!r || typeof r !== 'object') continue;
+      var expiresAt = Number(r.expiresAt);
+      if (!isFinite(expiresAt) || expiresAt <= now) continue;
+      if (Array.isArray(r.targetDevices) && r.targetDevices.length && r.targetDevices.indexOf(deviceId) === -1) continue;
+      active.push(r);
+    }
+    active.sort(function (a, b) {
+      return (Number(b.priority) || 0) - (Number(a.priority) || 0) ||
+        (Number(a.startAt) || 0) - (Number(b.startAt) || 0) ||
+        String(a.id || '').localeCompare(String(b.id || ''));
+    });
+    while (el.reminders.firstChild) el.reminders.removeChild(el.reminders.firstChild);
+    var nextExpiry = Infinity;
+    for (var j = 0; j < active.length; j++) {
+      var item = active[j];
+      var card = document.createElement('div');
+      card.className = 'reminder';
+      var title = document.createElement('div');
+      title.className = 'reminder-title';
+      title.textContent = String(item.title || 'Reminder');
+      card.appendChild(title);
+      if (item.body) {
+        var body = document.createElement('div');
+        body.className = 'reminder-body';
+        body.textContent = String(item.body);
+        card.appendChild(body);
+      }
+      el.reminders.appendChild(card);
+      var exp = Number(item.expiresAt);
+      if (isFinite(exp) && exp < nextExpiry) nextExpiry = exp;
+      if (item.id && !acknowledgedReminders[item.id]) {
+        acknowledgedReminders[item.id] = true;
+        sendDeviceAck('reminder_shown', item.id);
+      }
+    }
+    if (isFinite(nextExpiry)) {
+      var delay = Math.max(100, Math.min(2147483647, nextExpiry - reminderNow() + 60));
+      reminderExpiryTimer = setTimeout(renderReminders, delay);
+    }
+  }
+
+  function applyContentSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    var rev = Number(snapshot.revision);
+    if (isFinite(rev)) {
+      if (rev < contentRevision) return;
+      contentRevision = rev;
+    }
+    if ('headline' in snapshot) setText(el.headline, 'headline', snapshot.headline);
+    if ('subtext' in snapshot) setText(el.subtext, 'subtext', snapshot.subtext);
+    if ('mode' in snapshot) {
+      var mode = snapshot.mode == null ? 'ambient' : String(snapshot.mode);
+      if (lastState.mode !== mode) {
+        lastState.mode = mode;
+        document.body.setAttribute('data-mode', mode);
+      }
+    }
+    if ('items' in snapshot) {
+      var items = Array.isArray(snapshot.items) ? snapshot.items.map(normalizeItem).filter(Boolean) : [];
+      var itemKey = JSON.stringify(items) + '|' + String(snapshot.itemSeconds == null ? '' : snapshot.itemSeconds);
+      if (itemKey !== lastItemsKey) {
+        lastItemsKey = itemKey;
+        startRotator(items, snapshot.itemSeconds);
+      }
+    }
+    var serverTime = Number(snapshot.serverTime);
+    reminderClockOffset = (isFinite(serverTime) ? serverTime : Date.now()) - Date.now();
+    currentReminders = Array.isArray(snapshot.reminders) ? snapshot.reminders : [];
+    renderReminders();
+  }
+
+  function loadContent() {
+    fetch(CONTENT_API + '?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.json(); })
+      .then(applyContentSnapshot)
+      .catch(function () {});
+  }
+
+  function loadSettingsSnapshot() {
+    fetch('/screensaver-admin/api/settings?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.json(); })
+      .then(applySettingsSnapshot)
+      .catch(function () {});
+  }
+
+  function startContentFallback() {
+    if (contentPollTimer) return;
+    loadContent();
+    contentPollTimer = setInterval(loadContent, 60000);
+  }
+
+  function stopContentFallback() {
+    if (contentPollTimer) {
+      clearInterval(contentPollTimer);
+      contentPollTimer = null;
+    }
+  }
+
+  function connectEvents() {
+    if (!window.EventSource) {
+      startContentFallback();
+      return;
+    }
+    try {
+      eventSource = new EventSource(EVENTS_API + '?deviceId=' + encodeURIComponent(deviceId));
+    } catch (e) {
+      startContentFallback();
+      return;
+    }
+    eventSource.addEventListener('content', function (event) {
+      try { applyContentSnapshot(JSON.parse(event.data)); } catch (e) {}
+    });
+    eventSource.addEventListener('settings', function (event) {
+      try { applySettingsSnapshot(JSON.parse(event.data)); } catch (e) {}
+    });
+    eventSource.onopen = function () { stopContentFallback(); };
+    eventSource.onerror = function () { startContentFallback(); };
+  }
+
+  function sendHeartbeat() {
+    try {
+      fetch(HEARTBEAT_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: deviceId,
+          pageVersion: lastVersion || '',
+          contentRevision: contentRevision
+        }),
+        cache: 'no-store'
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.content) applyContentSnapshot(data.content);
+          if (data && data.settings) applySettingsSnapshot(data.settings);
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
   function configNumber(data, key, min, max, integer) {
     if (!Object.prototype.hasOwnProperty.call(data, key)) return;
     var n = Number(data[key]);
@@ -1105,7 +1324,12 @@
   }
 
   function resetLocalState() {
+    var keepDeviceId = storageGet(DEVICE_KEY);
     try { localStorage.clear(); } catch (e) {}
+    if (keepDeviceId) storageSet(DEVICE_KEY, keepDeviceId);
+    storageSet(SCHEMA_KEY, String(STORAGE_SCHEMA));
+    deviceId = ensureDeviceId();
+    acknowledgedReminders = {};
     camera.x = 0;
     camera.speed = 0;
     treeHeight = Math.max(config.minTreeMultiplier, Math.min(config.maxTreeMultiplier, 1.0));
@@ -1114,79 +1338,52 @@
     sceneElapsed = 0;
     spawnCooldown = 1.2;
     if (W > 0 && H > 0) seedScene();
+    sendDeviceAck('reset', '');
     try {
       fetch('/screensaver-admin/api/ack-reset', { method: 'POST', cache: 'no-store' }).catch(function () {});
     } catch (e) {}
   }
 
-  function applyState(data) {
+  function applyVersionPolicy(data) {
+    if (data.version != null && String(data.version) !== '') {
+      var version = String(data.version);
+      var versionChanged = lastVersion !== version;
+      lastVersion = version;
+      if (versionChanged) sendHeartbeat();
+    }
+    return false;
+  }
+
+  function applySettingsSnapshot(data) {
     if (!data || typeof data !== 'object') return;
-    var version = data.version == null ? '' : String(data.version);
-    var updateMode = data.updateMode == null ? 'patch' : String(data.updateMode).toLowerCase();
-    if (updateMode !== 'patch' && updateMode !== 'version' && updateMode !== 'reload') updateMode = 'patch';
-    var reloadNonce = data.reloadNonce == null ? '' : String(data.reloadNonce);
-    var sessionPrefix = 'tvs-screensaver:';
-
-    if (updateMode === 'reload') {
-      var reloadKey = sessionPrefix + 'reload:' + version + ':' + reloadNonce;
-      if (safeSessionGet(reloadKey) !== '1') {
-        safeSessionSet(reloadKey, '1');
-        cleanupSessionKeys(sessionPrefix, reloadKey);
-        location.reload();
-        return;
-      }
-    } else if (updateMode === 'version') {
-      if (lastVersion !== null && version && lastVersion !== version) {
-        var versionKey = sessionPrefix + 'version:' + version;
-        if (safeSessionGet(versionKey) !== '1') {
-          safeSessionSet(versionKey, '1');
-          cleanupSessionKeys(sessionPrefix, versionKey);
-          location.reload();
-          return;
-        }
-      }
+    var rev = Number(data.settingsRevision);
+    if (isFinite(rev)) {
+      if (rev < settingsRevision) return;
+      settingsRevision = rev;
     }
-    if (version) lastVersion = version;
-
+    if (applyVersionPolicy(data)) return;
     applyConfigFromState(data);
-    if (data.resetLocalStorage === true) resetLocalState();
-
-    if ('headline' in data) setText(el.headline, 'headline', data.headline);
-    if ('subtext' in data) setText(el.subtext, 'subtext', data.subtext);
-    var mode = data.mode == null ? 'ambient' : String(data.mode);
-    if (lastState.mode !== mode) {
-      lastState.mode = mode;
-      document.body.setAttribute('data-mode', mode);
-    }
-
-    var items = Array.isArray(data.items) ? data.items.map(normalizeItem).filter(Boolean) : [];
-    var itemKey = JSON.stringify(items) + '|' + String(data.itemSeconds == null ? '' : data.itemSeconds);
-    if (itemKey !== lastItemsKey) {
-      lastItemsKey = itemKey;
-      startRotator(items, data.itemSeconds);
-    }
-
-    var nextPoll = clampPoll(data.pollSeconds);
-    if (nextPoll !== pollSeconds) {
-      pollSeconds = nextPoll;
-      schedulePolling();
+    if (data.resetLocalStorage === true && (!isFinite(rev) || rev !== lastResetSettingsRevision)) {
+      if (isFinite(rev)) lastResetSettingsRevision = rev;
+      resetLocalState();
     }
   }
 
-  function schedulePolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(loadState, pollSeconds * 1000);
-  }
-
-  function loadState() {
-    fetch('./state.json?_=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.json(); })
-      .then(applyState)
-      .catch(function () {});
-  }
-
-  schedulePolling();
-  loadState();
+  loadSettingsSnapshot();
+  loadContent();
+  connectEvents();
+  sendHeartbeat();
+  setInterval(sendHeartbeat, 60000);
+  window.addEventListener('online', function () {
+    sendHeartbeat();
+    loadContent();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      sendHeartbeat();
+      loadContent();
+    }
+  });
 })();
 </script>
 </body>

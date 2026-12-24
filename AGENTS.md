@@ -14,7 +14,7 @@ A GitHub Pages site (`filler03.github.io`) plus companion Node.js multiplayer ga
 ├── public/                  ← GitHub Pages web root (static site)
 │   ├── index.html           ← Landing page / game index
 │   ├── games/               ← Production single-player games
-│   ├── screensavers/        ← Christmas TV screensaver page + state.json config
+│   ├── screensavers/        ← Christmas TV screensaver page + legacy state mirror
 │   ├── test/                ← Dev/test versions of games
 │   ├── sandbox/             ← Experimental / WIP projects
 │   └── tools/               ← Standalone utility apps
@@ -24,7 +24,7 @@ A GitHub Pages site (`filler03.github.io`) plus companion Node.js multiplayer ga
 │   ├── soccer/              ← ⚽ 2-player multiplayer (port 3200)
 │   ├── orbit/               ← 🪐 Orbit Live, admin-controlled gravity (port 3400)
 │   ├── tv-screensaver/      ← Android TV Daydream screensaver app source
-│   └── tv-screensaver-admin/ ← Screensaver admin panel + state API (port 3500)
+│   └── tv-screensaver-admin/ ← Screensaver admin, SQLite runtime store, SSE/content API (port 3500)
 │
 ├── PATCH_NOTES.md           ← Changelog for multiplayer game-over bug fixes
 ├── .agents/                 ← Detailed docs for agents (indexed from this file)
@@ -37,7 +37,7 @@ A GitHub Pages site (`filler03.github.io`) plus companion Node.js multiplayer ga
 |----------|--------|
 | [`.agents/overview.md`](.agents/overview.md) | High-level architecture, tech stack, and conventions |
 | [`.agents/public-site.md`](.agents/public-site.md) | The `public/` static site — pages, games, tools, sandbox |
-| [`.agents/screensaver-admin.md`](.agents/screensaver-admin.md) | TV screensaver admin panel, config API, state.json fields, and reset flow |
+| [`.agents/screensaver-admin.md`](.agents/screensaver-admin.md) | TV screensaver admin panel, SQLite runtime store, content/reminder SSE API, device ACKs, and reset flow |
 | [`.agents/multiplayer-apps.md`](.agents/multiplayer-apps.md) | The `apps/` multiplayer servers — architecture, files, deployment |
 | [`.agents/deployment.md`](.agents/deployment.md) | How to deploy: GitHub Pages for static, nginx + systemd for multiplayer |
 | [`.agents/development.md`](.agents/development.md) | Development workflow, testing, and coding conventions |

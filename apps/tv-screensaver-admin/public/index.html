@@ -114,6 +114,20 @@
   .status.ok { color: var(--accent); border-color: rgba(94, 224, 138, 0.35); }
   .status.error { color: var(--danger); border-color: rgba(255, 143, 143, 0.4); }
   .status.pending { color: var(--warn); border-color: rgba(243, 201, 105, 0.35); }
+  .sse-report {
+    margin: -6px 0 18px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.035);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .sse-report[hidden] { display: none; }
+  .sse-report-title { color: var(--text); font-weight: 650; margin-bottom: 4px; }
+  .sse-report-list { margin: 0; padding-left: 18px; color: var(--muted); }
+  .sse-report-list li { margin: 4px 0; overflow-wrap: anywhere; }
+  .sse-report-empty { list-style: none; margin-left: -18px; }
   .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -239,6 +253,10 @@
   </div>
 
   <div id="status" class="status" role="status" aria-live="polite">Loading settings...</div>
+  <div id="sseReport" class="sse-report" hidden>
+    <div id="sseReportTitle" class="sse-report-title"></div>
+    <ul id="sseReportList" class="sse-report-list"></ul>
+  </div>
 
   <form id="settingsForm" novalidate>
     <div id="fields" class="grid"></div>
@@ -281,8 +299,8 @@
       help: 'Once this many trees are within ±8% of screen width, no new trees grow in that area.' },
     { key: 'offscreenTreeMargin', label: 'Offscreen tree margin', unit: 'screen widths', min: 0, max: 2, step: 0.05,
       help: 'How far past the screen edge a tree can go before it disappears.' },
-    { key: 'pollSeconds', label: 'Polling frequency', unit: 'seconds', min: 5, max: 3600, step: 5,
-      help: 'How often the TV fetches all of these values. 600 seconds = 10 minutes.' }
+    { key: 'pollSeconds', label: 'Legacy poll frequency', unit: 'seconds', min: 5, max: 3600, step: 5,
+      help: 'Only used by the old pre-SSE TV page. The current page gets live settings/content over SSE + heartbeat and loads fresh HTML when the screensaver restarts.' }
   ];
 
   var DEFAULTS = {
@@ -301,6 +319,9 @@
   var form = document.getElementById('settingsForm');
   var fieldsEl = document.getElementById('fields');
   var statusEl = document.getElementById('status');
+  var sseReportEl = document.getElementById('sseReport');
+  var sseReportTitleEl = document.getElementById('sseReportTitle');
+  var sseReportListEl = document.getElementById('sseReportList');
   var saveBtn = document.getElementById('saveBtn');
   var resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
   var refreshBtn = document.getElementById('refreshBtn');
@@ -315,6 +336,37 @@
   function setStatus(text, cls) {
     statusEl.textContent = text;
     statusEl.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  function showSseReport(deliveries) {
+    while (sseReportListEl.firstChild) sseReportListEl.removeChild(sseReportListEl.firstChild);
+    if (!Array.isArray(deliveries)) {
+      sseReportEl.hidden = true;
+      return;
+    }
+    sseReportEl.hidden = false;
+    if (!deliveries.length) {
+      sseReportTitleEl.textContent = 'SSE settings push: no active connections';
+      var none = document.createElement('li');
+      none.className = 'sse-report-empty';
+      none.textContent = 'Saved, but no active SSE sessions received this update. They will get it on reconnect or next poll.';
+      sseReportListEl.appendChild(none);
+      return;
+    }
+    sseReportTitleEl.textContent = 'SSE settings sent to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's');
+    deliveries.forEach(function (delivery) {
+      var li = document.createElement('li');
+      var parts = [];
+      parts.push(delivery.deviceId ? 'device ' + delivery.deviceId : 'connection ' + (delivery.connectionId || 'unknown'));
+      if (delivery.name) parts.push('name ' + delivery.name);
+      parts.push('page ' + (delivery.pageVersion || 'unknown'));
+      if (delivery.ip) parts.push('IP ' + delivery.ip);
+      if (Number.isFinite(Number(delivery.connectedSeconds))) {
+        parts.push('connected ' + Math.max(0, Math.round(Number(delivery.connectedSeconds))) + 's');
+      }
+      li.textContent = parts.join(' · ');
+      sseReportListEl.appendChild(li);
+    });
   }
 
   function displayValue(field, value) {
@@ -456,6 +508,7 @@
 
   async function loadState() {
     loading = true;
+    showSseReport(null);
     setStatus('Loading settings...', '');
     try {
       var state = await api('api/state');
@@ -502,10 +555,16 @@
       });
       dirty = false;
       applyState(state);
+      var hasReport = Array.isArray(state.sseDeliveries);
+      var deliveries = hasReport ? state.sseDeliveries : [];
+      showSseReport(state.sseDeliveries);
+      var sentText = hasReport
+        ? 'Sent settings via SSE to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'The TV will load these values on its next poll.';
       if (state.resetLocalStorage === true) {
-        setStatus('Saved. Local-storage reset queued for the TV\'s next poll; the checkbox will clear after the TV confirms.', 'pending');
+        setStatus('Saved. ' + sentText + ' Local-storage reset queued for the next fetch; the checkbox will clear after the TV confirms.', 'pending');
       } else {
-        setStatus('Saved. The TV will load these values on its next poll.', 'ok');
+        setStatus('Saved. ' + sentText, 'ok');
       }
     } catch (e) {
       setStatus('Could not save: ' + e.message, 'error');

@@ -11,7 +11,10 @@ WorkingDirectory=/root/Users/FILLER-SITE-IO/apps/tv-screensaver-admin
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=3500
+Environment=DATA_DIR=/var/lib/screensaver-admin
 Environment=STATE_FILE=/root/Users/FILLER-SITE-IO/public/screensavers/christmas/state.json
+StateDirectory=screensaver-admin
+StateDirectoryMode=0750
 ExecStart=/root/.nvm/versions/node/v26.3.0/bin/node server.js
 Restart=always
 RestartSec=2
@@ -21,7 +24,7 @@ PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=no
-ReadWritePaths=/root/Users/FILLER-SITE-IO/public/screensavers/christmas
+ReadWritePaths=/root/Users/FILLER-SITE-IO/public/screensavers/christmas /var/lib/screensaver-admin
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
