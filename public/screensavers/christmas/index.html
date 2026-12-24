@@ -140,11 +140,43 @@
     text-shadow: 0 0.2vmin 1vmin rgba(0, 0, 0, 0.8);
   }
   .caption[hidden] { display: none; }
-  #hud {
+  .top-right {
     position: fixed;
     top: 3.2vmin;
     right: 4vmin;
     z-index: 7;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1.2vmin;
+    pointer-events: none;
+  }
+  .interactive-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.9vmin;
+    font-size: clamp(12px, 1.6vmin, 24px);
+    line-height: 1;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    opacity: 0.86;
+    text-shadow: 0 0.2vmin 1vmin rgba(0, 0, 0, 0.85);
+  }
+  .interactive-hint svg {
+    width: clamp(20px, 3vmin, 44px);
+    height: clamp(20px, 3vmin, 44px);
+    display: block;
+    color: var(--muted);
+    filter: drop-shadow(0 0.2vmin 0.8vmin rgba(0, 0, 0, 0.65));
+  }
+  .interactive-hint .dpad-body {
+    fill: rgba(3, 10, 16, 0.55);
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+  .interactive-hint .dpad-arrows { fill: currentColor; }
+  #hud {
     margin: 0;
     padding: 1.1vmin 1.8vmin;
     font-size: clamp(13px, 1.9vmin, 32px);
@@ -180,7 +212,16 @@
     </div>
   </main>
 </div>
-<div id="hud" aria-hidden="true"></div>
+<div class="top-right">
+  <div id="interactiveHint" class="interactive-hint">
+    <span>interactive</span>
+    <svg viewBox="0 0 32 32" role="img" aria-label="directional pad" focusable="false">
+      <path class="dpad-body" d="M12 3h8v9h9v8h-9v9h-8v-9H3v-8h9z"/>
+      <path class="dpad-arrows" d="M16 5.5l3.2 4.2h-6.4zM16 26.5l-3.2-4.2h6.4zM5.5 16l4.2-3.2v6.4zM26.5 16l-4.2-3.2v6.4z"/>
+    </svg>
+  </div>
+  <div id="hud" aria-hidden="true"></div>
+</div>
 <script>
 (function () {
   'use strict';
@@ -217,9 +258,15 @@
   var ctx = el.canvas.getContext('2d');
   var W = 0;
   var H = 0;
-  var camera = { x: 0, dir: 1, level: 0 };
-  var cameraLevels = [30, 55, 90, 140];
-  var growthSpeed = 1.0;
+  var camera = { x: 0, level: 4 };
+  var cameraSpeeds = [-140, -90, -55, -30, 0, 30, 55, 90, 140];
+  var treeHeight = 1.0;
+  var TREE_HEIGHT_MIN = 0.25;
+  var TREE_HEIGHT_MAX = 2.0;
+  var TREE_HEIGHT_STEP = 0.25;
+  var BASE_GROWTH_RATE = 0.5;
+  var SPAWN_AREA_RADIUS = 0.08;
+  var SPAWN_AREA_LIMIT = 4;
   var trees = [];
   var snowflakes = [];
   var stars = [];
@@ -235,9 +282,8 @@
   function saveSettings() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        dir: camera.dir,
-        level: camera.level,
-        growthSpeed: growthSpeed
+        cameraLevel: camera.level,
+        treeHeight: treeHeight
       }));
     } catch (e) {}
   }
@@ -248,10 +294,9 @@
       if (!raw) return;
       var saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return;
-      if (saved.dir === -1 || saved.dir === 1) camera.dir = saved.dir;
-      if (Number.isInteger(saved.level) && saved.level >= 0 && saved.level < cameraLevels.length) camera.level = saved.level;
-      if (typeof saved.growthSpeed === 'number' && isFinite(saved.growthSpeed)) {
-        growthSpeed = Math.max(0.25, Math.min(4.0, Math.round(saved.growthSpeed * 100) / 100));
+      if (Number.isInteger(saved.cameraLevel) && saved.cameraLevel >= 0 && saved.cameraLevel < cameraSpeeds.length) camera.level = saved.cameraLevel;
+      if (typeof saved.treeHeight === 'number' && isFinite(saved.treeHeight)) {
+        treeHeight = Math.max(TREE_HEIGHT_MIN, Math.min(TREE_HEIGHT_MAX, Math.round(saved.treeHeight * 100) / 100));
       }
     } catch (e) {}
   }
@@ -295,7 +340,7 @@
           hf: Math.max(0.05, Math.min(0.8, finiteNum(t.hf, 0.3))),
           by: Math.max(0.5, Math.min(0.98, finiteNum(t.by, 0.88))),
           aspect: Math.max(0.2, Math.min(0.9, finiteNum(t.aspect, 0.5))),
-          growth: Math.max(0, Math.min(1, finiteNum(t.growth, 0))),
+          growth: Math.max(0, Math.min(TREE_HEIGHT_MAX, finiteNum(t.growth, 0))),
           dur: Math.max(1, Math.min(60, finiteNum(t.dur, 10))),
           hue: finiteNum(t.hue, 145),
           sat: finiteNum(t.sat, 52),
@@ -338,29 +383,28 @@
 
   function currentCameraSpeed() {
     var scale = Math.max(0.65, Math.min(2.5, H / 1080));
-    return cameraLevels[camera.level] * scale;
+    return cameraSpeeds[camera.level] * scale;
   }
 
   function showHud() {
-    el.hud.textContent = 'Camera: ' + (camera.dir < 0 ? 'left' : 'right') + ' ' + Math.round(currentCameraSpeed()) + ' px/s | Tree growth: ' + growthSpeed.toFixed(2) + 'x';
+    var speed = currentCameraSpeed();
+    var cameraText = 'still';
+    if (speed > 0) cameraText = 'right ' + Math.round(speed) + ' px/s';
+    else if (speed < 0) cameraText = 'left ' + Math.round(-speed) + ' px/s';
+    el.hud.textContent = 'Camera: ' + cameraText + ' | Tree height: ' + treeHeight.toFixed(2) + 'x';
     el.hud.classList.add('show');
     if (hudTimer) clearTimeout(hudTimer);
     hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, 2400);
   }
 
   function cameraKey(direction) {
-    if (camera.dir === direction) {
-      if (camera.level < cameraLevels.length - 1) camera.level += 1;
-    } else {
-      camera.dir = direction;
-      camera.level = 0;
-    }
+    camera.level = Math.max(0, Math.min(cameraSpeeds.length - 1, camera.level + direction));
     saveSettings();
     showHud();
   }
 
-  function growthKey(delta) {
-    growthSpeed = Math.max(0.25, Math.min(4.0, Math.round((growthSpeed + delta) * 100) / 100));
+  function treeHeightKey(delta) {
+    treeHeight = Math.max(TREE_HEIGHT_MIN, Math.min(TREE_HEIGHT_MAX, Math.round((treeHeight + delta) * 100) / 100));
     saveSettings();
     showHud();
   }
@@ -368,8 +412,8 @@
   window.tvScreensaverKey = function (key) {
     if (key === 'left') cameraKey(-1);
     else if (key === 'right') cameraKey(1);
-    else if (key === 'up') growthKey(0.25);
-    else if (key === 'down') growthKey(-0.25);
+    else if (key === 'up') treeHeightKey(TREE_HEIGHT_STEP);
+    else if (key === 'down') treeHeightKey(-TREE_HEIGHT_STEP);
   };
 
   window.addEventListener('keydown', function (event) {
@@ -381,9 +425,9 @@
     } else if (key === 'ArrowRight' || code === 39) {
       if (!event.repeat) cameraKey(1);
     } else if (key === 'ArrowUp' || code === 38) {
-      if (!event.repeat) growthKey(0.25);
+      if (!event.repeat) treeHeightKey(TREE_HEIGHT_STEP);
     } else if (key === 'ArrowDown' || code === 40) {
-      if (!event.repeat) growthKey(-0.25);
+      if (!event.repeat) treeHeightKey(-TREE_HEIGHT_STEP);
     } else {
       handled = false;
     }
@@ -410,7 +454,7 @@
       else inX = false;
     }
     if (inX) cameraKey(clientX < vw / 2 ? -1 : 1);
-    else growthKey(clientY < vh / 2 ? 0.25 : -0.25);
+    else treeHeightKey(clientY < vh / 2 ? TREE_HEIGHT_STEP : -TREE_HEIGHT_STEP);
   }
 
   if (window.PointerEvent) {
@@ -463,20 +507,41 @@
     trees = [];
     for (var i = 0; i < 14; i++) {
       var tx = camera.x + W * ((i + 0.5) / 14) + (Math.random() - 0.5) * W * 0.05;
-      trees.push(createTree(tx, 0.2 + Math.random() * 0.8));
+      trees.push(createTree(tx, treeHeight * (0.2 + Math.random() * 0.8)));
     }
   }
 
-  function spawnTree() {
-    var x;
-    if (Math.random() < 0.7) {
-      x = camera.x + Math.random() * W;
-    } else if (camera.dir >= 0) {
-      x = camera.x + W * (1.0 + Math.random() * 0.3);
-    } else {
-      x = camera.x - W * Math.random() * 0.3;
+  function areaIsDense(worldX) {
+    var radius = W * SPAWN_AREA_RADIUS;
+    var count = 0;
+    for (var i = 0; i < trees.length; i++) {
+      if (Math.abs(trees[i].x - worldX) <= radius) {
+        count++;
+        if (count >= SPAWN_AREA_LIMIT) return true;
+      }
     }
-    trees.push(createTree(x, 0));
+    return false;
+  }
+
+  function spawnTree() {
+    var speed = currentCameraSpeed();
+    for (var attempt = 0; attempt < 10; attempt++) {
+      var x;
+      if (Math.random() < 0.7) {
+        x = camera.x + Math.random() * W;
+      } else if (speed > 0) {
+        x = camera.x + W * (1.0 + Math.random() * 0.3);
+      } else if (speed < 0) {
+        x = camera.x - W * Math.random() * 0.3;
+      } else {
+        x = camera.x + W * (Math.random() < 0.5 ? 1.0 + Math.random() * 0.3 : -Math.random() * 0.3);
+      }
+      if (!areaIsDense(x)) {
+        trees.push(createTree(x, 0));
+        return true;
+      }
+    }
+    return false;
   }
 
   function makeSnow() {
@@ -533,7 +598,7 @@
 
   function updateScene(dt) {
     sceneElapsed += dt;
-    var camDx = camera.dir * currentCameraSpeed() * dt;
+    var camDx = currentCameraSpeed() * dt;
     camera.x += camDx;
 
     spawnCooldown -= dt;
@@ -544,7 +609,7 @@
 
     for (var i = trees.length - 1; i >= 0; i--) {
       var t = trees[i];
-      if (t.growth < 1) t.growth = Math.min(1, t.growth + dt * growthSpeed / t.dur);
+      if (t.growth < treeHeight) t.growth = Math.min(treeHeight, t.growth + dt * BASE_GROWTH_RATE / t.dur);
       if (t.x < camera.x - W * 0.45 || t.x > camera.x + W * 1.45) trees.splice(i, 1);
     }
 
@@ -754,14 +819,14 @@
   requestAnimationFrame(renderScene);
 
   var pollTimer = null;
-  var pollSeconds = 10;
+  var pollSeconds = 600;
   var lastVersion = null;
   var lastItemsKey = '';
   var lastState = {};
 
   function clampPoll(v) {
     var n = Number(v);
-    if (!isFinite(n) || n <= 0) return 60;
+    if (!isFinite(n) || n <= 0) return 600;
     return Math.max(5, Math.min(3600, n));
   }
 

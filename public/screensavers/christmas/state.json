@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
-  "updateMode": "patch",
-  "reloadNonce": "christmas-filler-1",
-  "pollSeconds": 10,
+  "version": "1.2.0",
+  "updateMode": "version",
+  "reloadNonce": "christmas-filler-3",
+  "pollSeconds": 600,
   "headline": "",
   "subtext": "",
   "items": []
