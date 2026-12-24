@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "updateMode": "patch",
+  "reloadNonce": "christmas-filler-1",
+  "pollSeconds": 10,
+  "headline": "",
+  "subtext": "",
+  "items": []
+}
