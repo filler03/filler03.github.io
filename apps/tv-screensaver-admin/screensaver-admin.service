@@ -1,0 +1,33 @@
+[Unit]
+Description=Screensaver admin and config API (port 3500)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deploy-bot
+Group=deploy-bot
+WorkingDirectory=/root/Users/FILLER-SITE-IO/apps/tv-screensaver-admin
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3500
+Environment=STATE_FILE=/root/Users/FILLER-SITE-IO/public/screensavers/christmas/state.json
+ExecStart=/root/.nvm/versions/node/v26.3.0/bin/node server.js
+Restart=always
+RestartSec=2
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=no
+ReadWritePaths=/root/Users/FILLER-SITE-IO/public/screensavers/christmas
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

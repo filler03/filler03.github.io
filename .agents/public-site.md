@@ -42,6 +42,12 @@ Development versions of games before they go to production:
 | `test/basketball/basketball.html` | Basketball (test) |
 | `test/soccer/soccer.html` | Soccer (test) |
 
+## Screen Savers (`public/screensavers/`)
+
+- **`screensavers/christmas/`** — TV Christmas tree screensaver page (`index.html`, `state.json`, `media/test-pattern.png`). Keyboard/touch controls pan the camera (`0` speed is still), adjust tree height multiplier, and honor per-area tree density plus an offscreen cull margin. Sky, sun/moon position, star visibility, and landscape brightness follow local time of day (sun 6am–6pm, moon 6pm–6am).
+- **Admin link:** the homepage "Screen Savers" section links the screensaver and `/screensaver-admin/` (Node service; see [`.agents/screensaver-admin.md`](screensaver-admin.md)).
+- Every state poll applies `state.json` settings and/or a one-time local-storage reset; see [`screensaver-admin.md`](screensaver-admin.md) for the full field list.
+
 ## Sandbox (`public/sandbox/`)
 
 Experimental and work-in-progress files. These may not work properly.

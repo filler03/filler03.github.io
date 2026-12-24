@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Screensaver Admin</title>
+<style>
+  :root {
+    --bg: #08111a;
+    --panel: rgba(255, 255, 255, 0.055);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --text: #e8eef4;
+    --muted: #9fb0bf;
+    --accent: #5ee08a;
+    --accent-dark: #1f8f4b;
+    --danger: #ff8f8f;
+    --warn: #f3c969;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(1100px 700px at 12% -10%, #123c30 0%, transparent 55%),
+      radial-gradient(900px 600px at 100% 0%, #3a1918 0%, transparent 50%),
+      var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell {
+    width: min(1080px, 100%);
+    margin: 0 auto;
+    padding: 28px 18px 48px;
+  }
+  header {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .eyebrow {
+    margin: 0 0 4px;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(24px, 4vw, 36px);
+    letter-spacing: -0.02em;
+  }
+  .lede {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+    max-width: 620px;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0 -18px 16px;
+    padding: 12px 18px;
+    background: rgba(8, 17, 26, 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  button {
+    font: inherit;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text);
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.12); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #062012;
+    font-weight: 700;
+  }
+  button.primary:hover { background: #7bea9c; }
+  .status {
+    margin: 0 0 18px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .status.ok { color: var(--accent); border-color: rgba(94, 224, 138, 0.35); }
+  .status.error { color: var(--danger); border-color: rgba(255, 143, 143, 0.4); }
+  .status.pending { color: var(--warn); border-color: rgba(243, 201, 105, 0.35); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 16px;
+    backdrop-filter: blur(6px);
+  }
+  .field {
+    display: block;
+  }
+  .field-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .field-label {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  .field-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .field-value input[type="number"] {
+    width: 82px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .field-value input[type="number"]:focus,
+  input[type="range"]:focus {
+    outline: 2px solid rgba(94, 224, 138, 0.55);
+    outline-offset: 2px;
+  }
+  .unit {
+    color: var(--muted);
+    font-size: 12px;
+    min-width: 44px;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin: 0;
+  }
+  .help {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .reset-card {
+    margin-top: 14px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .reset-card input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .reset-title { font-weight: 650; font-size: 14px; margin: 0 0 4px; }
+  .reset-desc { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
+  #resetWait {
+    margin-top: 8px;
+    color: var(--warn);
+    font-size: 12.5px;
+  }
+  #resetWait[hidden] { display: none; }
+  footer {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  code {
+    color: #cfe3d6;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .shell { padding-top: 20px; }
+    .toolbar { padding: 10px 18px; gap: 8px; }
+    .toolbar button { padding: 9px 11px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div>
+      <p class="eyebrow">FILLER03</p>
+      <h1>Screensaver Admin</h1>
+      <p class="lede">Adjust the Christmas tree screensaver. The TV loads every value again each time it polls.</p>
+    </div>
+  </header>
+
+  <div class="toolbar" role="group" aria-label="Settings actions">
+    <button type="button" id="refreshBtn">Reload</button>
+    <button type="button" id="resetDefaultsBtn">Reset to defaults</button>
+    <button type="button" id="saveBtn" class="primary">Save settings</button>
+  </div>
+
+  <div id="status" class="status" role="status" aria-live="polite">Loading settings...</div>
+
+  <form id="settingsForm" novalidate>
+    <div id="fields" class="grid"></div>
+
+    <section class="card reset-card">
+      <input type="checkbox" id="resetLocalStorage" name="resetLocalStorage">
+      <div>
+        <label class="reset-title" for="resetLocalStorage">Reset local storage on next fetch</label>
+        <p class="reset-desc">Clears the TV's saved scene and control settings on its next poll, then this checkbox clears itself after the TV confirms. Save settings to queue it.</p>
+        <div id="resetWait" hidden>Waiting for the TV's next poll to clear its local storage...</div>
+      </div>
+    </section>
+  </form>
+
+  <footer>
+    No password is required for this panel right now. Values are stored in <code>public/screensavers/christmas/state.json</code>.
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var FIELDS = [
+    { key: 'scrollSpeedSensitivity', label: 'Scroll speed sensitivity', unit: 'px/s per press', min: 1, max: 200, step: 1,
+      help: 'How much each left/right press adds to or subtracts from the scroll speed.' },
+    { key: 'maxScrollSpeed', label: 'Max scroll speed', unit: 'px/s', min: 10, max: 600, step: 5,
+      help: 'Caps the scroll speed in either direction (actual CSS pixels per second).' },
+    { key: 'treeHeightChangeSensitivity', label: 'Tree height change sensitivity', unit: 'x per press', min: 0.05, max: 1, step: 0.05,
+      help: 'How much each up/down press changes the tree height multiplier.' },
+    { key: 'minTreeMultiplier', label: 'Min tree multiplier', unit: 'x', min: 0.05, max: 2, step: 0.05,
+      help: 'Lowest tree height multiplier the up/down controls can reach.' },
+    { key: 'maxTreeMultiplier', label: 'Max tree multiplier', unit: 'x', min: 0.1, max: 4, step: 0.05,
+      help: 'Highest tree height multiplier the up/down controls can reach.' },
+    { key: 'minTreeStartingSizeFactor', label: 'Min tree starting size factor', unit: 'of height', min: 0.05, max: 1, step: 0.01,
+      help: 'Smallest initial tree size value. Its full height is this value times the tree multiplier.' },
+    { key: 'maxTreeStartingSizeFactor', label: 'Max tree starting size factor', unit: 'of height', min: 0.05, max: 1, step: 0.01,
+      help: 'Largest initial tree size value. Its full height is this value times the tree multiplier.' },
+    { key: 'treeDensity', label: 'Tree density', unit: 'trees / area', min: 1, max: 12, step: 1,
+      help: 'Once this many trees are within ±8% of screen width, no new trees grow in that area.' },
+    { key: 'offscreenTreeMargin', label: 'Offscreen tree margin', unit: 'screen widths', min: 0, max: 2, step: 0.05,
+      help: 'How far past the screen edge a tree can go before it disappears.' },
+    { key: 'pollSeconds', label: 'Polling frequency', unit: 'seconds', min: 5, max: 3600, step: 5,
+      help: 'How often the TV fetches all of these values. 600 seconds = 10 minutes.' }
+  ];
+
+  var DEFAULTS = {
+    scrollSpeedSensitivity: 30,
+    maxScrollSpeed: 140,
+    treeHeightChangeSensitivity: 0.25,
+    minTreeMultiplier: 0.25,
+    maxTreeMultiplier: 1.5,
+    minTreeStartingSizeFactor: 0.12,
+    maxTreeStartingSizeFactor: 0.28,
+    treeDensity: 4,
+    offscreenTreeMargin: 0.45,
+    pollSeconds: 600
+  };
+
+  var form = document.getElementById('settingsForm');
+  var fieldsEl = document.getElementById('fields');
+  var statusEl = document.getElementById('status');
+  var saveBtn = document.getElementById('saveBtn');
+  var resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+  var refreshBtn = document.getElementById('refreshBtn');
+  var resetEl = document.getElementById('resetLocalStorage');
+  var resetWaitEl = document.getElementById('resetWait');
+  var controls = {};
+  var dirty = false;
+  var loading = true;
+  var saving = false;
+  var resetWatch = null;
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  function displayValue(field, value) {
+    var n = Number(value);
+    if (!Number.isFinite(n)) return '';
+    if (field.step >= 1) return String(Math.round(n));
+    var decimals = (String(field.step).split('.')[1] || '').length;
+    return String(Number(n.toFixed(decimals)));
+  }
+
+  function buildField(field) {
+    var wrap = document.createElement('label');
+    wrap.className = 'card field';
+
+    var head = document.createElement('div');
+    head.className = 'field-head';
+    var label = document.createElement('span');
+    label.className = 'field-label';
+    label.textContent = field.label;
+    var valueWrap = document.createElement('span');
+    valueWrap.className = 'field-value';
+    var number = document.createElement('input');
+    number.type = 'number';
+    number.name = field.key;
+    number.min = String(field.min);
+    number.max = String(field.max);
+    number.step = 'any';
+    number.inputMode = field.step >= 1 ? 'numeric' : 'decimal';
+    number.setAttribute('aria-label', field.label);
+    var unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = field.unit;
+    valueWrap.appendChild(number);
+    valueWrap.appendChild(unit);
+    head.appendChild(label);
+    head.appendChild(valueWrap);
+
+    var range = document.createElement('input');
+    range.type = 'range';
+    range.min = String(field.min);
+    range.max = String(field.max);
+    range.step = String(field.step);
+    range.setAttribute('aria-label', field.label + ' slider');
+
+    var help = document.createElement('p');
+    help.className = 'help';
+    help.textContent = field.help;
+
+    wrap.appendChild(head);
+    wrap.appendChild(range);
+    wrap.appendChild(help);
+    fieldsEl.appendChild(wrap);
+
+    controls[field.key] = { field: field, number: number, range: range };
+
+    range.addEventListener('input', function () {
+      number.value = displayValue(field, range.value);
+      markDirty();
+    });
+    number.addEventListener('input', function () {
+      var n = Number(number.value);
+      if (number.value !== '' && Number.isFinite(n)) range.value = String(n);
+      markDirty();
+    });
+    number.addEventListener('blur', function () {
+      var n = Number(number.value);
+      if (!Number.isFinite(n)) return;
+      var clamped = Math.max(field.min, Math.min(field.max, n));
+      number.value = displayValue(field, clamped);
+      range.value = String(clamped);
+    });
+  }
+
+  FIELDS.forEach(buildField);
+
+  function setFieldValue(field, value) {
+    var c = controls[field.key];
+    var n = Number(value);
+    if (!Number.isFinite(n)) n = DEFAULTS[field.key];
+    c.number.value = displayValue(field, n);
+    c.range.value = String(n);
+  }
+
+  function applyState(state) {
+    FIELDS.forEach(function (field) {
+      var value = Object.prototype.hasOwnProperty.call(state, field.key) ? state[field.key] : DEFAULTS[field.key];
+      setFieldValue(field, value);
+    });
+    resetEl.checked = state.resetLocalStorage === true;
+    setResetWaiting(resetEl.checked);
+  }
+
+  function setResetWaiting(waiting) {
+    resetWaitEl.hidden = !waiting;
+    if (waiting) startResetWatch();
+    else stopResetWatch();
+  }
+
+  function startResetWatch() {
+    stopResetWatch();
+    resetWatch = setInterval(checkResetAck, 2000);
+  }
+
+  function stopResetWatch() {
+    if (resetWatch) {
+      clearInterval(resetWatch);
+      resetWatch = null;
+    }
+  }
+
+  async function api(path, options) {
+    var opts = Object.assign({ cache: 'no-store' }, options || {});
+    var res = await fetch(path, opts);
+    var data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+    return data;
+  }
+
+  async function checkResetAck() {
+    if (saving) return;
+    try {
+      var state = await api('api/state');
+      if (state.resetLocalStorage !== true) {
+        stopResetWatch();
+        resetEl.checked = false;
+        resetWaitEl.hidden = true;
+        if (!dirty) applyState(state);
+        setStatus('TV cleared its local storage; the reset checkbox is unchecked.', 'ok');
+      }
+    } catch (e) {}
+  }
+
+  function markDirty() {
+    if (loading) return;
+    dirty = true;
+    if (!resetWatch) setStatus('Unsaved changes.', 'pending');
+  }
+
+  async function loadState() {
+    loading = true;
+    setStatus('Loading settings...', '');
+    try {
+      var state = await api('api/state');
+      applyState(state);
+      dirty = false;
+      setStatus(state.resetLocalStorage === true
+        ? 'Settings loaded. A local-storage reset is waiting for the TV to poll.'
+        : 'Settings loaded.', '');
+    } catch (e) {
+      setStatus('Could not load settings: ' + e.message, 'error');
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function saveSettings() {
+    if (saving) return;
+    if (!form.reportValidity()) {
+      setStatus('Check the highlighted values before saving.', 'error');
+      return;
+    }
+    var payload = {};
+    for (var i = 0; i < FIELDS.length; i++) {
+      var field = FIELDS[i];
+      var raw = controls[field.key].number.value;
+      var n = Number(raw);
+      if (raw === '' || !Number.isFinite(n)) {
+        setStatus(field.label + ' must be a number.', 'error');
+        return;
+      }
+      payload[field.key] = n;
+    }
+    payload.resetLocalStorage = resetEl.checked;
+    saving = true;
+    saveBtn.disabled = true;
+    resetDefaultsBtn.disabled = true;
+    refreshBtn.disabled = true;
+    setStatus('Saving...', '');
+    try {
+      var state = await api('api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      dirty = false;
+      applyState(state);
+      if (state.resetLocalStorage === true) {
+        setStatus('Saved. Local-storage reset queued for the TV\'s next poll; the checkbox will clear after the TV confirms.', 'pending');
+      } else {
+        setStatus('Saved. The TV will load these values on its next poll.', 'ok');
+      }
+    } catch (e) {
+      setStatus('Could not save: ' + e.message, 'error');
+    } finally {
+      saving = false;
+      saveBtn.disabled = false;
+      resetDefaultsBtn.disabled = false;
+      refreshBtn.disabled = false;
+    }
+  }
+
+  resetEl.addEventListener('change', function () {
+    markDirty();
+  });
+
+  saveBtn.addEventListener('click', saveSettings);
+  resetDefaultsBtn.addEventListener('click', function () {
+    if (saving) return;
+    FIELDS.forEach(function (field) {
+      setFieldValue(field, DEFAULTS[field.key]);
+    });
+    resetEl.checked = false;
+    dirty = true;
+    setStatus('Defaults loaded into the form. Click Save settings to apply them.', 'pending');
+  });
+  refreshBtn.addEventListener('click', function () {
+    if (dirty && !window.confirm('Discard unsaved changes and reload values from the server?')) return;
+    loadState();
+  });
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    saveSettings();
+  });
+
+  loadState();
+})();
+</script>
+</body>
+</html>
