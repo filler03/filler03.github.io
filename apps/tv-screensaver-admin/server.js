@@ -17,6 +17,7 @@ const MAX_BODY = 256 * 1024;
 const HEARTBEAT_MS = 15000;
 const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items', 'objectDefinitions'];
 const OBJECT_KINDS = ['tree', 'sprite'];
+const ADMIN_MESSAGE_MAX = 300;
 
 const LIMITS = {
   scrollSpeedSensitivity: { min: 1, max: 200, integer: false },
@@ -558,8 +559,32 @@ function updateContent(input) {
   content.updatedAt = Date.now();
   kvSet('content', content);
   writeCompatibilityState();
-  broadcastContent();
-  return { content };
+  const sseDeliveries = broadcastContent();
+  return { content, sseDeliveries };
+}
+
+function updateAdminMessage(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Request body must be a JSON object' };
+  }
+  const allowed = ['headline', 'subtext'];
+  for (const key of Object.keys(input)) {
+    if (!allowed.includes(key)) return { error: 'Unknown message field: ' + key };
+  }
+  if (!allowed.some(key => Object.prototype.hasOwnProperty.call(input, key))) {
+    return { error: 'Provide headline and/or subtext' };
+  }
+  const patch = {};
+  for (const key of allowed) {
+    if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
+    if (typeof input[key] !== 'string') return { error: key + ' must be a string' };
+    const text = input[key].replace(/\r\n?/g, '\n').trim();
+    if (text.length > ADMIN_MESSAGE_MAX) return { error: key + ' must be up to ' + ADMIN_MESSAGE_MAX + ' characters' };
+    patch[key] = text;
+  }
+  const result = updateContent(patch);
+  if (result.error) return result;
+  return { content: buildContentSnapshot(), sseDeliveries: result.sseDeliveries };
 }
 
 function reminderRowToJson(row) {
@@ -745,6 +770,35 @@ function publicClientInfo(meta) {
   };
 }
 
+function connectedClientsSnapshot() {
+  const clients = [];
+  for (const [res, meta] of Array.from(sseClients.entries())) {
+    if (res.destroyed || res.writableEnded) {
+      sseClients.delete(res);
+      continue;
+    }
+    clients.push(publicClientInfo(meta));
+  }
+  clients.sort((a, b) =>
+    (Number(a.connectedAt) || 0) - (Number(b.connectedAt) || 0) ||
+    String(a.connectionId || '').localeCompare(String(b.connectionId || ''))
+  );
+  const deviceIds = new Set();
+  let unidentifiedConnections = 0;
+  for (const client of clients) {
+    if (client.deviceId) deviceIds.add(client.deviceId);
+    else unidentifiedConnections++;
+  }
+  return {
+    now: Date.now(),
+    devices: deviceIds.size,
+    connections: clients.length,
+    unidentifiedConnections,
+    deviceIds: Array.from(deviceIds).sort(),
+    clients,
+  };
+}
+
 function sendSseEvent(res, eventName, data, id) {
   try {
     res.write((id != null ? 'id: ' + id + '\n' : '') + 'event: ' + eventName + '\ndata: ' + JSON.stringify(data) + '\n\n');
@@ -899,6 +953,19 @@ async function handle(req, res) {
     sendJson(res, 200, buildContentSnapshot());
     return;
   }
+  if ((req.method === 'POST' || req.method === 'PUT') && pathname === '/api/admin/message') {
+    let input;
+    try { input = await readBody(req); }
+    catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
+    const result = updateAdminMessage(input);
+    if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
+    sendJson(res, 200, Object.assign({ ok: true }, result.content, { sseDeliveries: result.sseDeliveries }));
+    return;
+  }
+  if (req.method === 'GET' && pathname === '/api/clients') {
+    sendJson(res, 200, Object.assign({ ok: true }, connectedClientsSnapshot()));
+    return;
+  }
   if (req.method === 'GET' && pathname === '/api/events') {
     handleEvents(req, res);
     return;
@@ -979,7 +1046,7 @@ async function handle(req, res) {
     res.end();
     return;
   }
-  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/health') {
+  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/health') {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
     return;
   }

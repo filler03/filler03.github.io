@@ -15,6 +15,21 @@ is a legacy-compatibility mirror for old loaded TV pages.
 - The action toolbar (Reload, Reset to defaults, Save settings) is sticky so Save
   stays visible while scrolling. Reset to defaults fills the form with the default
   values (and unchecks reset-local-storage); click Save settings to apply them.
+- **Screen message card:** the panel can set a persistent `headline` (max 300
+  chars, line breaks preserved) and optional smaller `subtext` (max 300 chars)
+  and push it live. `Update live` posts to `POST /api/admin/message`; `Clear
+  message` sends empty values. The message is stored in SQLite, mirrored to
+  `state.json`, and pushed over the existing `content` SSE event; active screens
+  show it immediately without reload and new/reloaded pages get it on startup.
+  The card shows the current content revision/meta plus inline live-delivery
+  status and the SSE report. Because the admin panel has no auth, this endpoint
+  has the same trust level as settings saves; it never exposes the content token.
+- **Connected screens card:** shows the number of unique device IDs with active
+  SSE connections, total SSE connections (multiple tabs count separately), any
+  unidentified connections, and each connection's device ID plus name/page/IP
+  and connected duration. It reads `GET /api/clients` on load, on visible/Refresh,
+  and every 5 seconds, so connections appear/disappear automatically; no
+  password is required, same as the rest of the panel.
 
 ## Service and runtime store
 
@@ -51,6 +66,8 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `POST` / `PUT` | `/api/settings` | none | Validate/update settings + `resetLocalStorage`; returns the settings snapshot + `sseDeliveries` |
 | `GET` | `/api/content` | none | Current content snapshot: content fields, `revision`, `updatedAt`, `serverTime`, active `reminders` |
 | `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
+| `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); bumps content revision, mirrors `state.json`, broadcasts `content` SSE, returns content snapshot + `sseDeliveries` |
+| `GET` | `/api/clients` | none | Active SSE client snapshot: `{ok, now, devices, connections, unidentifiedConnections, deviceIds, clients}`; `devices` is unique non-empty device IDs, `clients` carries connection metadata (IP/name/page/connected seconds); stale closed connections are pruned |
 | `GET` | `/api/events` | none | SSE stream (`text/event-stream`): `retry: 3000`; initial + incremental `event: content` (id/content revision) and `event: settings` (id/`settingsRevision`) snapshots; 15s `: ping` heartbeats |
 | `GET` | `/api/reminders` | none | List active/upcoming (non-cancelled, non-expired) reminders |
 | `POST` | `/api/reminders` | Bearer content token | Create/update a reminder; bumps revision, broadcasts SSE, schedules start/expiry sweep |

@@ -194,6 +194,160 @@
     font-size: 12px;
     line-height: 1.4;
   }
+  .clients-card {
+    margin-bottom: 14px;
+  }
+  .clients-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .clients-title {
+    margin: 0 0 4px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  .clients-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .clients-summary {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .clients-actions button {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .clients-list {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .clients-empty {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .client-item {
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.035);
+  }
+  .client-device {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 650;
+    color: #cfe3d6;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .client-meta {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .clients-status {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .clients-status.error { color: var(--danger); }
+  .message-card {
+    margin-bottom: 14px;
+  }
+  .message-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .message-title {
+    margin: 0 0 4px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  .message-meta {
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+    padding-top: 2px;
+  }
+  .message-field-label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .message-field-label .optional {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .message-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  textarea.message-input {
+    min-height: 78px;
+    resize: vertical;
+  }
+  .message-input:focus {
+    outline: 2px solid rgba(94, 224, 138, 0.55);
+    outline-offset: 2px;
+  }
+  .message-help-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .message-counter {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .message-counter.over { color: var(--danger); }
+  .message-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .message-status {
+    flex: 1 1 220px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .message-status.ok { color: var(--accent); }
+  .message-status.error { color: var(--danger); }
+  .message-status.pending { color: var(--warn); }
   .reset-card {
     margin-top: 14px;
     display: flex;
@@ -242,7 +396,7 @@
     <div>
       <p class="eyebrow">FILLER03</p>
       <h1>Screensaver Admin</h1>
-      <p class="lede">Adjust the Christmas tree screensaver. The TV loads every value again each time it polls.</p>
+      <p class="lede">Adjust the Christmas tree screensaver and send messages that appear live. Changes are stored in SQLite and pushed to active screens over SSE; TV page code reloads when the screensaver restarts.</p>
     </div>
   </header>
 
@@ -258,6 +412,48 @@
     <ul id="sseReportList" class="sse-report-list"></ul>
   </div>
 
+  <section class="card clients-card" aria-labelledby="clientsTitle">
+    <div class="clients-head">
+      <div>
+        <h2 class="clients-title" id="clientsTitle">Connected screens</h2>
+        <p class="help">Devices with an open SSE connection, waiting for live content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
+      </div>
+      <div class="clients-actions">
+        <span id="clientsSummary" class="clients-summary">Loading...</span>
+        <button type="button" id="clientsRefreshBtn">Refresh</button>
+      </div>
+    </div>
+    <ul id="clientsList" class="clients-list"></ul>
+    <p id="clientsStatus" class="clients-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card message-card" aria-labelledby="messageTitle">
+    <div class="message-head">
+      <div>
+        <h2 class="message-title" id="messageTitle">Screen message</h2>
+        <p class="help">Saved server-side and shown live over SSE. Leave both fields blank and click Update live to clear.</p>
+      </div>
+      <div id="messageMeta" class="message-meta">Loading message...</div>
+    </div>
+    <label class="message-field-label" for="messageHeadline">Headline</label>
+    <textarea class="message-input" id="messageHeadline" name="headline" rows="2" maxlength="300" placeholder="Enter a message..."></textarea>
+    <div class="message-help-row">
+      <span>Centered on the screensaver. Line breaks are preserved.</span>
+      <span id="messageHeadlineCount" class="message-counter">0 / 300</span>
+    </div>
+    <label class="message-field-label" for="messageSubtext">Detail line <span class="optional">(optional)</span></label>
+    <input class="message-input" id="messageSubtext" name="subtext" type="text" maxlength="300" placeholder="Smaller secondary line">
+    <div class="message-help-row">
+      <span>Shown in smaller text below the headline.</span>
+      <span id="messageSubtextCount" class="message-counter">0 / 300</span>
+    </div>
+    <div class="message-actions">
+      <button type="button" id="messageSaveBtn" class="primary">Update live</button>
+      <button type="button" id="messageClearBtn">Clear message</button>
+      <span id="messageStatus" class="message-status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
   <form id="settingsForm" novalidate>
     <div id="fields" class="grid"></div>
 
@@ -272,7 +468,7 @@
   </form>
 
   <footer>
-    No password is required for this panel right now. Values are stored in <code>public/screensavers/christmas/state.json</code>.
+    No password is required for this panel right now. Settings and content are stored in SQLite with a compatibility mirror in <code>public/screensavers/christmas/state.json</code>.
   </footer>
 </main>
 
@@ -327,18 +523,35 @@
   var refreshBtn = document.getElementById('refreshBtn');
   var resetEl = document.getElementById('resetLocalStorage');
   var resetWaitEl = document.getElementById('resetWait');
+  var messageHeadlineEl = document.getElementById('messageHeadline');
+  var messageSubtextEl = document.getElementById('messageSubtext');
+  var messageHeadlineCountEl = document.getElementById('messageHeadlineCount');
+  var messageSubtextCountEl = document.getElementById('messageSubtextCount');
+  var messageMetaEl = document.getElementById('messageMeta');
+  var messageStatusEl = document.getElementById('messageStatus');
+  var messageSaveBtn = document.getElementById('messageSaveBtn');
+  var messageClearBtn = document.getElementById('messageClearBtn');
+  var clientsSummaryEl = document.getElementById('clientsSummary');
+  var clientsListEl = document.getElementById('clientsList');
+  var clientsStatusEl = document.getElementById('clientsStatus');
+  var clientsRefreshBtn = document.getElementById('clientsRefreshBtn');
+  var MESSAGE_MAX = 300;
   var controls = {};
   var dirty = false;
   var loading = true;
   var saving = false;
   var resetWatch = null;
+  var messageDirty = false;
+  var messageSaving = false;
+  var clientsLoading = false;
 
   function setStatus(text, cls) {
     statusEl.textContent = text;
     statusEl.className = 'status' + (cls ? ' ' + cls : '');
   }
 
-  function showSseReport(deliveries) {
+  function showSseReport(deliveries, kind) {
+    var label = kind === 'message' ? 'SSE message' : 'SSE settings';
     while (sseReportListEl.firstChild) sseReportListEl.removeChild(sseReportListEl.firstChild);
     if (!Array.isArray(deliveries)) {
       sseReportEl.hidden = true;
@@ -346,14 +559,14 @@
     }
     sseReportEl.hidden = false;
     if (!deliveries.length) {
-      sseReportTitleEl.textContent = 'SSE settings push: no active connections';
+      sseReportTitleEl.textContent = label + ' push: no active connections';
       var none = document.createElement('li');
       none.className = 'sse-report-empty';
-      none.textContent = 'Saved, but no active SSE sessions received this update. They will get it on reconnect or next poll.';
+      none.textContent = 'Saved, but no active SSE sessions received this update. Screens will get it on load/reconnect or next poll.';
       sseReportListEl.appendChild(none);
       return;
     }
-    sseReportTitleEl.textContent = 'SSE settings sent to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's');
+    sseReportTitleEl.textContent = label + ' sent to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's');
     deliveries.forEach(function (delivery) {
       var li = document.createElement('li');
       var parts = [];
@@ -576,6 +789,176 @@
     }
   }
 
+  function formatConnectedDuration(seconds) {
+    var s = Math.max(0, Math.round(Number(seconds) || 0));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    var rem = s % 60;
+    if (m < 60) return m + 'm ' + rem + 's';
+    var h = Math.floor(m / 60);
+    return h + 'h ' + (m % 60) + 'm';
+  }
+
+  function renderClients(data) {
+    var clients = data && Array.isArray(data.clients) ? data.clients : [];
+    var devices = Number(data && data.devices);
+    var connections = Number(data && data.connections);
+    var unidentified = Number(data && data.unidentifiedConnections);
+    if (!Number.isFinite(devices)) {
+      var uniqueIds = {};
+      clients.forEach(function (c) { if (c && c.deviceId) uniqueIds[c.deviceId] = true; });
+      devices = Object.keys(uniqueIds).length;
+    }
+    if (!Number.isFinite(connections)) connections = clients.length;
+    if (!Number.isFinite(unidentified)) {
+      unidentified = clients.filter(function (c) { return !c || !c.deviceId; }).length;
+    }
+    var summary = devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
+      connections + ' SSE connection' + (connections === 1 ? '' : 's');
+    if (unidentified > 0) summary += ' · ' + unidentified + ' unidentified';
+    clientsSummaryEl.textContent = summary;
+
+    while (clientsListEl.firstChild) clientsListEl.removeChild(clientsListEl.firstChild);
+    if (!clients.length) {
+      var empty = document.createElement('li');
+      empty.className = 'clients-empty';
+      empty.textContent = 'No screens are connected to SSE right now.';
+      clientsListEl.appendChild(empty);
+      return;
+    }
+    clients.forEach(function (client) {
+      var li = document.createElement('li');
+      li.className = 'client-item';
+      var device = document.createElement('div');
+      device.className = 'client-device';
+      device.textContent = client.deviceId || 'Unidentified device';
+      li.appendChild(device);
+      var meta = document.createElement('div');
+      meta.className = 'client-meta';
+      var parts = [];
+      if (client.name) parts.push('name ' + client.name);
+      parts.push('page ' + (client.pageVersion || 'unknown'));
+      if (client.ip) parts.push('IP ' + client.ip);
+      parts.push('connected ' + formatConnectedDuration(client.connectedSeconds));
+      if (!client.deviceId && client.connectionId) parts.push('connection ' + client.connectionId);
+      meta.textContent = parts.join(' · ');
+      li.appendChild(meta);
+      clientsListEl.appendChild(li);
+    });
+  }
+
+  async function loadClients() {
+    if (clientsLoading) return;
+    clientsLoading = true;
+    clientsRefreshBtn.disabled = true;
+    try {
+      var data = await api('api/clients');
+      renderClients(data);
+      var now = Number(data && data.now);
+      clientsStatusEl.textContent = 'Updated ' + new Date(Number.isFinite(now) && now > 0 ? now : Date.now()).toLocaleTimeString() + '.';
+      clientsStatusEl.className = 'clients-status';
+    } catch (e) {
+      clientsStatusEl.textContent = 'Could not load connected screens: ' + e.message;
+      clientsStatusEl.className = 'clients-status error';
+    } finally {
+      clientsLoading = false;
+      clientsRefreshBtn.disabled = false;
+    }
+  }
+
+  function setMessageStatus(text, cls) {
+    messageStatusEl.textContent = text;
+    messageStatusEl.className = 'message-status' + (cls ? ' ' + cls : '');
+  }
+
+  function updateMessageCounters() {
+    var headlineLen = messageHeadlineEl.value.length;
+    var subtextLen = messageSubtextEl.value.length;
+    messageHeadlineCountEl.textContent = headlineLen + ' / ' + MESSAGE_MAX;
+    messageSubtextCountEl.textContent = subtextLen + ' / ' + MESSAGE_MAX;
+    messageHeadlineCountEl.classList.toggle('over', headlineLen > MESSAGE_MAX);
+    messageSubtextCountEl.classList.toggle('over', subtextLen > MESSAGE_MAX);
+  }
+
+  function applyMessageContent(content) {
+    var headline = content && typeof content.headline === 'string' ? content.headline : '';
+    var subtext = content && typeof content.subtext === 'string' ? content.subtext : '';
+    messageHeadlineEl.value = headline;
+    messageSubtextEl.value = subtext;
+    updateMessageCounters();
+    messageDirty = false;
+    var parts = [];
+    var rev = Number(content && content.revision);
+    if (Number.isFinite(rev) && rev > 0) parts.push('Content revision ' + rev);
+    var updatedAt = Number(content && content.updatedAt);
+    if (Number.isFinite(updatedAt) && updatedAt > 0) parts.push('saved ' + new Date(updatedAt).toLocaleString());
+    messageMetaEl.textContent = parts.length ? parts.join(' · ') : 'No content metadata';
+  }
+
+  async function loadMessage() {
+    setMessageStatus('Loading message...', '');
+    try {
+      var content = await api('api/content');
+      applyMessageContent(content);
+      var hasMessage = messageHeadlineEl.value.trim() !== '' || messageSubtextEl.value.trim() !== '';
+      setMessageStatus(hasMessage ? 'Current saved message loaded.' : 'No message is currently set.', '');
+    } catch (e) {
+      messageMetaEl.textContent = 'Unavailable';
+      setMessageStatus('Could not load message: ' + e.message, 'error');
+    }
+  }
+
+  async function submitMessage(headline, subtext, cleared) {
+    if (messageSaving) return;
+    messageSaving = true;
+    messageSaveBtn.disabled = true;
+    messageClearBtn.disabled = true;
+    setMessageStatus(cleared ? 'Clearing message...' : 'Updating live...', '');
+    try {
+      var data = await api('api/admin/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headline: headline, subtext: subtext })
+      });
+      applyMessageContent(data);
+      showSseReport(data.sseDeliveries, 'message');
+      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
+      var deliveryText = deliveries.length
+        ? 'sent live via SSE to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'saved; no active screen connections right now, so screens will get it on load/reconnect.';
+      setMessageStatus((cleared ? 'Cleared' : 'Updated') + ' (revision ' + data.revision + ') and ' + deliveryText, 'ok');
+    } catch (e) {
+      setMessageStatus('Could not update message: ' + e.message, 'error');
+    } finally {
+      messageSaving = false;
+      messageSaveBtn.disabled = false;
+      messageClearBtn.disabled = false;
+    }
+  }
+
+  function markMessageDirty() {
+    messageDirty = true;
+    updateMessageCounters();
+    setMessageStatus('Unsaved message changes.', 'pending');
+  }
+
+  messageHeadlineEl.addEventListener('input', markMessageDirty);
+  messageSubtextEl.addEventListener('input', markMessageDirty);
+  messageSaveBtn.addEventListener('click', function () {
+    if (messageSaving) return;
+    var headline = messageHeadlineEl.value.replace(/\r\n?/g, '\n').trim();
+    var subtext = messageSubtextEl.value.trim();
+    if (headline.length > MESSAGE_MAX || subtext.length > MESSAGE_MAX) {
+      setMessageStatus('Each message field must be ' + MESSAGE_MAX + ' characters or fewer.', 'error');
+      return;
+    }
+    submitMessage(headline, subtext, !headline && !subtext);
+  });
+  messageClearBtn.addEventListener('click', function () {
+    if (messageSaving) return;
+    submitMessage('', '', true);
+  });
+
   resetEl.addEventListener('change', function () {
     markDirty();
   });
@@ -591,15 +974,26 @@
     setStatus('Defaults loaded into the form. Click Save settings to apply them.', 'pending');
   });
   refreshBtn.addEventListener('click', function () {
-    if (dirty && !window.confirm('Discard unsaved changes and reload values from the server?')) return;
+    if ((dirty || messageDirty) && !window.confirm('Discard unsaved changes and reload values from the server?')) return;
     loadState();
+    loadMessage();
+    loadClients();
   });
+  clientsRefreshBtn.addEventListener('click', loadClients);
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     saveSettings();
   });
 
   loadState();
+  loadMessage();
+  loadClients();
+  setInterval(function () {
+    if (document.visibilityState !== 'hidden') loadClients();
+  }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') loadClients();
+  });
 })();
 </script>
 </body>
