@@ -15,7 +15,8 @@ const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'screensaver.db');
 const CONTENT_TOKEN_FILE = process.env.CONTENT_TOKEN_FILE || path.join(DATA_DIR, 'content-token');
 const MAX_BODY = 256 * 1024;
 const HEARTBEAT_MS = 15000;
-const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items'];
+const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items', 'objectDefinitions'];
+const OBJECT_KINDS = ['tree', 'sprite'];
 
 const LIMITS = {
   scrollSpeedSensitivity: { min: 1, max: 200, integer: false },
@@ -134,6 +135,17 @@ function defaultSettings() {
   const out = {};
   for (const k of SETTINGS_ORDER) out[k] = DEFAULTS[k];
   return out;
+}
+
+function defaultObjectDefinitions() {
+  return [{
+    id: 'tree',
+    kind: 'tree',
+    enabled: true,
+    spawnsPerMinute: 25,
+    maxActive: 44,
+    densityLimit: null,
+  }];
 }
 
 function initializeStore() {
@@ -380,6 +392,74 @@ function updateSettings(input) {
   return { settings: result.settings, reset: result.reset, sseDeliveries };
 }
 
+function validateObjectDefinitions(list) {
+  if (!Array.isArray(list) || list.length > 30) return { error: 'objectDefinitions must be an array of up to 30 definitions' };
+  const seen = new Set();
+  let treeCount = 0;
+  const defs = [];
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'objectDefinitions[' + i + '] must be an object' };
+    const id = raw.id == null ? '' : String(raw.id).trim();
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return { error: 'objectDefinitions[' + i + '].id must be 1-40 letters, numbers, _ or -' };
+    if (seen.has(id)) return { error: 'Duplicate object definition id: ' + id };
+    seen.add(id);
+    const kind = raw.kind == null ? '' : String(raw.kind).trim().toLowerCase();
+    if (!OBJECT_KINDS.includes(kind)) return { error: 'objectDefinitions[' + i + '].kind must be "tree" or "sprite"' };
+    if (kind === 'tree' && ++treeCount > 1) return { error: 'Only one tree definition is supported' };
+    let enabled = true;
+    if (raw.enabled != null) {
+      if (typeof raw.enabled !== 'boolean') return { error: 'objectDefinitions[' + i + '].enabled must be true or false' };
+      enabled = raw.enabled;
+    }
+    const spawnRaw = raw.spawnsPerMinute == null ? (kind === 'tree' ? 25 : 2) : Number(raw.spawnsPerMinute);
+    if (!Number.isFinite(spawnRaw) || spawnRaw < 0 || spawnRaw > 240) return { error: 'objectDefinitions[' + i + '].spawnsPerMinute must be between 0 and 240' };
+    const maxRaw = raw.maxActive == null ? (kind === 'tree' ? 44 : 8) : Number(raw.maxActive);
+    if (!Number.isInteger(maxRaw) || maxRaw < 1 || maxRaw > 200) return { error: 'objectDefinitions[' + i + '].maxActive must be a whole number between 1 and 200' };
+    let densityLimit = null;
+    if (raw.densityLimit != null && raw.densityLimit !== '') {
+      const d = Number(raw.densityLimit);
+      if (!Number.isInteger(d) || d < 0 || d > 50) return { error: 'objectDefinitions[' + i + '].densityLimit must be a whole number between 0 and 50' };
+      if (kind === 'tree' && d === 0) return { error: 'objectDefinitions[' + i + '].densityLimit must be between 1 and 50 for trees' };
+      densityLimit = d;
+    } else if (kind === 'sprite') {
+      densityLimit = 2;
+    }
+    const def = { id, kind, enabled, spawnsPerMinute: spawnRaw, maxActive: maxRaw, densityLimit };
+    if (kind === 'sprite') {
+      const assetUrl = raw.assetUrl == null ? '' : String(raw.assetUrl).trim();
+      if (!assetUrl || assetUrl.length > 500 || !/^(\/|https?:\/\/)/.test(assetUrl) || /\s/.test(assetUrl)) {
+        return { error: 'objectDefinitions[' + i + '].assetUrl must be a relative path or http(s) URL (no spaces)' };
+      }
+      const scaleMin = raw.scaleMin == null ? 0.08 : Number(raw.scaleMin);
+      const scaleMax = raw.scaleMax == null ? 0.14 : Number(raw.scaleMax);
+      if (!Number.isFinite(scaleMin) || !Number.isFinite(scaleMax) || scaleMin < 0.01 || scaleMax > 2 || scaleMin > scaleMax) {
+        return { error: 'objectDefinitions[' + i + '] scaleMin/scaleMax must be 0.01-2 with min <= max' };
+      }
+      const groundYMin = raw.groundYMin == null ? 0.82 : Number(raw.groundYMin);
+      const groundYMax = raw.groundYMax == null ? 0.9 : Number(raw.groundYMax);
+      if (!Number.isFinite(groundYMin) || !Number.isFinite(groundYMax) || groundYMin < 0.4 || groundYMax > 0.98 || groundYMin > groundYMax) {
+        return { error: 'objectDefinitions[' + i + '] groundYMin/groundYMax must be 0.4-0.98 with min <= max' };
+      }
+      const lifetimeSeconds = raw.lifetimeSeconds == null ? 0 : Number(raw.lifetimeSeconds);
+      if (!Number.isFinite(lifetimeSeconds) || lifetimeSeconds < 0 || lifetimeSeconds > 86400) {
+        return { error: 'objectDefinitions[' + i + '].lifetimeSeconds must be between 0 and 86400' };
+      }
+      const fadeInSeconds = raw.fadeInSeconds == null ? 0.6 : Number(raw.fadeInSeconds);
+      if (!Number.isFinite(fadeInSeconds) || fadeInSeconds < 0 || fadeInSeconds > 10) {
+        return { error: 'objectDefinitions[' + i + '].fadeInSeconds must be between 0 and 10' };
+      }
+      const opacity = raw.opacity == null ? 1 : Number(raw.opacity);
+      if (!Number.isFinite(opacity) || opacity < 0.05 || opacity > 1) {
+        return { error: 'objectDefinitions[' + i + '].opacity must be between 0.05 and 1' };
+      }
+      Object.assign(def, { assetUrl, scaleMin, scaleMax, groundYMin, groundYMax, lifetimeSeconds, fadeInSeconds, opacity });
+    }
+    defs.push(def);
+  }
+  return { definitions: defs };
+}
+
 function validateContentInput(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { error: 'Request body must be a JSON object' };
@@ -412,6 +492,11 @@ function validateContentInput(input) {
   if ('items' in input) {
     if (!Array.isArray(input.items) || input.items.length > 50) return { error: 'items must be an array of up to 50 entries' };
     content.items = input.items;
+  }
+  if ('objectDefinitions' in input) {
+    const result = validateObjectDefinitions(input.objectDefinitions);
+    if (result.error) return { error: result.error };
+    content.objectDefinitions = result.definitions;
   }
   return { content };
 }
@@ -457,6 +542,7 @@ function buildContentSnapshot() {
     if (key === 'revision' || key === 'updatedAt') continue;
     snapshot[key] = content[key];
   }
+  if (!Array.isArray(snapshot.objectDefinitions)) snapshot.objectDefinitions = defaultObjectDefinitions();
   snapshot.revision = Number.isInteger(content.revision) ? content.revision : 1;
   snapshot.updatedAt = Number.isFinite(content.updatedAt) ? content.updatedAt : 0;
   snapshot.serverTime = now;

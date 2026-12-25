@@ -3,17 +3,27 @@
   "updateMode": "version",
   "reloadNonce": "christmas-filler-7",
   "pollSeconds": 700,
-  "scrollSpeedSensitivity": 30,
+  "scrollSpeedSensitivity": 24,
   "maxScrollSpeed": 525,
-  "treeHeightChangeSensitivity": 0.4,
+  "treeHeightChangeSensitivity": 0.25,
   "minTreeMultiplier": 0.25,
-  "maxTreeMultiplier": 2,
-  "minTreeStartingSizeFactor": 0.17,
-  "maxTreeStartingSizeFactor": 0.61,
-  "treeDensity": 2,
+  "maxTreeMultiplier": 1.5,
+  "minTreeStartingSizeFactor": 0.12,
+  "maxTreeStartingSizeFactor": 0.28,
+  "treeDensity": 4,
   "offscreenTreeMargin": 1.25,
   "resetLocalStorage": false,
   "headline": "",
   "subtext": "",
-  "items": []
+  "items": [],
+  "objectDefinitions": [
+    {
+      "id": "tree",
+      "kind": "tree",
+      "enabled": true,
+      "spawnsPerMinute": 25,
+      "maxActive": 44,
+      "densityLimit": null
+    }
+  ]
 }

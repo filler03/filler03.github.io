@@ -303,6 +303,12 @@
   var BASE_GROWTH_RATE = 0.5;
   var SPAWN_AREA_RADIUS = 0.08;
   var trees = [];
+  var spriteObjects = [];
+  var nextSpriteId = 1;
+  var objectDefinitions = defaultObjectDefinitions();
+  var objectDefMap = {};
+  var objectSpawnStates = {};
+  var spriteImageCache = {};
   var snowflakes = [];
   var stars = [];
   var hasBackgroundItems = false;
@@ -322,7 +328,6 @@
   var lastSkyUpdate = 0;
   var nextTreeId = 1;
   var sceneElapsed = 0;
-  var spawnCooldown = 1.2;
   var lastSceneTime = 0;
   var hudTimer = null;
   var sceneInitialized = false;
@@ -331,6 +336,7 @@
   var STORAGE_SCHEMA = 2;
   var SCHEMA_KEY = 'tvs-screensaver:schema';
   var DEVICE_KEY = 'tvs-screensaver:device:v1';
+  var LOCAL_PERSISTENCE_ENABLED = false;
   var CONTENT_API = '/screensaver-admin/api/content';
   var EVENTS_API = '/screensaver-admin/api/events';
   var HEARTBEAT_API = '/screensaver-admin/api/device/heartbeat';
@@ -372,6 +378,7 @@
   }
 
   function saveSettings() {
+    if (!LOCAL_PERSISTENCE_ENABLED) return;
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         cameraSpeed: camera.speed,
@@ -381,6 +388,7 @@
   }
 
   function loadSettings() {
+    if (!LOCAL_PERSISTENCE_ENABLED) return;
     try {
       var raw = localStorage.getItem(SETTINGS_KEY);
       if (!raw) return;
@@ -395,8 +403,10 @@
     } catch (e) {}
   }
 
-  migrateLocalStorage();
-  loadSettings();
+  if (LOCAL_PERSISTENCE_ENABLED) {
+    migrateLocalStorage();
+    loadSettings();
+  }
   var deviceId = ensureDeviceId();
 
   function finiteNum(value, fallback) {
@@ -405,16 +415,20 @@
   }
 
   function loadScene() {
+    if (!LOCAL_PERSISTENCE_ENABLED) return false;
     try {
       var raw = localStorage.getItem(SCENE_KEY);
       if (!raw) return false;
       var saved = JSON.parse(raw);
-      if (!saved || !Array.isArray(saved.trees) || !saved.trees.length) return false;
+      if (!saved || typeof saved !== 'object') return false;
+      var savedTrees = Array.isArray(saved.trees) ? saved.trees : [];
+      var savedObjects = Array.isArray(saved.objects) ? saved.objects : [];
+      if (!savedTrees.length && !savedObjects.length) return false;
       var savedH = finiteNum(saved.h, H);
       var scale = savedH > 0 ? H / savedH : 1;
       var restored = [];
-      for (var i = 0; i < saved.trees.length && restored.length < 44; i++) {
-        var t = saved.trees[i];
+      for (var i = 0; i < savedTrees.length && restored.length < 44; i++) {
+        var t = savedTrees[i];
         if (!t || typeof t !== 'object') continue;
         var ornaments = [];
         if (Array.isArray(t.ornaments)) {
@@ -444,11 +458,31 @@
           ornaments: ornaments
         });
       }
-      if (!restored.length) return false;
+      var restoredObjects = [];
+      for (var oi = 0; oi < savedObjects.length && restoredObjects.length < 100; oi++) {
+        var so = savedObjects[oi];
+        if (!so || typeof so !== 'object') continue;
+        var defId = typeof so.defId === 'string' ? so.defId : '';
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(defId)) continue;
+        restoredObjects.push({
+          id: Math.max(1, Math.round(finiteNum(so.id, oi + 1))),
+          defId: defId,
+          x: finiteNum(so.x, 0) * scale,
+          by: Math.max(0.4, Math.min(0.98, finiteNum(so.by, 0.88))),
+          scale: Math.max(0.01, Math.min(2, finiteNum(so.scale, 0.08))),
+          age: Math.max(0, finiteNum(so.age, 0))
+        });
+      }
+      if (!restored.length && !restoredObjects.length) return false;
       trees = restored;
+      spriteObjects = restoredObjects;
       var maxId = 0;
       for (var k = 0; k < trees.length; k++) if (trees[k].id > maxId) maxId = trees[k].id;
       nextTreeId = Math.max(Math.round(finiteNum(saved.nextTreeId, maxId + 1)), maxId + 1);
+      var maxSpriteId = 0;
+      for (var sk = 0; sk < spriteObjects.length; sk++) if (spriteObjects[sk].id > maxSpriteId) maxSpriteId = spriteObjects[sk].id;
+      nextSpriteId = Math.max(Math.round(finiteNum(saved.nextSpriteId, maxSpriteId + 1)), maxSpriteId + 1);
+      objectSpawnStates = {};
       camera.x = finiteNum(saved.cameraX, 0) * scale;
       return true;
     } catch (e) {
@@ -457,14 +491,16 @@
   }
 
   function saveScene() {
-    if (!sceneInitialized) return;
+    if (!LOCAL_PERSISTENCE_ENABLED || !sceneInitialized) return;
     try {
       localStorage.setItem(SCENE_KEY, JSON.stringify({
         w: W,
         h: H,
         cameraX: camera.x,
         nextTreeId: nextTreeId,
-        trees: trees
+        nextSpriteId: nextSpriteId,
+        trees: trees,
+        objects: spriteObjects
       }));
     } catch (e) {}
   }
@@ -569,6 +605,191 @@
     }, { passive: false });
   }
 
+  function defaultObjectDefinitions() {
+    return [{ id: 'tree', kind: 'tree', enabled: true, spawnsPerMinute: 25, maxActive: 44, densityLimit: null }];
+  }
+
+  function normalizeObjectDefinition(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var kind = String(raw.kind || '').toLowerCase();
+    if (kind !== 'tree' && kind !== 'sprite') return null;
+    var id = String(raw.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return null;
+    var out = {
+      id: id,
+      kind: kind,
+      enabled: raw.enabled !== false,
+      spawnsPerMinute: Math.max(0, Math.min(240, finiteNum(raw.spawnsPerMinute, kind === 'tree' ? 25 : 2))),
+      maxActive: Math.max(1, Math.min(200, Math.round(finiteNum(raw.maxActive, kind === 'tree' ? 44 : 8)))),
+      densityLimit: raw.densityLimit == null || raw.densityLimit === '' ? null : Math.max(0, Math.min(50, Math.round(finiteNum(raw.densityLimit, 0))))
+    };
+    if (kind === 'sprite') {
+      out.assetUrl = typeof raw.assetUrl === 'string' ? raw.assetUrl.trim() : '';
+      if (!out.assetUrl) return null;
+      out.scaleMin = Math.max(0.01, Math.min(2, finiteNum(raw.scaleMin, 0.08)));
+      out.scaleMax = Math.max(out.scaleMin, Math.min(2, finiteNum(raw.scaleMax, 0.14)));
+      out.groundYMin = Math.max(0.4, Math.min(0.98, finiteNum(raw.groundYMin, 0.82)));
+      out.groundYMax = Math.max(out.groundYMin, Math.min(0.98, finiteNum(raw.groundYMax, 0.9)));
+      out.lifetimeSeconds = Math.max(0, Math.min(86400, finiteNum(raw.lifetimeSeconds, 0)));
+      out.fadeInSeconds = Math.max(0, Math.min(10, finiteNum(raw.fadeInSeconds, 0.6)));
+      out.opacity = Math.max(0.05, Math.min(1, finiteNum(raw.opacity, 1)));
+    }
+    return out;
+  }
+
+  function getActiveTreeDefinition() {
+    for (var i = 0; i < objectDefinitions.length; i++) {
+      var def = objectDefinitions[i];
+      if (def.kind === 'tree' && def.enabled) return def;
+    }
+    return null;
+  }
+
+  function spawnIntervalSeconds(def) {
+    return def.spawnsPerMinute > 0 ? 60 / def.spawnsPerMinute : Infinity;
+  }
+
+  function pickSpawnX(speed, offSpan) {
+    if (Math.random() < 0.7) return camera.x + Math.random() * W;
+    if (speed > 0) return camera.x + W + Math.random() * offSpan;
+    if (speed < 0) return camera.x - Math.random() * offSpan;
+    return camera.x + (Math.random() < 0.5 ? W + Math.random() * offSpan : -Math.random() * offSpan);
+  }
+
+  function preloadSpriteAsset(url) {
+    if (spriteImageCache[url]) return spriteImageCache[url];
+    var entry = { img: new Image(), loaded: false, failed: false };
+    entry.img.onload = function () { entry.loaded = true; };
+    entry.img.onerror = function () { entry.failed = true; };
+    entry.img.src = url;
+    spriteImageCache[url] = entry;
+    return entry;
+  }
+
+  function applyObjectDefinitions(list, initial) {
+    var defs = [];
+    var seen = {};
+    var treeCount = 0;
+    if (Array.isArray(list)) {
+      for (var i = 0; i < list.length && defs.length < 30; i++) {
+        var d = normalizeObjectDefinition(list[i]);
+        if (!d || seen[d.id]) continue;
+        if (d.kind === 'tree') {
+          if (treeCount >= 1) continue;
+          treeCount++;
+        }
+        seen[d.id] = true;
+        defs.push(d);
+      }
+    } else {
+      defs = defaultObjectDefinitions();
+      for (var k = 0; k < defs.length; k++) seen[defs[k].id] = true;
+    }
+    objectDefinitions = defs;
+    objectDefMap = {};
+    for (var j = 0; j < defs.length; j++) {
+      var def = defs[j];
+      objectDefMap[def.id] = def;
+      if (def.kind === 'sprite' && def.assetUrl) preloadSpriteAsset(def.assetUrl);
+      var state = objectSpawnStates[def.id];
+      if (!state) {
+        objectSpawnStates[def.id] = {
+          nextAt: sceneElapsed + spawnIntervalSeconds(def) * (0.5 + Math.random() * 0.5),
+          rate: def.spawnsPerMinute
+        };
+      } else if (state.rate !== def.spawnsPerMinute) {
+        state.rate = def.spawnsPerMinute;
+        state.nextAt = sceneElapsed + spawnIntervalSeconds(def) * (0.5 + Math.random() * 0.5);
+      }
+    }
+    for (var id in objectSpawnStates) {
+      if (!seen[id]) delete objectSpawnStates[id];
+    }
+    for (var oi = spriteObjects.length - 1; oi >= 0; oi--) {
+      var od = objectDefMap[spriteObjects[oi].defId];
+      if (!od || !od.enabled || od.kind !== 'sprite') spriteObjects.splice(oi, 1);
+    }
+    var treeDef = getActiveTreeDefinition();
+    if (!treeDef) {
+      if (trees.length) trees = [];
+    } else if (!initial && sceneInitialized && !trees.length) {
+      seedScene();
+    }
+  }
+
+  function spriteAreaIsDense(def, worldX) {
+    if (def.densityLimit == null || def.densityLimit <= 0) return false;
+    var radius = W * SPAWN_AREA_RADIUS;
+    var count = 0;
+    for (var i = 0; i < spriteObjects.length; i++) {
+      if (spriteObjects[i].defId === def.id && Math.abs(spriteObjects[i].x - worldX) <= radius) {
+        count++;
+        if (count >= def.densityLimit) return true;
+      }
+    }
+    return false;
+  }
+
+  function spawnSprite(def) {
+    if (!def || !def.enabled) return false;
+    var image = preloadSpriteAsset(def.assetUrl);
+    if (!image.loaded) return false;
+    var active = 0;
+    for (var i = 0; i < spriteObjects.length; i++) {
+      if (spriteObjects[i].defId === def.id) active++;
+    }
+    if (active >= def.maxActive) return false;
+    var speed = currentCameraSpeed();
+    var offSpan = Math.min(W * 0.3, W * config.offscreenTreeMargin);
+    for (var attempt = 0; attempt < 10; attempt++) {
+      var x = pickSpawnX(speed, offSpan);
+      if (spriteAreaIsDense(def, x)) continue;
+      spriteObjects.push({
+        id: nextSpriteId++,
+        defId: def.id,
+        x: x,
+        by: def.groundYMin + Math.random() * (def.groundYMax - def.groundYMin),
+        scale: def.scaleMin + Math.random() * (def.scaleMax - def.scaleMin),
+        age: 0
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function updateObjectSpawning(dt) {
+    for (var i = 0; i < objectDefinitions.length; i++) {
+      var def = objectDefinitions[i];
+      if (!def.enabled) continue;
+      var state = objectSpawnStates[def.id];
+      if (!state) {
+        state = objectSpawnStates[def.id] = {
+          nextAt: sceneElapsed + spawnIntervalSeconds(def) * (0.5 + Math.random() * 0.5),
+          rate: def.spawnsPerMinute
+        };
+      }
+      if (!isFinite(state.nextAt) || sceneElapsed < state.nextAt) continue;
+      var interval = spawnIntervalSeconds(def);
+      if (!isFinite(interval)) {
+        state.nextAt = Infinity;
+        continue;
+      }
+      var spawned = def.kind === 'tree' ? spawnTree(def) : spawnSprite(def);
+      if (def.kind === 'sprite') {
+        var image = preloadSpriteAsset(def.assetUrl);
+        if (image.failed) {
+          state.nextAt = Infinity;
+          continue;
+        }
+      }
+      if (spawned || def.kind === 'tree') {
+        state.nextAt = sceneElapsed + interval * (0.65 + Math.random() * 0.7);
+      } else {
+        state.nextAt = sceneElapsed + interval * (0.35 + Math.random() * 0.3);
+      }
+    }
+  }
+
   function createTree(worldX, initialGrowth) {
     var rng = makeRng(nextTreeId * 7919 + 17);
     var tree = {
@@ -602,39 +823,36 @@
 
   function seedScene() {
     trees = [];
-    for (var i = 0; i < 14; i++) {
-      var tx = camera.x + W * ((i + 0.5) / 14) + (Math.random() - 0.5) * W * 0.05;
+    var def = getActiveTreeDefinition();
+    if (!def) return;
+    var count = Math.min(14, def.maxActive || 14);
+    for (var i = 0; i < count; i++) {
+      var tx = camera.x + W * ((i + 0.5) / count) + (Math.random() - 0.5) * W * 0.05;
       trees.push(createTree(tx, treeHeight * (0.2 + Math.random() * 0.8)));
     }
   }
 
-  function areaIsDense(worldX) {
+  function areaIsDense(worldX, limit) {
     var radius = W * SPAWN_AREA_RADIUS;
     var count = 0;
     for (var i = 0; i < trees.length; i++) {
       if (Math.abs(trees[i].x - worldX) <= radius) {
         count++;
-        if (count >= config.treeDensity) return true;
+        if (count >= limit) return true;
       }
     }
     return false;
   }
 
-  function spawnTree() {
+  function spawnTree(def) {
+    if (!def || !def.enabled) return false;
+    if (trees.length >= (def.maxActive || 44)) return false;
     var speed = currentCameraSpeed();
     var offSpan = Math.min(W * 0.3, W * config.offscreenTreeMargin);
+    var limit = def.densityLimit != null && def.densityLimit > 0 ? def.densityLimit : config.treeDensity;
     for (var attempt = 0; attempt < 10; attempt++) {
-      var x;
-      if (Math.random() < 0.7) {
-        x = camera.x + Math.random() * W;
-      } else if (speed > 0) {
-        x = camera.x + W + Math.random() * offSpan;
-      } else if (speed < 0) {
-        x = camera.x - Math.random() * offSpan;
-      } else {
-        x = camera.x + (Math.random() < 0.5 ? W + Math.random() * offSpan : -Math.random() * offSpan);
-      }
-      if (!areaIsDense(x)) {
+      var x = pickSpawnX(speed, offSpan);
+      if (!areaIsDense(x, limit)) {
         trees.push(createTree(x, 0));
         return true;
       }
@@ -791,7 +1009,7 @@
     if (!sceneInitialized) {
       sceneInitialized = true;
       if (!loadScene()) seedScene();
-    } else if (!trees.length) {
+    } else if (!trees.length && !spriteObjects.length) {
       seedScene();
     }
   }
@@ -801,17 +1019,26 @@
     var camDx = currentCameraSpeed() * dt;
     camera.x += camDx;
 
-    spawnCooldown -= dt;
-    if (spawnCooldown <= 0) {
-      if (trees.length < 44) spawnTree();
-      spawnCooldown = 1.6 + Math.random() * 1.6;
-    }
-
+    updateObjectSpawning(dt);
     var cullMargin = W * config.offscreenTreeMargin;
     for (var i = trees.length - 1; i >= 0; i--) {
       var t = trees[i];
       if (t.growth < treeHeight) t.growth = Math.min(treeHeight, t.growth + dt * BASE_GROWTH_RATE / t.dur);
       if (t.x < camera.x - cullMargin || t.x > camera.x + W + cullMargin) trees.splice(i, 1);
+    }
+    for (var oi = spriteObjects.length - 1; oi >= 0; oi--) {
+      var obj = spriteObjects[oi];
+      obj.age += dt;
+      var def = objectDefMap[obj.defId];
+      if (!def || !def.enabled || def.kind !== 'sprite') {
+        spriteObjects.splice(oi, 1);
+        continue;
+      }
+      if (def.lifetimeSeconds > 0 && obj.age >= def.lifetimeSeconds) {
+        spriteObjects.splice(oi, 1);
+        continue;
+      }
+      if (obj.x < camera.x - cullMargin || obj.x > camera.x + W + cullMargin) spriteObjects.splice(oi, 1);
     }
 
     for (var j = 0; j < snowflakes.length; j++) {
@@ -978,6 +1205,31 @@
     ctx.fill();
   }
 
+  function drawSpriteObject(obj, sx, def) {
+    var entry = spriteImageCache[def.assetUrl];
+    if (!entry || !entry.loaded) return;
+    var img = entry.img;
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    var height = H * obj.scale;
+    var width = height * (img.naturalWidth / img.naturalHeight);
+    var fade = def.fadeInSeconds > 0 ? Math.min(1, obj.age / def.fadeInSeconds) : 1;
+    if (def.lifetimeSeconds > 0 && def.fadeInSeconds > 0) {
+      var remaining = def.lifetimeSeconds - obj.age;
+      if (remaining < def.fadeInSeconds) fade *= Math.max(0, remaining / def.fadeInSeconds);
+    }
+    var alpha = Math.max(0, Math.min(1, def.opacity * fade));
+    if (alpha <= 0.001) return;
+    var light = sceneLight();
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(35, 64, 92, ' + (0.10 + 0.10 * light).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(sx, H * obj.by, Math.max(4, width * 0.35), Math.max(2, height * 0.045), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(img, sx - width / 2, H * obj.by - height, width, height);
+    ctx.restore();
+  }
+
   function drawScene() {
     updateSky();
     ctx.clearRect(0, 0, W, H);
@@ -1003,12 +1255,24 @@
 
     drawHills();
 
-    trees.sort(function (a, b) { return a.by - b.by; });
+    var drawables = [];
     for (var ti = 0; ti < trees.length; ti++) {
-      var tree = trees[ti];
-      var treeSx = tree.x - camera.x;
-      if (treeSx < -400 || treeSx > W + 400) continue;
-      drawTree(tree, treeSx, H * tree.by);
+      drawables.push({ by: trees[ti].by, kind: 'tree', item: trees[ti] });
+    }
+    for (var oi = 0; oi < spriteObjects.length; oi++) {
+      var obj = spriteObjects[oi];
+      var objDef = objectDefMap[obj.defId];
+      if (!objDef || !objDef.enabled || objDef.kind !== 'sprite') continue;
+      drawables.push({ by: obj.by, kind: 'sprite', item: obj, def: objDef });
+    }
+    drawables.sort(function (a, b) { return a.by - b.by; });
+    for (var di = 0; di < drawables.length; di++) {
+      var drawable = drawables[di];
+      var item = drawable.item;
+      var itemSx = item.x - camera.x;
+      if (itemSx < -400 || itemSx > W + 400) continue;
+      if (drawable.kind === 'tree') drawTree(item, itemSx, H * item.by);
+      else drawSpriteObject(item, itemSx, drawable.def);
     }
 
     drawForegroundSnow();
@@ -1031,14 +1295,17 @@
     requestAnimationFrame(renderScene);
   }
 
+  applyObjectDefinitions(defaultObjectDefinitions(), true);
   resizeScene();
   window.addEventListener('resize', resizeScene);
-  window.addEventListener('pagehide', saveScene);
-  window.addEventListener('beforeunload', saveScene);
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') saveScene();
-  });
-  setInterval(saveScene, 2500);
+  if (LOCAL_PERSISTENCE_ENABLED) {
+    window.addEventListener('pagehide', saveScene);
+    window.addEventListener('beforeunload', saveScene);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveScene();
+    });
+    setInterval(saveScene, 2500);
+  }
   lastSceneTime = performance.now();
   requestAnimationFrame(renderScene);
 
@@ -1215,6 +1482,9 @@
         startRotator(items, snapshot.itemSeconds);
       }
     }
+    if ('objectDefinitions' in snapshot) {
+      applyObjectDefinitions(snapshot.objectDefinitions, false);
+    }
     var serverTime = Number(snapshot.serverTime);
     reminderClockOffset = (isFinite(serverTime) ? serverTime : Date.now()) - Date.now();
     currentReminders = Array.isArray(snapshot.reminders) ? snapshot.reminders : [];
@@ -1334,9 +1604,11 @@
     camera.speed = 0;
     treeHeight = Math.max(config.minTreeMultiplier, Math.min(config.maxTreeMultiplier, 1.0));
     trees = [];
+    spriteObjects = [];
     nextTreeId = 1;
+    nextSpriteId = 1;
+    objectSpawnStates = {};
     sceneElapsed = 0;
-    spawnCooldown = 1.2;
     if (W > 0 && H > 0) seedScene();
     sendDeviceAck('reset', '');
     try {

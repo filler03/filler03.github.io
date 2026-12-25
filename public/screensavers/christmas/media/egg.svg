@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="128" viewBox="0 0 96 128">
+  <defs>
+    <radialGradient id="eggBody" cx="38%" cy="30%" r="78%">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="52%" stop-color="#ffe8cf"/>
+      <stop offset="100%" stop-color="#e8b98c"/>
+    </radialGradient>
+    <linearGradient id="eggStripe" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#facc15"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="48" cy="114" rx="27" ry="7" fill="#23405c" opacity="0.18"/>
+  <path d="M48 8C70 8 84 38 84 69C84 102 68 118 48 118C28 118 12 102 12 69C12 38 26 8 48 8Z" fill="url(#eggBody)" stroke="#b98a63" stroke-width="3"/>
+  <path d="M20 57Q31 48 42 57T64 57T79 52" fill="none" stroke="url(#eggStripe)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M17 76Q29 67 41 76T65 76T81 71" fill="none" stroke="#60a5fa" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M22 94Q33 86 44 94T66 94T77 90" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="68" cy="37" r="5" fill="#f472b6" opacity="0.9"/>
+  <circle cx="29" cy="42" r="3.5" fill="#facc15" opacity="0.95"/>
+  <circle cx="76" cy="58" r="2.5" fill="#f97316" opacity="0.9"/>
+  <circle cx="23" cy="70" r="2.5" fill="#a78bfa" opacity="0.9"/>
+  <path d="M30 23C33 19 39 19 42 23" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+</svg>

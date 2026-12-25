@@ -50,7 +50,7 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `GET` | `/api/settings` | none | Settings snapshot: meta + settings + `resetLocalStorage` + `settingsRevision` + `serverTime` |
 | `POST` / `PUT` | `/api/settings` | none | Validate/update settings + `resetLocalStorage`; returns the settings snapshot + `sseDeliveries` |
 | `GET` | `/api/content` | none | Current content snapshot: content fields, `revision`, `updatedAt`, `serverTime`, active `reminders` |
-| `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`); bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
+| `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
 | `GET` | `/api/events` | none | SSE stream (`text/event-stream`): `retry: 3000`; initial + incremental `event: content` (id/content revision) and `event: settings` (id/`settingsRevision`) snapshots; 15s `: ping` heartbeats |
 | `GET` | `/api/reminders` | none | List active/upcoming (non-cancelled, non-expired) reminders |
 | `POST` | `/api/reminders` | Bearer content token | Create/update a reminder; bumps revision, broadcasts SSE, schedules start/expiry sweep |
@@ -91,6 +91,12 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
 
 - Device ID stored at `tvs-screensaver:device:v1`; storage schema marker
   `tvs-screensaver:schema` = `2` (currently a no-op migration checkpoint).
+- **Local scene/settings persistence is disabled by default** via
+  `LOCAL_PERSISTENCE_ENABLED = false` in `index.html` to avoid periodic disk
+  writes. The load/save functions, schema migration, listeners, and 2.5s scene
+  interval remain in place and are gated by that flag; set it to `true` to
+  re-enable scene/settings persistence. Device ID remains in `localStorage` so
+  heartbeats/SSE/reset targeting stay stable; only its initial write occurs.
 - On load the page fetches `/api/settings`, `/api/content`, opens
   `EventSource('/screensaver-admin/api/events?deviceId=…')`, and sends a device
   heartbeat immediately, on version change, every 60s, and on online/visible. If
@@ -164,8 +170,10 @@ is initial factor × height multiplier.
   Background-image (`items`) mode still works and skips the drawn sky/body.
 - Controls: keyboard/TV D-pad and mobile edge taps (left/right edges = camera;
   top/bottom edges = tree height); center taps and mouse clicks ignored. Scene and
-  control settings persist in `localStorage` (`tvs-screensaver:scene:v1`,
-  `tvs-screensaver:settings:v1`); `resetLocalStorage` clears both and reseeds.
+  control settings persistence code uses `localStorage` (`tvs-screensaver:scene:v1`,
+  `tvs-screensaver:settings:v1`) but is disabled by default via
+  `LOCAL_PERSISTENCE_ENABLED = false`; `resetLocalStorage` still clears saved keys
+  and reseeds when requested.
 - Tree culling uses `offscreenTreeMargin`; spawning rejects candidates within
   ±8% of screen width once `treeDensity` trees are nearby.
 - Android TV Daydream APK source lives at `apps/tv-screensaver/` (committed). The
@@ -174,6 +182,62 @@ is initial factor × height multiplier.
   home-pc as `C:\Users\deploy-bot\tv-screensaver-app-debug.apk`. The app is a
   WebView shell loading `https://filler03.duckdns.org/screensavers/christmas/`;
   the page itself is not embedded in the APK.
+
+## Seasonal objects (`objectDefinitions`)
+
+Content includes an `objectDefinitions` array. If the stored content omits it,
+the default is **trees only**:
+`[{ id:"tree", kind:"tree", enabled:true, spawnsPerMinute:25, maxActive:44, densityLimit:null }]`.
+
+Update it through `POST/PUT /api/content` with the Bearer content token, e.g.
+`{ "objectDefinitions": [ treeDef, pumpkinDef ] }` (max 30 definitions, unique
+IDs, at most one `kind:"tree"`; empty array = no objects). Every update bumps
+content revision, mirrors to legacy `state.json`, and is pushed over SSE; the
+page applies it live without reload.
+
+| Field | Applies to | Range / default | Meaning |
+|---|---|---|---|
+| `id` | all | 1–40 `A-Za-z0-9_-` | Stable type ID stored in scene objects |
+| `kind` | all | `tree` or `sprite` | Procedural tree renderer or image sprite |
+| `enabled` | all | boolean, default `true` | Disabled/absent clears that type’s existing objects and stops spawns |
+| `spawnsPerMinute` | all | 0–240; tree 25, sprite 2 | Average new spawn rate; interval = 60/rate with scatter; 0 = no new spawns |
+| `maxActive` | all | integer 1–200; tree 44, sprite 8 | Per-definition simultaneous cap |
+| `densityLimit` | all | integer 0–50; sprite 2; tree null | Max same-definition objects within ±8% screen width; 0 = no local check; tree `null` falls back to admin `treeDensity` |
+| `assetUrl` | sprite | required, `/path` or `http(s)://…` | Image to preload/draw; failed assets don’t spawn |
+| `scaleMin` / `scaleMax` | sprite | 0.01–2, default 0.08–0.14 | Image height as fraction of viewport height (min ≤ max) |
+| `groundYMin` / `groundYMax` | sprite | 0.4–0.98, default 0.82–0.9 | Ground anchor y-fraction range |
+| `lifetimeSeconds` | sprite | 0–86400, default 0 | 0 = stays until culled; otherwise expires (fades out over `fadeInSeconds`) |
+| `fadeInSeconds` | sprite | 0–10, default 0.6 | Fade-in and expiry fade duration |
+| `opacity` | sprite | 0.05–1, default 1 | Draw opacity |
+
+Example future pumpkin definition:
+
+```json
+{
+  "id": "pumpkin",
+  "kind": "sprite",
+  "enabled": true,
+  "spawnsPerMinute": 8,
+  "maxActive": 6,
+  "densityLimit": 2,
+  "assetUrl": "/screensavers/christmas/media/pumpkin.png",
+  "scaleMin": 0.05,
+  "scaleMax": 0.09,
+  "groundYMin": 0.82,
+  "groundYMax": 0.9,
+  "lifetimeSeconds": 0,
+  "fadeInSeconds": 0.6,
+  "opacity": 1
+}
+```
+
+Trees remain procedural so current scenes are unchanged. Sprites are preloaded
+images sorted with trees by ground depth; objects and their ages persist in the
+scene localStorage (`objects`, `nextSpriteId`). Removing/disabling the tree
+definition clears existing trees and prevents re-seeding; including both tree
+and pumpkin definitions spawns them independently by their own rates. Adding a
+new seasonal type later needs only an asset file + definition (no page-code
+change).
 
 ## Reset Local Storage flow
 
