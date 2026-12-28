@@ -11,15 +11,16 @@ is a legacy-compatibility mirror for old loaded TV pages.
   live-only panel: editable **live settings** (Reload / Reset to defaults / Save
   settings, plus live reset-local-storage), a **Screen message** card for editing
   the live headline/subtext (Update live / Clear message, broadcasts live content
-  SSE), and Connected screens. It has **no test links, no publish/copy buttons,
-  and no version indicator**; use the main site for the test pages.
+  SSE), and Connected screens. Its toolbar links to Test Admin (`Test Admin`);
+  it has **no publish/copy buttons and no version indicator**.
 - **Test admin URL:** `https://filler03.duckdns.org/screensaver-admin/test/` —
   separate preview-draft panel (linked from the main site) with settings
   (Reload / Reset to defaults / Save test settings), screen message card, and
-  Connected screens, plus an Open preview link. All edits target the preview
-  draft (`?mode=preview`, preview SSE) and never touch live content/settings,
-  `state.json`, or live SSE screens; it does not link to Live admin. The Screen
-  message card edits preview `headline`/`subtext` via
+  Connected screens, plus toolbar links to Live Admin (`Live Admin`) and the
+  preview page (`Open preview`). All edits target the preview draft
+  (`?mode=preview`, preview SSE) and never touch live content/settings,
+  `state.json`, or live SSE screens. The Screen message card edits preview
+  `headline`/`subtext` via
   `POST /api/admin/message?mode=preview` and clears with blank fields; connected
   screens shows live/preview channels with device IDs.
 - **Publishing — Not in UI (API + assistant/script only):** the owner publishes by

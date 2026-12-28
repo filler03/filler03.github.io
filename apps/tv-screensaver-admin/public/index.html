@@ -215,6 +215,18 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
   .toolbar button { padding: 10px 14px; font-size: 13px; }
+  .toolbar .preview-link {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .toolbar .preview-link:hover { background: rgba(255, 255, 255, 0.11); }
   .status {
     margin: 0 0 14px;
     padding: 11px 14px;
@@ -391,11 +403,12 @@
     <div>
       <p class="eyebrow">FILLER03 / LIVE</p>
       <h1>Screensaver Live Admin</h1>
-      <p class="lede">Edit the live TV screensaver settings and screen message. This panel only changes live data; use the main site for the test screensaver and test admin panel.</p>
+      <p class="lede">Edit the live TV screensaver settings and screen message. This panel only changes live data; use the Test Admin button for the preview draft.</p>
     </div>
   </header>
 
   <div class="toolbar" role="group" aria-label="Live admin actions">
+    <a class="preview-link" href="/screensaver-admin/test/">Test Admin</a>
     <button type="button" id="refreshBtn">Reload</button>
     <button type="button" id="resetDefaultsBtn">Reset to defaults</button>
     <button type="button" id="saveBtn" class="primary">Save settings</button>
