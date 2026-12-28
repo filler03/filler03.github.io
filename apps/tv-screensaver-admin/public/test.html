@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Screensaver Test Admin</title>
+<style>
+  :root {
+    --bg: #08111a;
+    --panel: rgba(255, 255, 255, 0.055);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --text: #e8eef4;
+    --muted: #9fb0bf;
+    --accent: #5ee08a;
+    --accent-dark: #1f8f4b;
+    --danger: #ff8f8f;
+    --warn: #f3c969;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(1100px 700px at 12% -10%, #123c30 0%, transparent 55%),
+      radial-gradient(900px 600px at 100% 0%, #3a1918 0%, transparent 50%),
+      var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell {
+    width: min(1080px, 100%);
+    margin: 0 auto;
+    padding: 28px 18px 48px;
+  }
+  header {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .eyebrow {
+    margin: 0 0 4px;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(24px, 4vw, 36px);
+    letter-spacing: -0.02em;
+  }
+  .lede {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+    max-width: 620px;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0 -18px 16px;
+    padding: 12px 18px;
+    background: rgba(8, 17, 26, 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  button {
+    font: inherit;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text);
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.12); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #062012;
+    font-weight: 700;
+  }
+  button.primary:hover { background: #7bea9c; }
+  .mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: auto;
+    padding: 3px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.035);
+  }
+  .mode-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    padding: 0 5px;
+  }
+  .mode-btn {
+    padding: 7px 12px;
+    font-size: 13px;
+    border-radius: 8px;
+    background: transparent;
+    border-color: transparent;
+  }
+  .mode-btn.active {
+    background: rgba(94, 224, 138, 0.18);
+    border-color: rgba(94, 224, 138, 0.55);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .mode-btn.preview.active {
+    background: rgba(243, 201, 105, 0.16);
+    border-color: rgba(243, 201, 105, 0.55);
+    color: var(--warn);
+  }
+  .preview-link {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .preview-link:hover { background: rgba(255, 255, 255, 0.11); }
+  .status {
+    margin: 0 0 18px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .status.ok { color: var(--accent); border-color: rgba(94, 224, 138, 0.35); }
+  .status.error { color: var(--danger); border-color: rgba(255, 143, 143, 0.4); }
+  .status.pending { color: var(--warn); border-color: rgba(243, 201, 105, 0.35); }
+  .sse-report {
+    margin: -6px 0 18px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.035);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .sse-report[hidden] { display: none; }
+  .sse-report-title { color: var(--text); font-weight: 650; margin-bottom: 4px; }
+  .sse-report-list { margin: 0; padding-left: 18px; color: var(--muted); }
+  .sse-report-list li { margin: 4px 0; overflow-wrap: anywhere; }
+  .sse-report-empty { list-style: none; margin-left: -18px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 16px;
+    backdrop-filter: blur(6px);
+  }
+  .field {
+    display: block;
+  }
+  .field-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .field-label {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  .field-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .field-value input[type="number"] {
+    width: 82px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .field-value input[type="number"]:focus,
+  input[type="range"]:focus {
+    outline: 2px solid rgba(94, 224, 138, 0.55);
+    outline-offset: 2px;
+  }
+  .unit {
+    color: var(--muted);
+    font-size: 12px;
+    min-width: 44px;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin: 0;
+  }
+  .help {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .clients-card {
+    margin-bottom: 14px;
+  }
+  .clients-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .clients-title {
+    margin: 0 0 4px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  .clients-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .clients-summary {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: right;
+  }
+  .clients-actions button {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .clients-list {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .clients-empty {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .client-item {
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.035);
+  }
+  .client-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .client-channel {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(94, 224, 138, 0.45);
+    background: rgba(94, 224, 138, 0.12);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .client-channel.preview {
+    border-color: rgba(243, 201, 105, 0.5);
+    background: rgba(243, 201, 105, 0.12);
+    color: var(--warn);
+  }
+  .client-device {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 650;
+    color: #cfe3d6;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .client-meta {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .clients-status {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .clients-status.error { color: var(--danger); }
+  .message-card {
+    margin-bottom: 14px;
+  }
+  .message-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .message-title {
+    margin: 0 0 4px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  .message-meta {
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+    padding-top: 2px;
+  }
+  .message-field-label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .message-field-label .optional {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .message-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  textarea.message-input {
+    min-height: 78px;
+    resize: vertical;
+  }
+  .message-input:focus {
+    outline: 2px solid rgba(94, 224, 138, 0.55);
+    outline-offset: 2px;
+  }
+  .message-help-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .message-counter {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .message-counter.over { color: var(--danger); }
+  .message-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .message-status {
+    flex: 1 1 220px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .message-status.ok { color: var(--accent); }
+  .message-status.error { color: var(--danger); }
+  .message-status.pending { color: var(--warn); }
+  .reset-card {
+    margin-top: 14px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .reset-card input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .reset-title { font-weight: 650; font-size: 14px; margin: 0 0 4px; }
+  .reset-desc { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
+  #resetWait {
+    margin-top: 8px;
+    color: var(--warn);
+    font-size: 12.5px;
+  }
+  #resetWait[hidden] { display: none; }
+  footer {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  code {
+    color: #cfe3d6;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .shell { padding-top: 20px; }
+    .toolbar { padding: 10px 18px; gap: 8px; }
+    .toolbar button { padding: 9px 11px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div>
+      <p class="eyebrow">FILLER03 / TEST</p>
+      <h1>Screensaver Test Admin</h1>
+      <p class="lede">Edit the test screensaver draft. Changes apply only to the preview page over preview SSE and never touch live screens.</p>
+    </div>
+  </header>
+
+  <div class="toolbar" role="group" aria-label="Test settings actions">
+    <a class="preview-link" href="/screensavers/christmas-preview/" target="_blank" rel="noopener">Open preview</a>
+    <button type="button" id="refreshBtn">Reload</button>
+    <button type="button" id="resetDefaultsBtn">Reset to defaults</button>
+    <button type="button" id="saveBtn" class="primary">Save test settings</button>
+  </div>
+
+  <div id="status" class="status" role="status" aria-live="polite">Loading preview draft settings...</div>
+  <div id="sseReport" class="sse-report" hidden>
+    <div id="sseReportTitle" class="sse-report-title"></div>
+    <ul id="sseReportList" class="sse-report-list"></ul>
+  </div>
+
+  <section class="card clients-card" aria-labelledby="clientsTitle">
+    <div class="clients-head">
+      <div>
+        <h2 class="clients-title" id="clientsTitle">Connected screens</h2>
+        <p class="help">Live and preview SSE connections, waiting for content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
+      </div>
+      <div class="clients-actions">
+        <span id="clientsSummary" class="clients-summary">Loading...</span>
+        <button type="button" id="clientsRefreshBtn">Refresh</button>
+      </div>
+    </div>
+    <ul id="clientsList" class="clients-list"></ul>
+    <p id="clientsStatus" class="clients-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card message-card" aria-labelledby="messageTitle">
+    <div class="message-head">
+      <div>
+        <h2 class="message-title" id="messageTitle">Screen message</h2>
+        <p class="help">Saved to the preview draft and shown live over preview SSE. Leave both fields blank and click Update preview to clear.</p>
+      </div>
+      <div id="messageMeta" class="message-meta">Loading message...</div>
+    </div>
+    <label class="message-field-label" for="messageHeadline">Headline</label>
+    <textarea class="message-input" id="messageHeadline" name="headline" rows="2" maxlength="300" placeholder="Enter a message..."></textarea>
+    <div class="message-help-row">
+      <span>Centered on the screensaver. Line breaks are preserved.</span>
+      <span id="messageHeadlineCount" class="message-counter">0 / 300</span>
+    </div>
+    <label class="message-field-label" for="messageSubtext">Detail line <span class="optional">(optional)</span></label>
+    <input class="message-input" id="messageSubtext" name="subtext" type="text" maxlength="300" placeholder="Smaller secondary line">
+    <div class="message-help-row">
+      <span>Shown in smaller text below the headline.</span>
+      <span id="messageSubtextCount" class="message-counter">0 / 300</span>
+    </div>
+    <div class="message-actions">
+      <button type="button" id="messageSaveBtn" class="primary">Update preview</button>
+      <button type="button" id="messageClearBtn">Clear message</button>
+      <span id="messageStatus" class="message-status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <form id="settingsForm" novalidate>
+    <div id="fields" class="grid"></div>
+
+    <section class="card reset-card">
+      <input type="checkbox" id="resetLocalStorage" name="resetLocalStorage">
+      <div>
+        <label class="reset-title" for="resetLocalStorage">Reset local storage on next fetch</label>
+        <p class="reset-desc">Clears the screen's saved scene and control settings on its next fetch, then this checkbox clears itself after confirmation. Save settings to queue it.</p>
+        <div id="resetWait" hidden>Waiting for the next fetch to clear local storage...</div>
+      </div>
+    </section>
+  </form>
+
+  <footer>
+    Edits here change the preview draft only and never touch the live screensaver.
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var FIELDS = [
+    { key: 'scrollSpeedSensitivity', label: 'Scroll speed sensitivity', unit: 'px/s per press', min: 1, max: 200, step: 1,
+      help: 'How much each left/right press adds to or subtracts from the scroll speed.' },
+    { key: 'maxScrollSpeed', label: 'Max scroll speed', unit: 'px/s', min: 10, max: 600, step: 5,
+      help: 'Caps the scroll speed in either direction (actual CSS pixels per second).' },
+    { key: 'treeHeightChangeSensitivity', label: 'Tree height change sensitivity', unit: 'x per press', min: 0.05, max: 1, step: 0.05,
+      help: 'How much each up/down press changes the tree height multiplier.' },
+    { key: 'minTreeMultiplier', label: 'Min tree multiplier', unit: 'x', min: 0.05, max: 2, step: 0.05,
+      help: 'Lowest tree height multiplier the up/down controls can reach.' },
+    { key: 'maxTreeMultiplier', label: 'Max tree multiplier', unit: 'x', min: 0.1, max: 4, step: 0.05,
+      help: 'Highest tree height multiplier the up/down controls can reach.' },
+    { key: 'minTreeStartingSizeFactor', label: 'Min tree starting size factor', unit: 'of height', min: 0.05, max: 1, step: 0.01,
+      help: 'Smallest initial tree size value. Its full height is this value times the tree multiplier.' },
+    { key: 'maxTreeStartingSizeFactor', label: 'Max tree starting size factor', unit: 'of height', min: 0.05, max: 1, step: 0.01,
+      help: 'Largest initial tree size value. Its full height is this value times the tree multiplier.' },
+    { key: 'treeDensity', label: 'Tree density', unit: 'trees / area', min: 1, max: 12, step: 1,
+      help: 'Once this many trees are within ±8% of screen width, no new trees grow in that area.' },
+    { key: 'offscreenTreeMargin', label: 'Offscreen tree margin', unit: 'screen widths', min: 0, max: 2, step: 0.05,
+      help: 'How far past the screen edge a tree can go before it disappears.' },
+    { key: 'pollSeconds', label: 'Legacy poll frequency', unit: 'seconds', min: 5, max: 3600, step: 5,
+      help: 'Only used by the old pre-SSE TV page. The current page gets live settings/content over SSE + heartbeat and loads fresh HTML when the screensaver restarts.' }
+  ];
+
+  var DEFAULTS = {
+    scrollSpeedSensitivity: 30,
+    maxScrollSpeed: 140,
+    treeHeightChangeSensitivity: 0.25,
+    minTreeMultiplier: 0.25,
+    maxTreeMultiplier: 1.5,
+    minTreeStartingSizeFactor: 0.12,
+    maxTreeStartingSizeFactor: 0.28,
+    treeDensity: 4,
+    offscreenTreeMargin: 0.45,
+    pollSeconds: 600
+  };
+
+  var form = document.getElementById('settingsForm');
+  var fieldsEl = document.getElementById('fields');
+  var statusEl = document.getElementById('status');
+  var sseReportEl = document.getElementById('sseReport');
+  var sseReportTitleEl = document.getElementById('sseReportTitle');
+  var sseReportListEl = document.getElementById('sseReportList');
+  var saveBtn = document.getElementById('saveBtn');
+  var resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+  var refreshBtn = document.getElementById('refreshBtn');
+  var resetEl = document.getElementById('resetLocalStorage');
+  var resetWaitEl = document.getElementById('resetWait');
+  var messageHeadlineEl = document.getElementById('messageHeadline');
+  var messageSubtextEl = document.getElementById('messageSubtext');
+  var messageHeadlineCountEl = document.getElementById('messageHeadlineCount');
+  var messageSubtextCountEl = document.getElementById('messageSubtextCount');
+  var messageMetaEl = document.getElementById('messageMeta');
+  var messageStatusEl = document.getElementById('messageStatus');
+  var messageSaveBtn = document.getElementById('messageSaveBtn');
+  var messageClearBtn = document.getElementById('messageClearBtn');
+  var clientsSummaryEl = document.getElementById('clientsSummary');
+  var clientsListEl = document.getElementById('clientsList');
+  var clientsStatusEl = document.getElementById('clientsStatus');
+  var clientsRefreshBtn = document.getElementById('clientsRefreshBtn');
+  var editMode = 'preview';
+  var API_ROOT = window.location.pathname.indexOf('/screensaver-admin/') === 0 ? '/screensaver-admin/' : '/';
+  var MESSAGE_MAX = 300;
+  var controls = {};
+  var dirty = false;
+  var loading = true;
+  var saving = false;
+  var resetWatch = null;
+  var messageDirty = false;
+  var messageSaving = false;
+  var clientsLoading = false;
+
+  function modeQuery() {
+    return '?mode=preview';
+  }
+
+  function modeLabel() {
+    return 'preview draft';
+  }
+
+  function applyModeUi() {
+    messageSaveBtn.textContent = 'Update preview';
+  }
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  function showSseReport(deliveries, kind) {
+    var label = kind === 'message' ? 'SSE preview message' : 'SSE preview settings';
+    while (sseReportListEl.firstChild) sseReportListEl.removeChild(sseReportListEl.firstChild);
+    if (!Array.isArray(deliveries)) {
+      sseReportEl.hidden = true;
+      return;
+    }
+    sseReportEl.hidden = false;
+    if (!deliveries.length) {
+      sseReportTitleEl.textContent = label + ' push: no active preview connections';
+      var none = document.createElement('li');
+      none.className = 'sse-report-empty';
+      none.textContent = 'Saved, but no active preview SSE sessions received this update. Screens get it on load/reconnect.';
+      sseReportListEl.appendChild(none);
+      return;
+    }
+    sseReportTitleEl.textContent = label + ' sent to ' + deliveries.length + ' active preview connection' + (deliveries.length === 1 ? '' : 's');
+    deliveries.forEach(function (delivery) {
+      var li = document.createElement('li');
+      var parts = [];
+      parts.push(delivery.deviceId ? 'device ' + delivery.deviceId : 'connection ' + (delivery.connectionId || 'unknown'));
+      if (delivery.name) parts.push('name ' + delivery.name);
+      parts.push('page ' + (delivery.pageVersion || 'unknown'));
+      if (delivery.ip) parts.push('IP ' + delivery.ip);
+      if (Number.isFinite(Number(delivery.connectedSeconds))) {
+        parts.push('connected ' + Math.max(0, Math.round(Number(delivery.connectedSeconds))) + 's');
+      }
+      li.textContent = parts.join(' · ');
+      sseReportListEl.appendChild(li);
+    });
+  }
+
+  function displayValue(field, value) {
+    var n = Number(value);
+    if (!Number.isFinite(n)) return '';
+    if (field.step >= 1) return String(Math.round(n));
+    var decimals = (String(field.step).split('.')[1] || '').length;
+    return String(Number(n.toFixed(decimals)));
+  }
+
+  function buildField(field) {
+    var wrap = document.createElement('label');
+    wrap.className = 'card field';
+
+    var head = document.createElement('div');
+    head.className = 'field-head';
+    var label = document.createElement('span');
+    label.className = 'field-label';
+    label.textContent = field.label;
+    var valueWrap = document.createElement('span');
+    valueWrap.className = 'field-value';
+    var number = document.createElement('input');
+    number.type = 'number';
+    number.name = field.key;
+    number.min = String(field.min);
+    number.max = String(field.max);
+    number.step = 'any';
+    number.inputMode = field.step >= 1 ? 'numeric' : 'decimal';
+    number.setAttribute('aria-label', field.label);
+    var unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = field.unit;
+    valueWrap.appendChild(number);
+    valueWrap.appendChild(unit);
+    head.appendChild(label);
+    head.appendChild(valueWrap);
+
+    var range = document.createElement('input');
+    range.type = 'range';
+    range.min = String(field.min);
+    range.max = String(field.max);
+    range.step = String(field.step);
+    range.setAttribute('aria-label', field.label + ' slider');
+
+    var help = document.createElement('p');
+    help.className = 'help';
+    help.textContent = field.help;
+
+    wrap.appendChild(head);
+    wrap.appendChild(range);
+    wrap.appendChild(help);
+    fieldsEl.appendChild(wrap);
+
+    controls[field.key] = { field: field, number: number, range: range };
+
+    range.addEventListener('input', function () {
+      number.value = displayValue(field, range.value);
+      markDirty();
+    });
+    number.addEventListener('input', function () {
+      var n = Number(number.value);
+      if (number.value !== '' && Number.isFinite(n)) range.value = String(n);
+      markDirty();
+    });
+    number.addEventListener('blur', function () {
+      var n = Number(number.value);
+      if (!Number.isFinite(n)) return;
+      var clamped = Math.max(field.min, Math.min(field.max, n));
+      number.value = displayValue(field, clamped);
+      range.value = String(clamped);
+    });
+  }
+
+  FIELDS.forEach(buildField);
+
+  function setFieldValue(field, value) {
+    var c = controls[field.key];
+    var n = Number(value);
+    if (!Number.isFinite(n)) n = DEFAULTS[field.key];
+    c.number.value = displayValue(field, n);
+    c.range.value = String(n);
+  }
+
+  function applyState(state) {
+    FIELDS.forEach(function (field) {
+      var value = Object.prototype.hasOwnProperty.call(state, field.key) ? state[field.key] : DEFAULTS[field.key];
+      setFieldValue(field, value);
+    });
+    resetEl.checked = state.resetLocalStorage === true;
+    setResetWaiting(resetEl.checked);
+  }
+
+  function setResetWaiting(waiting) {
+    resetWaitEl.hidden = !waiting;
+    if (waiting) startResetWatch();
+    else stopResetWatch();
+  }
+
+  function startResetWatch() {
+    stopResetWatch();
+    resetWatch = setInterval(checkResetAck, 2000);
+  }
+
+  function stopResetWatch() {
+    if (resetWatch) {
+      clearInterval(resetWatch);
+      resetWatch = null;
+    }
+  }
+
+  async function api(path, options) {
+    var opts = Object.assign({ cache: 'no-store' }, options || {});
+    var url = path.charAt(0) === '/' ? path : API_ROOT + path;
+    var res = await fetch(url, opts);
+    var data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+    return data;
+  }
+
+  async function checkResetAck() {
+    if (saving) return;
+    try {
+      var state = await api('api/state' + modeQuery());
+      if (state.resetLocalStorage !== true) {
+        stopResetWatch();
+        resetEl.checked = false;
+        resetWaitEl.hidden = true;
+        if (!dirty) applyState(state);
+        setStatus('Local-storage reset acknowledged for ' + modeLabel() + '; the reset checkbox is unchecked.', 'ok');
+      }
+    } catch (e) {}
+  }
+
+  function markDirty() {
+    if (loading) return;
+    dirty = true;
+    if (!resetWatch) setStatus('Unsaved changes.', 'pending');
+  }
+
+  async function loadState() {
+    loading = true;
+    showSseReport(null);
+    setStatus('Loading ' + modeLabel() + ' settings...', '');
+    try {
+      var state = await api('api/state' + modeQuery());
+      applyState(state);
+      dirty = false;
+      setStatus(state.resetLocalStorage === true
+        ? 'Settings loaded for ' + modeLabel() + '. A local-storage reset is waiting for the next fetch.'
+        : 'Settings loaded for ' + modeLabel() + '.', '');
+    } catch (e) {
+      setStatus('Could not load ' + modeLabel() + ' settings: ' + e.message, 'error');
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function saveSettings() {
+    if (saving) return;
+    if (!form.reportValidity()) {
+      setStatus('Check the highlighted values before saving.', 'error');
+      return;
+    }
+    var payload = {};
+    for (var i = 0; i < FIELDS.length; i++) {
+      var field = FIELDS[i];
+      var raw = controls[field.key].number.value;
+      var n = Number(raw);
+      if (raw === '' || !Number.isFinite(n)) {
+        setStatus(field.label + ' must be a number.', 'error');
+        return;
+      }
+      payload[field.key] = n;
+    }
+    payload.resetLocalStorage = resetEl.checked;
+    saving = true;
+    saveBtn.disabled = true;
+    resetDefaultsBtn.disabled = true;
+    refreshBtn.disabled = true;
+    setStatus('Saving ' + modeLabel() + '...', '');
+    try {
+      var state = await api('api/state' + modeQuery(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      dirty = false;
+      applyState(state);
+      var hasReport = Array.isArray(state.sseDeliveries);
+      var deliveries = hasReport ? state.sseDeliveries : [];
+      showSseReport(state.sseDeliveries);
+      var targetText = editMode === 'preview' ? 'preview' : 'live';
+      var sentText = hasReport
+        ? 'Sent settings via SSE to ' + deliveries.length + ' ' + targetText + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'The next fetch will load these values.';
+      var savedText = editMode === 'preview' ? 'Saved to preview draft. ' : 'Saved. ';
+      if (state.resetLocalStorage === true) {
+        setStatus(savedText + sentText + ' Local-storage reset queued for the next fetch; the checkbox clears after confirmation.', 'pending');
+      } else {
+        setStatus(savedText + sentText, 'ok');
+      }
+    } catch (e) {
+      setStatus('Could not save: ' + e.message, 'error');
+    } finally {
+      saving = false;
+      saveBtn.disabled = false;
+      resetDefaultsBtn.disabled = false;
+      refreshBtn.disabled = false;
+    }
+  }
+
+  function formatConnectedDuration(seconds) {
+    var s = Math.max(0, Math.round(Number(seconds) || 0));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    var rem = s % 60;
+    if (m < 60) return m + 'm ' + rem + 's';
+    var h = Math.floor(m / 60);
+    return h + 'h ' + (m % 60) + 'm';
+  }
+
+  function channelSummary(label, stats) {
+    stats = stats || {};
+    var devices = Number(stats.devices);
+    var connections = Number(stats.connections);
+    var unidentified = Number(stats.unidentifiedConnections);
+    if (!Number.isFinite(devices)) devices = 0;
+    if (!Number.isFinite(connections)) connections = 0;
+    if (!Number.isFinite(unidentified)) unidentified = 0;
+    var text = label + ': ' + devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
+      connections + ' connection' + (connections === 1 ? '' : 's');
+    if (unidentified > 0) text += ' · ' + unidentified + ' unidentified';
+    return text;
+  }
+
+  function renderClients(data) {
+    var clients = data && Array.isArray(data.clients) ? data.clients : [];
+    var channels = data && data.channels;
+    if (channels && typeof channels === 'object') {
+      clientsSummaryEl.textContent = channelSummary('Live', channels.live) + ' | ' + channelSummary('Preview', channels.preview);
+    } else {
+      var devices = Number(data && data.devices);
+      var connections = Number(data && data.connections);
+      var unidentified = Number(data && data.unidentifiedConnections);
+      if (!Number.isFinite(connections)) connections = clients.length;
+      if (!Number.isFinite(devices)) devices = 0;
+      if (!Number.isFinite(unidentified)) unidentified = 0;
+      clientsSummaryEl.textContent = devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
+        connections + ' SSE connection' + (connections === 1 ? '' : 's') +
+        (unidentified > 0 ? ' · ' + unidentified + ' unidentified' : '');
+    }
+
+    while (clientsListEl.firstChild) clientsListEl.removeChild(clientsListEl.firstChild);
+    if (!clients.length) {
+      var empty = document.createElement('li');
+      empty.className = 'clients-empty';
+      empty.textContent = 'No screens are connected to SSE right now.';
+      clientsListEl.appendChild(empty);
+      return;
+    }
+    clients.forEach(function (client) {
+      var li = document.createElement('li');
+      li.className = 'client-item';
+      var channel = client.channel === 'preview' ? 'preview' : 'live';
+      var top = document.createElement('div');
+      top.className = 'client-top';
+      var badge = document.createElement('span');
+      badge.className = 'client-channel' + (channel === 'preview' ? ' preview' : '');
+      badge.textContent = channel === 'preview' ? 'PREVIEW' : 'LIVE';
+      var device = document.createElement('span');
+      device.className = 'client-device';
+      device.textContent = client.deviceId || 'Unidentified device';
+      top.appendChild(badge);
+      top.appendChild(device);
+      li.appendChild(top);
+      var meta = document.createElement('div');
+      meta.className = 'client-meta';
+      var parts = [];
+      if (client.name) parts.push('name ' + client.name);
+      parts.push('page ' + (client.pageVersion || 'unknown'));
+      if (client.ip) parts.push('IP ' + client.ip);
+      parts.push('connected ' + formatConnectedDuration(client.connectedSeconds));
+      if (!client.deviceId && client.connectionId) parts.push('connection ' + client.connectionId);
+      meta.textContent = parts.join(' · ');
+      li.appendChild(meta);
+      clientsListEl.appendChild(li);
+    });
+  }
+
+  async function loadClients() {
+    if (clientsLoading) return;
+    clientsLoading = true;
+    clientsRefreshBtn.disabled = true;
+    try {
+      var data = await api('api/clients');
+      renderClients(data);
+      var now = Number(data && data.now);
+      clientsStatusEl.textContent = 'Updated ' + new Date(Number.isFinite(now) && now > 0 ? now : Date.now()).toLocaleTimeString() + '.';
+      clientsStatusEl.className = 'clients-status';
+    } catch (e) {
+      clientsStatusEl.textContent = 'Could not load connected screens: ' + e.message;
+      clientsStatusEl.className = 'clients-status error';
+    } finally {
+      clientsLoading = false;
+      clientsRefreshBtn.disabled = false;
+    }
+  }
+
+  function setMessageStatus(text, cls) {
+    messageStatusEl.textContent = text;
+    messageStatusEl.className = 'message-status' + (cls ? ' ' + cls : '');
+  }
+
+  function updateMessageCounters() {
+    var headlineLen = messageHeadlineEl.value.length;
+    var subtextLen = messageSubtextEl.value.length;
+    messageHeadlineCountEl.textContent = headlineLen + ' / ' + MESSAGE_MAX;
+    messageSubtextCountEl.textContent = subtextLen + ' / ' + MESSAGE_MAX;
+    messageHeadlineCountEl.classList.toggle('over', headlineLen > MESSAGE_MAX);
+    messageSubtextCountEl.classList.toggle('over', subtextLen > MESSAGE_MAX);
+  }
+
+  function applyMessageContent(content) {
+    var headline = content && typeof content.headline === 'string' ? content.headline : '';
+    var subtext = content && typeof content.subtext === 'string' ? content.subtext : '';
+    messageHeadlineEl.value = headline;
+    messageSubtextEl.value = subtext;
+    updateMessageCounters();
+    messageDirty = false;
+    var parts = [];
+    var rev = Number(content && content.revision);
+    if (Number.isFinite(rev) && rev > 0) parts.push('Content revision ' + rev);
+    var updatedAt = Number(content && content.updatedAt);
+    if (Number.isFinite(updatedAt) && updatedAt > 0) parts.push('saved ' + new Date(updatedAt).toLocaleString());
+    messageMetaEl.textContent = parts.length ? parts.join(' · ') : 'No content metadata';
+  }
+
+  async function loadMessage() {
+    setMessageStatus('Loading ' + modeLabel() + ' message...', '');
+    try {
+      var content = await api('api/content' + modeQuery());
+      applyMessageContent(content);
+      var hasMessage = messageHeadlineEl.value.trim() !== '' || messageSubtextEl.value.trim() !== '';
+      var prefix = editMode === 'preview' ? 'preview ' : '';
+      setMessageStatus(hasMessage ? 'Current saved ' + prefix + 'message loaded.' : 'No ' + prefix + 'message is currently set.', '');
+    } catch (e) {
+      messageMetaEl.textContent = 'Unavailable';
+      setMessageStatus('Could not load message: ' + e.message, 'error');
+    }
+  }
+
+  async function submitMessage(headline, subtext, cleared) {
+    if (messageSaving) return;
+    messageSaving = true;
+    messageSaveBtn.disabled = true;
+    messageClearBtn.disabled = true;
+    var targetText = editMode === 'preview' ? 'preview draft' : 'live';
+    setMessageStatus(cleared ? 'Clearing ' + targetText + ' message...' : 'Updating ' + targetText + '...', '');
+    try {
+      var data = await api('api/admin/message' + modeQuery(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headline: headline, subtext: subtext })
+      });
+      applyMessageContent(data);
+      showSseReport(data.sseDeliveries, 'message');
+      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
+      var deliveryText = deliveries.length
+        ? 'sent over SSE to ' + deliveries.length + ' ' + (editMode === 'preview' ? 'preview' : 'live') + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'saved; no active ' + (editMode === 'preview' ? 'preview' : 'live') + ' connections right now, so screens will get it on load/reconnect.';
+      var draftText = editMode === 'preview' ? ' preview draft' : '';
+      setMessageStatus((cleared ? 'Cleared' : 'Updated') + draftText + ' (revision ' + data.revision + ') and ' + deliveryText, 'ok');
+    } catch (e) {
+      setMessageStatus('Could not update message: ' + e.message, 'error');
+    } finally {
+      messageSaving = false;
+      messageSaveBtn.disabled = false;
+      messageClearBtn.disabled = false;
+    }
+  }
+
+  function markMessageDirty() {
+    messageDirty = true;
+    updateMessageCounters();
+    setMessageStatus('Unsaved message changes.', 'pending');
+  }
+
+  messageHeadlineEl.addEventListener('input', markMessageDirty);
+  messageSubtextEl.addEventListener('input', markMessageDirty);
+  messageSaveBtn.addEventListener('click', function () {
+    if (messageSaving) return;
+    var headline = messageHeadlineEl.value.replace(/\r\n?/g, '\n').trim();
+    var subtext = messageSubtextEl.value.trim();
+    if (headline.length > MESSAGE_MAX || subtext.length > MESSAGE_MAX) {
+      setMessageStatus('Each message field must be ' + MESSAGE_MAX + ' characters or fewer.', 'error');
+      return;
+    }
+    submitMessage(headline, subtext, !headline && !subtext);
+  });
+  messageClearBtn.addEventListener('click', function () {
+    if (messageSaving) return;
+    submitMessage('', '', true);
+  });
+
+  resetEl.addEventListener('change', function () {
+    markDirty();
+  });
+
+  saveBtn.addEventListener('click', saveSettings);
+  resetDefaultsBtn.addEventListener('click', function () {
+    if (saving) return;
+    FIELDS.forEach(function (field) {
+      setFieldValue(field, DEFAULTS[field.key]);
+    });
+    resetEl.checked = false;
+    dirty = true;
+    setStatus('Defaults loaded into the form. Click Save settings to apply them.', 'pending');
+  });
+  refreshBtn.addEventListener('click', function () {
+    if ((dirty || messageDirty) && !window.confirm('Discard unsaved changes and reload values from the server?')) return;
+    loadState();
+    loadMessage();
+    loadClients();
+  });
+  clientsRefreshBtn.addEventListener('click', loadClients);
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    saveSettings();
+  });
+
+  applyModeUi();
+  loadState();
+  loadMessage();
+  loadClients();
+  setInterval(function () {
+    if (document.visibilityState !== 'hidden') loadClients();
+  }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') loadClients();
+  });
+})();
+</script>
+</body>
+</html>

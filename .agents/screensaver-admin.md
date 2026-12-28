@@ -7,43 +7,45 @@ is a legacy-compatibility mirror for old loaded TV pages.
 
 ## Access
 
-- **URL:** `https://filler03.duckdns.org/screensaver-admin/`
-- **Auth:** none currently, by explicit owner request. Anyone with the URL can edit
-  the screensaver state file; it is not a general-purpose admin panel.
-- The filler homepage "Screen Savers" section links both the screensaver and this
-  panel.
-- The action toolbar (Reload, Reset to defaults, Save settings) is sticky so Save
-  stays visible while scrolling. Reset to defaults fills the form with the default
-  values (and unchecks reset-local-storage); click Save settings to apply them.
-- **Live / Preview editing:** the toolbar has an Editing switch (`Live` default vs
-  `Preview draft`) and an **Open preview** link to
-  `https://filler03.duckdns.org/screensavers/christmas-preview/`. Preview mode
-  edits draft settings/messages in separate SQLite keys (`preview:*`), without
-  touching live content/settings, `state.json`, or live SSE screens.
-- **Preview & publish card:** **Publish preview data to live** copies draft
-  settings/content to live, bumps live revisions, writes `state.json`, and
-  broadcasts live settings + content SSE; **Promote preview HTML to live** copies
-  `public/screensavers/christmas-preview/index.html` (and any preview `media/`
-  files) into the live `christmas/` folder. The preview HTML is the same
-  path-aware template; served under the preview path it uses preview APIs/badge,
-  and after promotion under the live path it uses live APIs with no badge. Live
-  TVs pick up promoted HTML on their next page load/screensaver restart. Both
-  actions require confirmation and overwrite live targets.
-- **Screen message card:** the panel can set a persistent `headline` (max 300
-  chars, line breaks preserved) and optional smaller `subtext` (max 300 chars)
-  and push it live. `Update live` posts to `POST /api/admin/message`; `Clear
-  message` sends empty values. The message is stored in SQLite, mirrored to
-  `state.json`, and pushed over the existing `content` SSE event; active screens
-  show it immediately without reload and new/reloaded pages get it on startup.
-  The card shows the current content revision/meta plus inline live-delivery
-  status and the SSE report. Because the admin panel has no auth, this endpoint
-  has the same trust level as settings saves; it never exposes the content token.
-- **Connected screens card:** shows separate **Live** and **Preview** unique-device
-  counts, SSE connection counts (multiple tabs count separately), unidentified
-  connections, and each connection's channel badge, device ID, plus name/page/IP
-  and connected duration. It reads `GET /api/clients` on load, on visible/Refresh,
-  and every 5 seconds, so connections appear/disappear automatically; no
-  password is required, same as the rest of the panel.
+- **Live admin URL:** `https://filler03.duckdns.org/screensaver-admin/` — the
+  live-only panel: editable **live settings** (Reload / Reset to defaults / Save
+  settings, plus live reset-local-storage), a **Screen message** card for editing
+  the live headline/subtext (Update live / Clear message, broadcasts live content
+  SSE), and Connected screens. It has **no test links, no publish/copy buttons,
+  and no version indicator**; use the main site for the test pages.
+- **Test admin URL:** `https://filler03.duckdns.org/screensaver-admin/test/` —
+  separate preview-draft panel (linked from the main site) with settings
+  (Reload / Reset to defaults / Save test settings), screen message card, and
+  Connected screens, plus an Open preview link. All edits target the preview
+  draft (`?mode=preview`, preview SSE) and never touch live content/settings,
+  `state.json`, or live SSE screens; it does not link to Live admin. The Screen
+  message card edits preview `headline`/`subtext` via
+  `POST /api/admin/message?mode=preview` and clears with blank fields; connected
+  screens shows live/preview channels with device IDs.
+- **Publishing — Not in UI (API + assistant/script only):** the owner publishes by
+  asking the assistant, which calls the API endpoints below; the admin panels
+  expose no publish/copy controls.
+  - **Publish test page to live (`POST /api/admin/publish-test`):** copies preview
+    `index.html` (+ preview `media/*` files) into live and publishes preview
+    **message/content** only (`headline`, `subtext`, `mode`, `itemSeconds`,
+    `items`, `objectDefinitions`): bumps live content revision, rewrites
+    `state.json`, and broadcasts live `content` SSE. It does **not** touch live
+    admin settings. Live TVs pick up new HTML on their next page load/screensaver
+    restart; active SSE screens get content immediately.
+  - **Copy test settings to live (`POST /api/admin/copy-settings`):** copies
+    preview admin settings only (tree scroll/height/density/margin/poll fields),
+    updates live settings timestamp and settings revision, rewrites `state.json`,
+    and broadcasts live `settings` SSE. It does not touch live HTML or
+    message/content.
+- **Version comparison — Not in UI (API only):** `GET /api/admin/status` compares
+  settings, content/message, HTML bytes, and preview media files, returning
+  `status` (`in-sync`/`test-ahead`/`live-ahead`/`diverged`), changed parts, and
+  directions (`test`/`live`/`mixed`/null). Direction uses settings/content update
+  timestamps and file mtimes; data equality uses normalized settings/content
+  without revision counters.
+- **Auth:** none currently, by explicit owner request. The live admin URL edits
+  live data; the Test Admin URL edits the preview draft; not a general-purpose
+  admin panel.
 
 ## Service and runtime store
 
@@ -87,8 +89,9 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); `?mode=preview` edits draft; live bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
 | `POST` | `/api/ephemeral` | Bearer content token | One-shot live-only event (`{type:"ding", channel?:"live"|"preview"}`, default live); broadcasts `event: ephemeral` with `{id,type,channel,sentAt}` only to active SSE connections on that channel and returns `{ok,event,sseDeliveries}`. **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected. Not in admin UI yet |
 | `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); `?mode=preview` edits draft only; live mirrors `state.json` and broadcasts `content` SSE; returns snapshot + `sseDeliveries` |
-| `POST` | `/api/admin/publish` | none (admin UI route) | Copy preview draft settings/content to live, bump live revisions, write `state.json`, broadcast live settings + content SSE; returns live snapshots + content `sseDeliveries` |
-| `POST` | `/api/admin/promote-html` | none (admin UI route) | Copy `christmas-preview/index.html` (and preview `media/*` files if present) into live `christmas/`; returns `{ok, bytes, promotedAt, mediaCopied}` |
+| `POST` | `/api/admin/publish-test` | none (API-only; invoked by assistant/script) | Publish test page: copy preview HTML + preview `media/*` to live and preview **content/message** to live (bumps live content revision, writes `state.json`, broadcasts live `content` SSE); **does not copy settings**; returns `{ok,publishedAt,html,content,sseDeliveries}` |
+| `POST` | `/api/admin/copy-settings` | none (API-only; invoked by assistant/script) | Copy preview admin settings to live only: sets live settings + `settingsUpdatedAt`, bumps live `settingsRevision`, writes `state.json`, broadcasts live `settings` SSE; returns `{ok,settings,sseDeliveries}` |
+| `GET` | `/api/admin/status` | none (API-only) | Compare preview vs live: `status` = `in-sync`/`test-ahead`/`live-ahead`/`diverged`, `hasDifferences`, `hasUnpublishedChanges` (test-newer truthy), `changed:{settings,content,html,media,mediaFiles}`, `directions:{settings,content,html,media}` (`test`/`live`/`mixed`/null), plus preview/live revisions, settings/content update timestamps, and HTML hash/bytes/modifiedAt |
 | `GET` | `/api/preview/content` | none | Preview draft content snapshot (reminders empty) |
 | `GET` | `/api/preview/settings` | none | Preview draft settings snapshot |
 | `GET` | `/api/preview/events` | none | Preview SSE stream (same format as `/api/events`, preview draft snapshots) |
@@ -206,12 +209,16 @@ is initial factor × height multiplier.
   when the dream starts. The current page has **no periodic `state.json` poll and
   no version-triggered reload**; bumping `version` is diagnostic only (still
   carried in state/settings/heartbeat/SSE for compatibility).
-- **Preview workflow:** test HTML/CSS/JS edits in
-  `public/screensavers/christmas-preview/index.html` and open
-  `/screensavers/christmas-preview/`; draft admin edits use `?mode=preview` and
-  preview SSE. When ready, **Publish preview data to live** and/or **Promote
-  preview HTML to live** in the admin panel. Live TVs only see changes after
-  live publish (SSE) or their next page load after HTML promotion.
+- **Preview workflow:** the main site "Screen Savers" section links the live
+  screensaver/admin and the separate test screensaver
+  (`/screensavers/christmas-preview/`) and Test Admin
+  (`/screensaver-admin/test/`). Edit settings/messages in Test Admin or edit
+  preview HTML/CSS/JS in `public/screensavers/christmas-preview/index.html`; Test
+  Admin and the preview page use preview APIs/SSE only. Live Admin is separate and
+  live-only. When the owner asks the assistant to publish, the assistant calls
+  `POST /api/admin/publish-test` (HTML/media + message/content) and/or
+  `POST /api/admin/copy-settings` (settings only). Live TVs see content/settings
+  changes via SSE immediately and new HTML on their next page load/restart.
 - **Live data uses SSE:** `event: content` (headline/subtext/items/reminders) and
   `event: settings` (settings + reset flag + `settingsRevision`). SSE connects on
   page load and in the event of a drop the page falls back to `/api/content`

@@ -14,6 +14,7 @@ const PREVIEW_DIR = process.env.PREVIEW_DIR || path.resolve(__dirname, '../../pu
 const LIVE_INDEX = path.join(LIVE_DIR, 'index.html');
 const PREVIEW_INDEX = path.join(PREVIEW_DIR, 'index.html');
 const ADMIN_HTML = path.join(__dirname, 'public', 'index.html');
+const TEST_ADMIN_HTML = path.join(__dirname, 'public', 'test.html');
 const DATA_DIR = process.env.DATA_DIR || process.env.STATE_DIRECTORY || '/var/lib/screensaver-admin';
 const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'screensaver.db');
 const CONTENT_TOKEN_FILE = process.env.CONTENT_TOKEN_FILE || path.join(DATA_DIR, 'content-token');
@@ -247,6 +248,11 @@ function getSettingsRevision(scope) {
   return Number.isInteger(rev) && rev > 0 ? rev : 1;
 }
 
+function getSettingsUpdatedAt(scope) {
+  const value = Number(kvGet(scopeKey(scope, 'settingsUpdatedAt'), 0));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 function bumpSettingsRevision(scope) {
   scope = normalizeScope(scope);
   const rev = getSettingsRevision(scope) + 1;
@@ -310,8 +316,8 @@ function sendJson(res, status, body, extraHeaders) {
   res.end(data);
 }
 
-function sendHtml(res) {
-  const html = fs.readFileSync(ADMIN_HTML);
+function sendHtml(res, file) {
+  const html = fs.readFileSync(file || ADMIN_HTML);
   res.writeHead(200, {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -423,6 +429,7 @@ function updateSettings(input, scope) {
   const result = validateSettingsInput(input, scope);
   if (result.error) return result;
   kvSet(scopeKey(scope, 'settings'), result.settings);
+  kvSet(scopeKey(scope, 'settingsUpdatedAt'), Date.now());
   if (result.resetProvided) kvSet(scopeKey(scope, 'reset'), result.reset);
   bumpSettingsRevision(scope);
   if (scope === 'live') writeCompatibilityState();
@@ -646,10 +653,20 @@ function updateAdminMessage(input, scope) {
   return { content: buildContentSnapshot(scope), sseDeliveries: result.sseDeliveries };
 }
 
-function publishPreviewData() {
+function publishPreviewSettings() {
   const draftSettings = getSettings('preview');
   kvSet('settings', draftSettings);
+  kvSet('settingsUpdatedAt', Date.now());
   bumpSettingsRevision('live');
+  writeCompatibilityState();
+  const sseDeliveries = broadcastSettings('live');
+  return {
+    settings: settingsSnapshot('live'),
+    sseDeliveries,
+  };
+}
+
+function publishPreviewContent() {
   const draftContent = getContent('preview');
   const liveContent = getContent('live');
   const nextContent = {};
@@ -663,12 +680,154 @@ function publishPreviewData() {
   nextContent.updatedAt = Date.now();
   kvSet('content', nextContent);
   writeCompatibilityState();
-  broadcastSettings('live');
   const sseDeliveries = broadcastContent('live');
   return {
-    settings: settingsSnapshot('live'),
     content: buildContentSnapshot('live'),
     sseDeliveries,
+  };
+}
+
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value).sort()) out[key] = stableValue(value[key]);
+    return out;
+  }
+  return value;
+}
+
+function stableStringify(value) {
+  return JSON.stringify(stableValue(value));
+}
+
+function fileInfo(file) {
+  try {
+    const buf = fs.readFileSync(file);
+    const stat = fs.statSync(file);
+    return {
+      exists: true,
+      hash: crypto.createHash('sha256').update(buf).digest('hex'),
+      bytes: buf.length,
+      modifiedAt: stat.mtimeMs,
+    };
+  } catch (e) {
+    return { exists: false, hash: null, bytes: null, modifiedAt: 0 };
+  }
+}
+
+function contentComparable(scope) {
+  const snapshot = buildContentSnapshot(scope);
+  delete snapshot.revision;
+  delete snapshot.updatedAt;
+  delete snapshot.serverTime;
+  delete snapshot.reminders;
+  return snapshot;
+}
+
+function publishStatusSnapshot() {
+  const previewSettings = getSettings('preview');
+  const liveSettings = getSettings('live');
+  const previewContent = getContent('preview');
+  const liveContent = getContent('live');
+  const previewHtml = fileInfo(PREVIEW_INDEX);
+  const liveHtml = fileInfo(LIVE_INDEX);
+  const previewMediaDir = path.join(PREVIEW_DIR, 'media');
+  const previewMediaNames = (() => {
+    try {
+      return fs.readdirSync(previewMediaDir, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name).sort();
+    } catch (e) { return []; }
+  })();
+  const mediaFiles = [];
+  let mediaTestNewer = false;
+  let mediaLiveNewer = false;
+  for (const name of previewMediaNames) {
+    const p = fileInfo(path.join(previewMediaDir, name));
+    const l = fileInfo(path.join(LIVE_DIR, 'media', name));
+    if (p.hash === l.hash) continue;
+    mediaFiles.push(name);
+    if (p.exists && !l.exists) mediaTestNewer = true;
+    else if (!p.exists && l.exists) mediaLiveNewer = true;
+    else if (p.modifiedAt >= l.modifiedAt) mediaTestNewer = true;
+    else mediaLiveNewer = true;
+  }
+  const changed = {
+    settings: stableStringify(previewSettings) !== stableStringify(liveSettings),
+    content: stableStringify(contentComparable('preview')) !== stableStringify(contentComparable('live')),
+    html: previewHtml.hash !== liveHtml.hash,
+    media: mediaFiles.length > 0,
+  };
+  changed.mediaFiles = mediaFiles;
+  const directions = {
+    settings: null,
+    content: null,
+    html: null,
+    media: null,
+  };
+  if (changed.settings) {
+    const pTime = getSettingsUpdatedAt('preview');
+    const lTime = getSettingsUpdatedAt('live');
+    directions.settings = pTime >= lTime ? 'test' : 'live';
+  }
+  if (changed.content) {
+    const pTime = Number(previewContent.updatedAt) || 0;
+    const lTime = Number(liveContent.updatedAt) || 0;
+    directions.content = pTime >= lTime ? 'test' : 'live';
+  }
+  if (changed.html) {
+    directions.html = previewHtml.modifiedAt >= liveHtml.modifiedAt ? 'test' : 'live';
+  }
+  if (changed.media) {
+    directions.media = mediaTestNewer && mediaLiveNewer ? 'mixed' : (mediaTestNewer ? 'test' : 'live');
+  }
+  const hasDifferences = changed.settings || changed.content || changed.html || changed.media;
+  const dirValues = Object.values(directions).filter(Boolean);
+  const hasTestChanges = dirValues.some(d => d === 'test' || d === 'mixed');
+  const hasLiveChanges = dirValues.some(d => d === 'live' || d === 'mixed');
+  const status = !hasDifferences
+    ? 'in-sync'
+    : (hasTestChanges && hasLiveChanges ? 'diverged' : (hasTestChanges ? 'test-ahead' : 'live-ahead'));
+  return {
+    checkedAt: Date.now(),
+    status,
+    hasDifferences,
+    hasUnpublishedChanges: hasTestChanges,
+    changed,
+    directions,
+    preview: {
+      settingsRevision: getSettingsRevision('preview'),
+      settingsUpdatedAt: getSettingsUpdatedAt('preview'),
+      contentRevision: Number.isInteger(previewContent.revision) ? previewContent.revision : 1,
+      contentUpdatedAt: Number.isFinite(previewContent.updatedAt) ? previewContent.updatedAt : 0,
+      htmlHash: previewHtml.hash,
+      htmlBytes: previewHtml.bytes,
+      htmlModifiedAt: previewHtml.modifiedAt,
+      htmlExists: previewHtml.exists,
+    },
+    live: {
+      settingsRevision: getSettingsRevision('live'),
+      settingsUpdatedAt: getSettingsUpdatedAt('live'),
+      contentRevision: Number.isInteger(liveContent.revision) ? liveContent.revision : 1,
+      contentUpdatedAt: Number.isFinite(liveContent.updatedAt) ? liveContent.updatedAt : 0,
+      htmlHash: liveHtml.hash,
+      htmlBytes: liveHtml.bytes,
+      htmlModifiedAt: liveHtml.modifiedAt,
+      htmlExists: liveHtml.exists,
+    },
+  };
+}
+
+function publishTestPage() {
+  const html = promotePreviewHtml();
+  if (html.error) return html;
+  const content = publishPreviewContent();
+  if (content.error) return content;
+  return {
+    ok: true,
+    publishedAt: Date.now(),
+    html,
+    content: content.content,
+    sseDeliveries: content.sseDeliveries,
   };
 }
 
@@ -1058,7 +1217,11 @@ async function handle(req, res) {
   const pathname = url.pathname;
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    sendHtml(res);
+    sendHtml(res, ADMIN_HTML);
+    return;
+  }
+  if (req.method === 'GET' && (pathname === '/test' || pathname === '/test/' || pathname === '/test/index.html' || pathname === '/test.html')) {
+    sendHtml(res, TEST_ADMIN_HTML);
     return;
   }
   if (req.method === 'GET' && pathname === '/api/state') {
@@ -1133,15 +1296,19 @@ async function handle(req, res) {
     sendJson(res, 200, Object.assign({ ok: true }, result.content, { sseDeliveries: result.sseDeliveries }));
     return;
   }
-  if (req.method === 'POST' && pathname === '/api/admin/publish') {
-    const result = publishPreviewData();
-    sendJson(res, 200, Object.assign({ ok: true }, result));
+  if (req.method === 'GET' && pathname === '/api/admin/status') {
+    sendJson(res, 200, Object.assign({ ok: true }, publishStatusSnapshot()));
     return;
   }
-  if (req.method === 'POST' && pathname === '/api/admin/promote-html') {
-    const result = promotePreviewHtml();
+  if (req.method === 'POST' && pathname === '/api/admin/publish-test') {
+    const result = publishTestPage();
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
     sendJson(res, 200, result);
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/api/admin/copy-settings') {
+    const result = publishPreviewSettings();
+    sendJson(res, 200, Object.assign({ ok: true }, result));
     return;
   }
   if (req.method === 'GET' && pathname === '/api/clients') {
@@ -1231,7 +1398,7 @@ async function handle(req, res) {
     res.end();
     return;
   }
-  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/publish' || pathname === '/api/admin/promote-html' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
+  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/status' || pathname === '/api/admin/publish-test' || pathname === '/api/admin/copy-settings' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
     return;
   }

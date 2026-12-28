@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Screensaver Admin</title>
+<title>Screensaver Live Admin</title>
 <style>
   :root {
     --bg: #08111a;
@@ -29,7 +29,7 @@
     -webkit-font-smoothing: antialiased;
   }
   .shell {
-    width: min(1080px, 100%);
+    width: min(960px, 100%);
     margin: 0 auto;
     padding: 28px 18px 48px;
   }
@@ -58,28 +58,12 @@
     color: var(--muted);
     font-size: 14px;
     line-height: 1.5;
-    max-width: 620px;
+    max-width: 560px;
   }
-  .actions {
+  .header-actions {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-  }
-  .toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin: 0 -18px 16px;
-    padding: 12px 18px;
-    background: rgba(8, 17, 26, 0.88);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
   button {
     font: inherit;
@@ -99,148 +83,15 @@
     border-color: var(--accent);
     color: #062012;
     font-weight: 700;
+    font-size: 15px;
   }
   button.primary:hover { background: #7bea9c; }
-  .mode-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-right: auto;
-    padding: 3px;
-    border: 1px solid var(--panel-border);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.035);
-  }
-  .mode-label {
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 650;
-    padding: 0 5px;
-  }
-  .mode-btn {
-    padding: 7px 12px;
-    font-size: 13px;
-    border-radius: 8px;
-    background: transparent;
-    border-color: transparent;
-  }
-  .mode-btn.active {
-    background: rgba(94, 224, 138, 0.18);
-    border-color: rgba(94, 224, 138, 0.55);
-    color: var(--accent);
-    font-weight: 700;
-  }
-  .mode-btn.preview.active {
-    background: rgba(243, 201, 105, 0.16);
-    border-color: rgba(243, 201, 105, 0.55);
-    color: var(--warn);
-  }
-  .preview-link {
-    display: inline-block;
-    font-size: 13px;
-    font-weight: 650;
-    color: var(--text);
-    text-decoration: none;
-    border: 1px solid var(--panel-border);
-    border-radius: 10px;
-    padding: 10px 14px;
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .preview-link:hover { background: rgba(255, 255, 255, 0.11); }
-  .status {
-    margin: 0 0 18px;
-    padding: 11px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--panel-border);
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.45;
-  }
-  .status.ok { color: var(--accent); border-color: rgba(94, 224, 138, 0.35); }
-  .status.error { color: var(--danger); border-color: rgba(255, 143, 143, 0.4); }
-  .status.pending { color: var(--warn); border-color: rgba(243, 201, 105, 0.35); }
-  .sse-report {
-    margin: -6px 0 18px;
-    padding: 11px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--panel-border);
-    background: rgba(255, 255, 255, 0.035);
-    font-size: 13px;
-    line-height: 1.45;
-  }
-  .sse-report[hidden] { display: none; }
-  .sse-report-title { color: var(--text); font-weight: 650; margin-bottom: 4px; }
-  .sse-report-list { margin: 0; padding-left: 18px; color: var(--muted); }
-  .sse-report-list li { margin: 4px 0; overflow-wrap: anywhere; }
-  .sse-report-empty { list-style: none; margin-left: -18px; }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
   .card {
     background: var(--panel);
     border: 1px solid var(--panel-border);
     border-radius: 14px;
     padding: 16px;
     backdrop-filter: blur(6px);
-  }
-  .field {
-    display: block;
-  }
-  .field-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  .field-label {
-    font-size: 14px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-  .field-value {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-  .field-value input[type="number"] {
-    width: 82px;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--panel-border);
-    background: rgba(0, 0, 0, 0.28);
-    color: var(--text);
-    font: inherit;
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-  .field-value input[type="number"]:focus,
-  input[type="range"]:focus {
-    outline: 2px solid rgba(94, 224, 138, 0.55);
-    outline-offset: 2px;
-  }
-  .unit {
-    color: var(--muted);
-    font-size: 12px;
-    min-width: 44px;
-  }
-  input[type="range"] {
-    width: 100%;
-    accent-color: var(--accent);
-    margin: 0;
-  }
-  .help {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.4;
-  }
-  .clients-card {
     margin-bottom: 14px;
   }
   .clients-head {
@@ -250,28 +101,23 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  .clients-title {
+  .card-title {
     margin: 0 0 4px;
     font-size: 18px;
     letter-spacing: -0.01em;
   }
-  .clients-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+  .help {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.45;
   }
   .clients-summary {
     color: var(--text);
     font-size: 13px;
     font-weight: 650;
     line-height: 1.35;
-    white-space: normal;
     text-align: right;
-  }
-  .clients-actions button {
-    padding: 7px 12px;
-    font-size: 13px;
   }
   .clients-list {
     list-style: none;
@@ -336,10 +182,103 @@
     line-height: 1.4;
   }
   .clients-status.error { color: var(--danger); }
-  .message-card {
-    margin-bottom: 14px;
+  footer {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
   }
-  .publish-card {
+  code {
+    color: #cfe3d6;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  @media (max-width: 760px) {
+    .shell { padding-top: 20px; }
+    .clients-summary { text-align: left; }
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0 -18px 16px;
+    padding: 12px 18px;
+    background: rgba(8, 17, 26, 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .toolbar button { padding: 10px 14px; font-size: 13px; }
+  .status {
+    margin: 0 0 14px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .status.ok { color: var(--accent); border-color: rgba(94, 224, 138, 0.35); }
+  .status.error { color: var(--danger); border-color: rgba(255, 143, 143, 0.4); }
+  .status.pending { color: var(--warn); border-color: rgba(243, 201, 105, 0.35); }
+  .sse-report {
+    margin: -6px 0 14px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.035);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .sse-report[hidden] { display: none; }
+  .sse-report-title { color: var(--text); font-weight: 650; margin-bottom: 4px; }
+  .sse-report-list { margin: 0; padding-left: 18px; color: var(--muted); }
+  .sse-report-list li { margin: 4px 0; overflow-wrap: anywhere; }
+  .sse-report-empty { list-style: none; margin-left: -18px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .grid .card { margin-bottom: 0; }
+  .field { display: block; }
+  .field .help { margin: 8px 0 0; }
+  .field-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .field-label { font-size: 14px; font-weight: 650; line-height: 1.3; }
+  .field-value { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .field-value input[type="number"] {
+    width: 82px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .field-value input[type="number"]:focus,
+  input[type="range"]:focus {
+    outline: 2px solid rgba(94, 224, 138, 0.55);
+    outline-offset: 2px;
+  }
+  .unit { color: var(--muted); font-size: 12px; min-width: 44px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+  .message-card {
     margin-bottom: 14px;
   }
   .message-head {
@@ -419,12 +358,6 @@
     line-height: 1.4;
   }
   .message-status.ok { color: var(--accent); }
-  .publish-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
   .message-status.error { color: var(--danger); }
   .message-status.pending { color: var(--warn); }
   .reset-card {
@@ -443,29 +376,12 @@
   }
   .reset-title { font-weight: 650; font-size: 14px; margin: 0 0 4px; }
   .reset-desc { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 0; }
-  #resetWait {
-    margin-top: 8px;
-    color: var(--warn);
-    font-size: 12.5px;
-  }
+  #resetWait { margin-top: 8px; color: var(--warn); font-size: 12.5px; }
   #resetWait[hidden] { display: none; }
-  footer {
-    margin-top: 16px;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-  code {
-    color: #cfe3d6;
-    background: rgba(255, 255, 255, 0.07);
-    padding: 1px 5px;
-    border-radius: 5px;
-  }
   @media (max-width: 760px) {
     .grid { grid-template-columns: 1fr; }
-    .shell { padding-top: 20px; }
     .toolbar { padding: 10px 18px; gap: 8px; }
-    .toolbar button { padding: 9px 11px; font-size: 13px; }
+    .toolbar button { padding: 9px 11px; }
   }
 </style>
 </head>
@@ -473,50 +389,29 @@
 <main class="shell">
   <header>
     <div>
-      <p class="eyebrow">FILLER03</p>
-      <h1>Screensaver Admin</h1>
-      <p class="lede">Adjust the Christmas tree screensaver and send messages that appear live. Changes are stored in SQLite and pushed to active screens over SSE; TV page code reloads when the screensaver restarts.</p>
+      <p class="eyebrow">FILLER03 / LIVE</p>
+      <h1>Screensaver Live Admin</h1>
+      <p class="lede">Edit the live TV screensaver settings and screen message. This panel only changes live data; use the main site for the test screensaver and test admin panel.</p>
     </div>
   </header>
 
-  <div class="toolbar" role="group" aria-label="Settings actions">
-    <div class="mode-switch" role="group" aria-label="Editing target">
-      <span class="mode-label">Editing</span>
-      <button type="button" id="modeLiveBtn" class="mode-btn active" aria-pressed="true">Live</button>
-      <button type="button" id="modePreviewBtn" class="mode-btn preview" aria-pressed="false">Preview draft</button>
-    </div>
+  <div class="toolbar" role="group" aria-label="Live admin actions">
     <button type="button" id="refreshBtn">Reload</button>
     <button type="button" id="resetDefaultsBtn">Reset to defaults</button>
     <button type="button" id="saveBtn" class="primary">Save settings</button>
-    <a class="preview-link" id="previewLink" href="/screensavers/christmas-preview/" target="_blank" rel="noopener">Open preview</a>
   </div>
 
-  <div id="status" class="status" role="status" aria-live="polite">Loading settings...</div>
+  <div id="status" class="status" role="status" aria-live="polite">Loading live settings...</div>
   <div id="sseReport" class="sse-report" hidden>
     <div id="sseReportTitle" class="sse-report-title"></div>
     <ul id="sseReportList" class="sse-report-list"></ul>
   </div>
 
-  <section class="card clients-card" aria-labelledby="clientsTitle">
-    <div class="clients-head">
-      <div>
-        <h2 class="clients-title" id="clientsTitle">Connected screens</h2>
-        <p class="help">Live and preview SSE connections, waiting for content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
-      </div>
-      <div class="clients-actions">
-        <span id="clientsSummary" class="clients-summary">Loading...</span>
-        <button type="button" id="clientsRefreshBtn">Refresh</button>
-      </div>
-    </div>
-    <ul id="clientsList" class="clients-list"></ul>
-    <p id="clientsStatus" class="clients-status" role="status" aria-live="polite"></p>
-  </section>
-
   <section class="card message-card" aria-labelledby="messageTitle">
     <div class="message-head">
       <div>
         <h2 class="message-title" id="messageTitle">Screen message</h2>
-        <p class="help">Saved server-side and shown live over SSE. Leave both fields blank and click Update live to clear.</p>
+        <p class="help">Saved live and sent over live SSE. Leave both fields blank and click Update live to clear.</p>
       </div>
       <div id="messageMeta" class="message-meta">Loading message...</div>
     </div>
@@ -539,20 +434,6 @@
     </div>
   </section>
 
-  <section class="card publish-card" aria-labelledby="publishTitle">
-    <div class="message-head">
-      <div>
-        <h2 class="message-title" id="publishTitle">Preview &amp; publish</h2>
-        <p class="help">Preview edits use draft data and a preview-only SSE channel; live screens stay untouched until you publish. Open the test page at <a href="/screensavers/christmas-preview/" target="_blank" rel="noopener">/screensavers/christmas-preview/</a>.</p>
-      </div>
-    </div>
-    <div class="publish-actions">
-      <button type="button" id="publishDataBtn">Publish preview data to live</button>
-      <button type="button" id="promoteHtmlBtn">Promote preview HTML to live</button>
-      <span id="publishStatus" class="message-status" role="status" aria-live="polite"></span>
-    </div>
-  </section>
-
   <form id="settingsForm" novalidate>
     <div id="fields" class="grid"></div>
 
@@ -566,8 +447,20 @@
     </section>
   </form>
 
+  <section class="card clients-card" aria-labelledby="clientsTitle">
+    <div class="clients-head">
+      <div>
+        <h2 class="card-title" id="clientsTitle">Connected screens</h2>
+        <p class="help">Live and preview SSE connections waiting for updates. Device count is unique IDs; connections counts open tabs.</p>
+      </div>
+      <span id="clientsSummary" class="clients-summary">Loading...</span>
+    </div>
+    <ul id="clientsList" class="clients-list"></ul>
+    <p id="clientsStatus" class="clients-status" role="status" aria-live="polite"></p>
+  </section>
+
   <footer>
-    No password is required for this panel right now. Settings and content are stored in SQLite with a compatibility mirror in <code>public/screensavers/christmas/state.json</code>.
+    No password is required for this panel right now. Live settings and messages save directly to SQLite and mirror to <code>public/screensavers/christmas/state.json</code>.
   </footer>
 </main>
 
@@ -611,6 +504,10 @@
     pollSeconds: 600
   };
 
+  var clientsSummaryEl = document.getElementById('clientsSummary');
+  var clientsListEl = document.getElementById('clientsList');
+  var clientsStatusEl = document.getElementById('clientsStatus');
+  var clientsLoading = false;
   var form = document.getElementById('settingsForm');
   var fieldsEl = document.getElementById('fields');
   var statusEl = document.getElementById('status');
@@ -630,17 +527,6 @@
   var messageStatusEl = document.getElementById('messageStatus');
   var messageSaveBtn = document.getElementById('messageSaveBtn');
   var messageClearBtn = document.getElementById('messageClearBtn');
-  var clientsSummaryEl = document.getElementById('clientsSummary');
-  var clientsListEl = document.getElementById('clientsList');
-  var clientsStatusEl = document.getElementById('clientsStatus');
-  var clientsRefreshBtn = document.getElementById('clientsRefreshBtn');
-  var modeLiveBtn = document.getElementById('modeLiveBtn');
-  var modePreviewBtn = document.getElementById('modePreviewBtn');
-  var publishDataBtn = document.getElementById('publishDataBtn');
-  var promoteHtmlBtn = document.getElementById('promoteHtmlBtn');
-  var publishStatusEl = document.getElementById('publishStatus');
-  var editMode = 'live';
-  var publishing = false;
   var MESSAGE_MAX = 300;
   var controls = {};
   var dirty = false;
@@ -649,28 +535,14 @@
   var resetWatch = null;
   var messageDirty = false;
   var messageSaving = false;
-  var clientsLoading = false;
 
-  function modeQuery() {
-    return editMode === 'preview' ? '?mode=preview' : '';
-  }
-
-  function modeLabel() {
-    return editMode === 'preview' ? 'preview draft' : 'live';
-  }
-
-  function applyModeUi() {
-    var isPreview = editMode === 'preview';
-    modeLiveBtn.classList.toggle('active', !isPreview);
-    modeLiveBtn.setAttribute('aria-pressed', String(!isPreview));
-    modePreviewBtn.classList.toggle('active', isPreview);
-    modePreviewBtn.setAttribute('aria-pressed', String(isPreview));
-    messageSaveBtn.textContent = isPreview ? 'Update preview' : 'Update live';
-  }
-
-  function setPublishStatus(text, cls) {
-    publishStatusEl.textContent = text;
-    publishStatusEl.className = 'message-status' + (cls ? ' ' + cls : '');
+  async function api(path, options) {
+    var opts = Object.assign({ cache: 'no-store' }, options || {});
+    var res = await fetch(path, opts);
+    var data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+    return data;
   }
 
   function setStatus(text, cls) {
@@ -679,8 +551,7 @@
   }
 
   function showSseReport(deliveries, kind) {
-    var label = kind === 'publish' ? 'SSE live publish' : (kind === 'message' ? 'SSE message' : 'SSE settings');
-    if (kind !== 'publish' && editMode === 'preview') label += ' (preview)';
+    var label = kind === 'message' ? 'SSE live message' : 'SSE settings';
     while (sseReportListEl.firstChild) sseReportListEl.removeChild(sseReportListEl.firstChild);
     if (!Array.isArray(deliveries)) {
       sseReportEl.hidden = true;
@@ -688,14 +559,14 @@
     }
     sseReportEl.hidden = false;
     if (!deliveries.length) {
-      sseReportTitleEl.textContent = label + ' push: no active connections';
+      sseReportTitleEl.textContent = label + ' push: no active live connections';
       var none = document.createElement('li');
       none.className = 'sse-report-empty';
-      none.textContent = 'Saved, but no active SSE sessions received this update. Screens will get it on load/reconnect or next poll.';
+      none.textContent = 'Saved, but no active live SSE sessions received this update. Screens get it on reconnect or next heartbeat.';
       sseReportListEl.appendChild(none);
       return;
     }
-    sseReportTitleEl.textContent = label + ' sent to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's');
+    sseReportTitleEl.textContent = label + ' sent to ' + deliveries.length + ' active live connection' + (deliveries.length === 1 ? '' : 's');
     deliveries.forEach(function (delivery) {
       var li = document.createElement('li');
       var parts = [];
@@ -819,25 +690,16 @@
     }
   }
 
-  async function api(path, options) {
-    var opts = Object.assign({ cache: 'no-store' }, options || {});
-    var res = await fetch(path, opts);
-    var data = null;
-    try { data = await res.json(); } catch (e) {}
-    if (!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
-    return data;
-  }
-
   async function checkResetAck() {
     if (saving) return;
     try {
-      var state = await api('api/state' + modeQuery());
+      var state = await api('api/state');
       if (state.resetLocalStorage !== true) {
         stopResetWatch();
         resetEl.checked = false;
         resetWaitEl.hidden = true;
         if (!dirty) applyState(state);
-        setStatus('Local-storage reset acknowledged for ' + modeLabel() + '; the reset checkbox is unchecked.', 'ok');
+        setStatus('Live local-storage reset acknowledged; the checkbox is unchecked.', 'ok');
       }
     } catch (e) {}
   }
@@ -845,22 +707,97 @@
   function markDirty() {
     if (loading) return;
     dirty = true;
-    if (!resetWatch) setStatus('Unsaved changes.', 'pending');
+    if (!resetWatch) setStatus('Unsaved live settings.', 'pending');
+  }
+
+  function setMessageStatus(text, cls) {
+    messageStatusEl.textContent = text;
+    messageStatusEl.className = 'message-status' + (cls ? ' ' + cls : '');
+  }
+
+  function updateMessageCounters() {
+    var headlineLen = messageHeadlineEl.value.length;
+    var subtextLen = messageSubtextEl.value.length;
+    messageHeadlineCountEl.textContent = headlineLen + ' / ' + MESSAGE_MAX;
+    messageSubtextCountEl.textContent = subtextLen + ' / ' + MESSAGE_MAX;
+    messageHeadlineCountEl.classList.toggle('over', headlineLen > MESSAGE_MAX);
+    messageSubtextCountEl.classList.toggle('over', subtextLen > MESSAGE_MAX);
+  }
+
+  function applyMessageContent(content) {
+    var headline = content && typeof content.headline === 'string' ? content.headline : '';
+    var subtext = content && typeof content.subtext === 'string' ? content.subtext : '';
+    messageHeadlineEl.value = headline;
+    messageSubtextEl.value = subtext;
+    updateMessageCounters();
+    messageDirty = false;
+    var parts = [];
+    var rev = Number(content && content.revision);
+    if (Number.isFinite(rev) && rev > 0) parts.push('Content revision ' + rev);
+    var updatedAt = Number(content && content.updatedAt);
+    if (Number.isFinite(updatedAt) && updatedAt > 0) parts.push('saved ' + new Date(updatedAt).toLocaleString());
+    messageMetaEl.textContent = parts.length ? parts.join(' · ') : 'No content metadata';
+  }
+
+  async function loadMessage() {
+    setMessageStatus('Loading live message...', '');
+    try {
+      var content = await api('api/content');
+      applyMessageContent(content);
+      var hasMessage = messageHeadlineEl.value.trim() !== '' || messageSubtextEl.value.trim() !== '';
+      setMessageStatus(hasMessage ? 'Current saved live message loaded.' : 'No live message is currently set.', '');
+    } catch (e) {
+      messageMetaEl.textContent = 'Unavailable';
+      setMessageStatus('Could not load live message: ' + e.message, 'error');
+    }
+  }
+
+  async function submitMessage(headline, subtext, cleared) {
+    if (messageSaving) return;
+    messageSaving = true;
+    messageSaveBtn.disabled = true;
+    messageClearBtn.disabled = true;
+    setMessageStatus(cleared ? 'Clearing live message...' : 'Updating live message...', '');
+    try {
+      var data = await api('api/admin/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headline: headline, subtext: subtext })
+      });
+      applyMessageContent(data);
+      showSseReport(data.sseDeliveries, 'message');
+      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
+      var deliveryText = deliveries.length
+        ? 'sent over SSE to ' + deliveries.length + ' live active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'saved; no active live connections right now, so screens will get it on load/reconnect.';
+      setMessageStatus((cleared ? 'Cleared live message' : 'Updated live message') + ' (revision ' + data.revision + ') and ' + deliveryText, 'ok');
+    } catch (e) {
+      setMessageStatus('Could not update live message: ' + e.message, 'error');
+    } finally {
+      messageSaving = false;
+      messageSaveBtn.disabled = false;
+      messageClearBtn.disabled = false;
+    }
+  }
+
+  function markMessageDirty() {
+    messageDirty = true;
+    updateMessageCounters();
+    setMessageStatus('Unsaved message changes.', 'pending');
   }
 
   async function loadState() {
     loading = true;
-    showSseReport(null);
-    setStatus('Loading ' + modeLabel() + ' settings...', '');
+    setStatus('Loading live settings...', '');
     try {
-      var state = await api('api/state' + modeQuery());
+      var state = await api('api/state');
       applyState(state);
       dirty = false;
       setStatus(state.resetLocalStorage === true
-        ? 'Settings loaded for ' + modeLabel() + '. A local-storage reset is waiting for the next fetch.'
-        : 'Settings loaded for ' + modeLabel() + '.', '');
+        ? 'Live settings loaded. A local-storage reset is waiting for the next fetch.'
+        : 'Live settings loaded.', '');
     } catch (e) {
-      setStatus('Could not load ' + modeLabel() + ' settings: ' + e.message, 'error');
+      setStatus('Could not load live settings: ' + e.message, 'error');
     } finally {
       loading = false;
     }
@@ -888,9 +825,9 @@
     saveBtn.disabled = true;
     resetDefaultsBtn.disabled = true;
     refreshBtn.disabled = true;
-    setStatus('Saving ' + modeLabel() + '...', '');
+    setStatus('Saving live settings...', '');
     try {
-      var state = await api('api/state' + modeQuery(), {
+      var state = await api('api/state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -900,18 +837,16 @@
       var hasReport = Array.isArray(state.sseDeliveries);
       var deliveries = hasReport ? state.sseDeliveries : [];
       showSseReport(state.sseDeliveries);
-      var targetText = editMode === 'preview' ? 'preview' : 'live';
       var sentText = hasReport
-        ? 'Sent settings via SSE to ' + deliveries.length + ' ' + targetText + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
-        : 'The next fetch will load these values.';
-      var savedText = editMode === 'preview' ? 'Saved to preview draft. ' : 'Saved. ';
+        ? 'Sent live settings via SSE to ' + deliveries.length + ' active live connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'The live page will load these values on its next fetch.';
       if (state.resetLocalStorage === true) {
-        setStatus(savedText + sentText + ' Local-storage reset queued for the next fetch; the checkbox clears after confirmation.', 'pending');
+        setStatus('Saved live. ' + sentText + ' Local-storage reset queued for the next fetch; the checkbox clears after confirmation.', 'pending');
       } else {
-        setStatus(savedText + sentText, 'ok');
+        setStatus('Saved live. ' + sentText, 'ok');
       }
     } catch (e) {
-      setStatus('Could not save: ' + e.message, 'error');
+      setStatus('Could not save live settings: ' + e.message, 'error');
     } finally {
       saving = false;
       saveBtn.disabled = false;
@@ -950,17 +885,8 @@
     if (channels && typeof channels === 'object') {
       clientsSummaryEl.textContent = channelSummary('Live', channels.live) + ' | ' + channelSummary('Preview', channels.preview);
     } else {
-      var devices = Number(data && data.devices);
-      var connections = Number(data && data.connections);
-      var unidentified = Number(data && data.unidentifiedConnections);
-      if (!Number.isFinite(connections)) connections = clients.length;
-      if (!Number.isFinite(devices)) devices = 0;
-      if (!Number.isFinite(unidentified)) unidentified = 0;
-      clientsSummaryEl.textContent = devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
-        connections + ' SSE connection' + (connections === 1 ? '' : 's') +
-        (unidentified > 0 ? ' · ' + unidentified + ' unidentified' : '');
+      clientsSummaryEl.textContent = clients.length + ' SSE connection' + (clients.length === 1 ? '' : 's');
     }
-
     while (clientsListEl.firstChild) clientsListEl.removeChild(clientsListEl.firstChild);
     if (!clients.length) {
       var empty = document.createElement('li');
@@ -1001,7 +927,6 @@
   async function loadClients() {
     if (clientsLoading) return;
     clientsLoading = true;
-    clientsRefreshBtn.disabled = true;
     try {
       var data = await api('api/clients');
       renderClients(data);
@@ -1013,153 +938,10 @@
       clientsStatusEl.className = 'clients-status error';
     } finally {
       clientsLoading = false;
-      clientsRefreshBtn.disabled = false;
     }
   }
 
-  function setMessageStatus(text, cls) {
-    messageStatusEl.textContent = text;
-    messageStatusEl.className = 'message-status' + (cls ? ' ' + cls : '');
-  }
-
-  function updateMessageCounters() {
-    var headlineLen = messageHeadlineEl.value.length;
-    var subtextLen = messageSubtextEl.value.length;
-    messageHeadlineCountEl.textContent = headlineLen + ' / ' + MESSAGE_MAX;
-    messageSubtextCountEl.textContent = subtextLen + ' / ' + MESSAGE_MAX;
-    messageHeadlineCountEl.classList.toggle('over', headlineLen > MESSAGE_MAX);
-    messageSubtextCountEl.classList.toggle('over', subtextLen > MESSAGE_MAX);
-  }
-
-  function applyMessageContent(content) {
-    var headline = content && typeof content.headline === 'string' ? content.headline : '';
-    var subtext = content && typeof content.subtext === 'string' ? content.subtext : '';
-    messageHeadlineEl.value = headline;
-    messageSubtextEl.value = subtext;
-    updateMessageCounters();
-    messageDirty = false;
-    var parts = [];
-    var rev = Number(content && content.revision);
-    if (Number.isFinite(rev) && rev > 0) parts.push('Content revision ' + rev);
-    var updatedAt = Number(content && content.updatedAt);
-    if (Number.isFinite(updatedAt) && updatedAt > 0) parts.push('saved ' + new Date(updatedAt).toLocaleString());
-    messageMetaEl.textContent = parts.length ? parts.join(' · ') : 'No content metadata';
-  }
-
-  async function loadMessage() {
-    setMessageStatus('Loading ' + modeLabel() + ' message...', '');
-    try {
-      var content = await api('api/content' + modeQuery());
-      applyMessageContent(content);
-      var hasMessage = messageHeadlineEl.value.trim() !== '' || messageSubtextEl.value.trim() !== '';
-      var prefix = editMode === 'preview' ? 'preview ' : '';
-      setMessageStatus(hasMessage ? 'Current saved ' + prefix + 'message loaded.' : 'No ' + prefix + 'message is currently set.', '');
-    } catch (e) {
-      messageMetaEl.textContent = 'Unavailable';
-      setMessageStatus('Could not load message: ' + e.message, 'error');
-    }
-  }
-
-  async function submitMessage(headline, subtext, cleared) {
-    if (messageSaving) return;
-    messageSaving = true;
-    messageSaveBtn.disabled = true;
-    messageClearBtn.disabled = true;
-    var targetText = editMode === 'preview' ? 'preview draft' : 'live';
-    setMessageStatus(cleared ? 'Clearing ' + targetText + ' message...' : 'Updating ' + targetText + '...', '');
-    try {
-      var data = await api('api/admin/message' + modeQuery(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ headline: headline, subtext: subtext })
-      });
-      applyMessageContent(data);
-      showSseReport(data.sseDeliveries, 'message');
-      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
-      var deliveryText = deliveries.length
-        ? 'sent over SSE to ' + deliveries.length + ' ' + (editMode === 'preview' ? 'preview' : 'live') + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
-        : 'saved; no active ' + (editMode === 'preview' ? 'preview' : 'live') + ' connections right now, so screens will get it on load/reconnect.';
-      var draftText = editMode === 'preview' ? ' preview draft' : '';
-      setMessageStatus((cleared ? 'Cleared' : 'Updated') + draftText + ' (revision ' + data.revision + ') and ' + deliveryText, 'ok');
-    } catch (e) {
-      setMessageStatus('Could not update message: ' + e.message, 'error');
-    } finally {
-      messageSaving = false;
-      messageSaveBtn.disabled = false;
-      messageClearBtn.disabled = false;
-    }
-  }
-
-  async function publishPreviewData() {
-    if (publishing) return;
-    if (!window.confirm('Publish preview settings and content to live screens now? This overwrites live settings/content and sends SSE to live screens.')) return;
-    publishing = true;
-    publishDataBtn.disabled = true;
-    promoteHtmlBtn.disabled = true;
-    setPublishStatus('Publishing preview data to live...', '');
-    try {
-      var data = await api('api/admin/publish', { method: 'POST' });
-      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
-      showSseReport(data.sseDeliveries, 'publish');
-      setPublishStatus('Published preview data to live (settings rev ' + data.settings.settingsRevision + ', content rev ' + data.content.revision + '); sent to ' + deliveries.length + ' live connection' + (deliveries.length === 1 ? '' : 's') + '.', 'ok');
-      if (editMode === 'live') {
-        applyState(data.settings);
-        applyMessageContent(data.content);
-        dirty = false;
-        messageDirty = false;
-      }
-      loadClients();
-    } catch (e) {
-      setPublishStatus('Could not publish preview data: ' + e.message, 'error');
-    } finally {
-      publishing = false;
-      publishDataBtn.disabled = false;
-      promoteHtmlBtn.disabled = false;
-    }
-  }
-
-  async function promotePreviewHtml() {
-    if (publishing) return;
-    if (!window.confirm('Copy the preview HTML/assets into the live screensaver page? Live TVs pick it up on their next page load/restart.')) return;
-    publishing = true;
-    publishDataBtn.disabled = true;
-    promoteHtmlBtn.disabled = true;
-    setPublishStatus('Promoting preview HTML to live...', '');
-    try {
-      var data = await api('api/admin/promote-html', { method: 'POST' });
-      var mediaText = Array.isArray(data.mediaCopied) && data.mediaCopied.length
-        ? '; media copied: ' + data.mediaCopied.join(', ')
-        : '';
-      setPublishStatus('Promoted preview HTML to live (' + data.bytes + ' bytes' + mediaText + '). Live TVs pick it up on their next page load/restart.', 'ok');
-    } catch (e) {
-      setPublishStatus('Could not promote preview HTML: ' + e.message, 'error');
-    } finally {
-      publishing = false;
-      publishDataBtn.disabled = false;
-      promoteHtmlBtn.disabled = false;
-    }
-  }
-
-  function switchMode(mode) {
-    if (mode === editMode || saving || messageSaving) return;
-    if ((dirty || messageDirty) && !window.confirm('Discard unsaved changes and switch to ' + (mode === 'preview' ? 'Preview draft' : 'Live') + '?')) return;
-    editMode = mode;
-    applyModeUi();
-    stopResetWatch();
-    resetWatch = null;
-    dirty = false;
-    messageDirty = false;
-    showSseReport(null);
-    loadState();
-    loadMessage();
-  }
-
-  function markMessageDirty() {
-    messageDirty = true;
-    updateMessageCounters();
-    setMessageStatus('Unsaved message changes.', 'pending');
-  }
-
+  resetEl.addEventListener('change', markDirty);
   messageHeadlineEl.addEventListener('input', markMessageDirty);
   messageSubtextEl.addEventListener('input', markMessageDirty);
   messageSaveBtn.addEventListener('click', function () {
@@ -1176,11 +958,6 @@
     if (messageSaving) return;
     submitMessage('', '', true);
   });
-
-  resetEl.addEventListener('change', function () {
-    markDirty();
-  });
-
   saveBtn.addEventListener('click', saveSettings);
   resetDefaultsBtn.addEventListener('click', function () {
     if (saving) return;
@@ -1192,30 +969,27 @@
     setStatus('Defaults loaded into the form. Click Save settings to apply them.', 'pending');
   });
   refreshBtn.addEventListener('click', function () {
-    if ((dirty || messageDirty) && !window.confirm('Discard unsaved changes and reload values from the server?')) return;
+    if ((dirty || messageDirty) && !window.confirm('Discard unsaved live changes and reload settings and message from the server?')) return;
     loadState();
     loadMessage();
     loadClients();
   });
-  modeLiveBtn.addEventListener('click', function () { switchMode('live'); });
-  modePreviewBtn.addEventListener('click', function () { switchMode('preview'); });
-  publishDataBtn.addEventListener('click', publishPreviewData);
-  promoteHtmlBtn.addEventListener('click', promotePreviewHtml);
-  clientsRefreshBtn.addEventListener('click', loadClients);
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     saveSettings();
   });
 
-  applyModeUi();
   loadState();
   loadMessage();
   loadClients();
   setInterval(function () {
-    if (document.visibilityState !== 'hidden') loadClients();
+    if (document.visibilityState === 'hidden') return;
+    loadClients();
   }, 5000);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') loadClients();
+    if (document.visibilityState === 'visible') {
+      loadClients();
+    }
   });
 })();
 </script>
