@@ -66,6 +66,7 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `POST` / `PUT` | `/api/settings` | none | Validate/update settings + `resetLocalStorage`; returns the settings snapshot + `sseDeliveries` |
 | `GET` | `/api/content` | none | Current content snapshot: content fields, `revision`, `updatedAt`, `serverTime`, active `reminders` |
 | `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
+| `POST` | `/api/ephemeral` | Bearer content token | One-shot live-only event (`{type:"ding"}`); broadcasts `event: ephemeral` with `{id,type,sentAt}` over active SSE connections and returns `{ok,event,sseDeliveries}`. **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected. Not in admin UI yet |
 | `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); bumps content revision, mirrors `state.json`, broadcasts `content` SSE, returns content snapshot + `sseDeliveries` |
 | `GET` | `/api/clients` | none | Active SSE client snapshot: `{ok, now, devices, connections, unidentifiedConnections, deviceIds, clients}`; `devices` is unique non-empty device IDs, `clients` carries connection metadata (IP/name/page/connected seconds); stale closed connections are pruned |
 | `GET` | `/api/events` | none | SSE stream (`text/event-stream`): `retry: 3000`; initial + incremental `event: content` (id/content revision) and `event: settings` (id/`settingsRevision`) snapshots; 15s `: ping` heartbeats |
@@ -119,11 +120,15 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
   heartbeat immediately, on version change, every 60s, and on online/visible. If
   SSE errors, it falls back to polling `/api/content` every 60s (stopped when SSE
   reconnects). There is no periodic `state.json` poll or page reload on the new page.
-- The page listens to both SSE events: `content` updates headline/subtext/items/
+- The page listens to all SSE events: `content` updates headline/subtext/items/
   reminders; `settings` applies config/meta/reset through `settingsRevision`
   ordering (stale revisions ignored; reset at a given revision runs once;
-  version updates only refresh diagnostics/pageVersion, never reload HTML).
-  Heartbeat responses also apply the latest `content` + `settings` snapshots.
+  version updates only refresh diagnostics/pageVersion, never reload HTML);
+  `ephemeral` is live-only and currently handles `type:"ding"` by playing the
+  preloaded `screensavers/christmas/media/ding.wav` (HTMLAudioElement, relative
+  volume 0.65; WebView media autoplay is allowed by the DreamService setting).
+  Ephemeral events are never replayed on reconnect/startup. Heartbeat responses
+  also apply the latest `content` + `settings` snapshots.
 - Reminder overlay (`#reminders`) renders active reminders targeted to this
   device (or untargeted), marks `reminder_shown` once per ID via `/api/device/ack`,
   hides at `expiresAt` using the server-time offset, and is re-synced by SSE/poll.

@@ -18,6 +18,7 @@ const HEARTBEAT_MS = 15000;
 const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items', 'objectDefinitions'];
 const OBJECT_KINDS = ['tree', 'sprite'];
 const ADMIN_MESSAGE_MAX = 300;
+const EPHEMERAL_TYPES = ['ding'];
 
 const LIMITS = {
   scrollSpeedSensitivity: { min: 1, max: 200, integer: false },
@@ -563,6 +564,21 @@ function updateContent(input) {
   return { content, sseDeliveries };
 }
 
+function emitEphemeralEvent(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Request body must be a JSON object' };
+  }
+  for (const key of Object.keys(input)) {
+    if (key !== 'type') return { error: 'Unknown ephemeral field: ' + key };
+  }
+  if (typeof input.type !== 'string' || !input.type.trim()) return { error: 'type is required' };
+  const type = input.type.trim().toLowerCase();
+  if (!EPHEMERAL_TYPES.includes(type)) return { error: 'type must be one of: ' + EPHEMERAL_TYPES.join(', ') };
+  const event = { id: crypto.randomUUID(), type, sentAt: Date.now() };
+  const sseDeliveries = broadcastEvent('ephemeral', event, event.id);
+  return { event, sseDeliveries };
+}
+
 function updateAdminMessage(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { error: 'Request body must be a JSON object' };
@@ -953,6 +969,19 @@ async function handle(req, res) {
     sendJson(res, 200, buildContentSnapshot());
     return;
   }
+  if (req.method === 'POST' && pathname === '/api/ephemeral') {
+    if (!hasContentToken(req)) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
+      return;
+    }
+    let input;
+    try { input = await readBody(req); }
+    catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
+    const result = emitEphemeralEvent(input);
+    if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
+    sendJson(res, 200, { ok: true, event: result.event, sseDeliveries: result.sseDeliveries });
+    return;
+  }
   if ((req.method === 'POST' || req.method === 'PUT') && pathname === '/api/admin/message') {
     let input;
     try { input = await readBody(req); }
@@ -1046,7 +1075,7 @@ async function handle(req, res) {
     res.end();
     return;
   }
-  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/health') {
+  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/ephemeral' || pathname === '/health') {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
     return;
   }

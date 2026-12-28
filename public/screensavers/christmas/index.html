@@ -342,6 +342,8 @@
   var EVENTS_API = '/screensaver-admin/api/events';
   var HEARTBEAT_API = '/screensaver-admin/api/device/heartbeat';
   var ACK_API = '/screensaver-admin/api/device/ack';
+  var DING_AUDIO_URL = '/screensavers/christmas/media/ding.wav';
+  var dingAudio = null;
   var contentRevision = 0;
   var settingsRevision = 0;
   var lastResetSettingsRevision = 0;
@@ -1519,6 +1521,29 @@
     }
   }
 
+  function preloadDingAudio() {
+    if (dingAudio) return dingAudio;
+    try {
+      dingAudio = new Audio(DING_AUDIO_URL);
+      dingAudio.preload = 'auto';
+      dingAudio.volume = 0.65;
+    } catch (e) {
+      dingAudio = null;
+    }
+    return dingAudio;
+  }
+
+  function playDingSound() {
+    var audio = preloadDingAudio();
+    if (!audio) return;
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+      var played = audio.play();
+      if (played && typeof played.catch === 'function') played.catch(function () {});
+    } catch (e) {}
+  }
+
   function connectEvents() {
     if (!window.EventSource) {
       startContentFallback();
@@ -1535,6 +1560,12 @@
     });
     eventSource.addEventListener('settings', function (event) {
       try { applySettingsSnapshot(JSON.parse(event.data)); } catch (e) {}
+    });
+    eventSource.addEventListener('ephemeral', function (event) {
+      try {
+        var payload = JSON.parse(event.data);
+        if (payload && payload.type === 'ding') playDingSound();
+      } catch (e) {}
     });
     eventSource.onopen = function () { stopContentFallback(); };
     eventSource.onerror = function () { startContentFallback(); };
@@ -1644,6 +1675,7 @@
 
   loadSettingsSnapshot();
   loadContent();
+  preloadDingAudio();
   connectEvents();
   sendHeartbeat();
   setInterval(sendHeartbeat, 60000);
