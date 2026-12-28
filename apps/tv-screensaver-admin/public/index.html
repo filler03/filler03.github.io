@@ -101,6 +101,52 @@
     font-weight: 700;
   }
   button.primary:hover { background: #7bea9c; }
+  .mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: auto;
+    padding: 3px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.035);
+  }
+  .mode-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    padding: 0 5px;
+  }
+  .mode-btn {
+    padding: 7px 12px;
+    font-size: 13px;
+    border-radius: 8px;
+    background: transparent;
+    border-color: transparent;
+  }
+  .mode-btn.active {
+    background: rgba(94, 224, 138, 0.18);
+    border-color: rgba(94, 224, 138, 0.55);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .mode-btn.preview.active {
+    background: rgba(243, 201, 105, 0.16);
+    border-color: rgba(243, 201, 105, 0.55);
+    color: var(--warn);
+  }
+  .preview-link {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .preview-link:hover { background: rgba(255, 255, 255, 0.11); }
   .status {
     margin: 0 0 18px;
     padding: 11px 14px;
@@ -219,7 +265,9 @@
     color: var(--text);
     font-size: 13px;
     font-weight: 650;
-    white-space: nowrap;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: right;
   }
   .clients-actions button {
     padding: 7px 12px;
@@ -242,6 +290,28 @@
     border-radius: 10px;
     padding: 10px 12px;
     background: rgba(255, 255, 255, 0.035);
+  }
+  .client-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .client-channel {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(94, 224, 138, 0.45);
+    background: rgba(94, 224, 138, 0.12);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .client-channel.preview {
+    border-color: rgba(243, 201, 105, 0.5);
+    background: rgba(243, 201, 105, 0.12);
+    color: var(--warn);
   }
   .client-device {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -267,6 +337,9 @@
   }
   .clients-status.error { color: var(--danger); }
   .message-card {
+    margin-bottom: 14px;
+  }
+  .publish-card {
     margin-bottom: 14px;
   }
   .message-head {
@@ -346,6 +419,12 @@
     line-height: 1.4;
   }
   .message-status.ok { color: var(--accent); }
+  .publish-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
   .message-status.error { color: var(--danger); }
   .message-status.pending { color: var(--warn); }
   .reset-card {
@@ -401,9 +480,15 @@
   </header>
 
   <div class="toolbar" role="group" aria-label="Settings actions">
+    <div class="mode-switch" role="group" aria-label="Editing target">
+      <span class="mode-label">Editing</span>
+      <button type="button" id="modeLiveBtn" class="mode-btn active" aria-pressed="true">Live</button>
+      <button type="button" id="modePreviewBtn" class="mode-btn preview" aria-pressed="false">Preview draft</button>
+    </div>
     <button type="button" id="refreshBtn">Reload</button>
     <button type="button" id="resetDefaultsBtn">Reset to defaults</button>
     <button type="button" id="saveBtn" class="primary">Save settings</button>
+    <a class="preview-link" id="previewLink" href="/screensavers/christmas-preview/" target="_blank" rel="noopener">Open preview</a>
   </div>
 
   <div id="status" class="status" role="status" aria-live="polite">Loading settings...</div>
@@ -416,7 +501,7 @@
     <div class="clients-head">
       <div>
         <h2 class="clients-title" id="clientsTitle">Connected screens</h2>
-        <p class="help">Devices with an open SSE connection, waiting for live content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
+        <p class="help">Live and preview SSE connections, waiting for content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
       </div>
       <div class="clients-actions">
         <span id="clientsSummary" class="clients-summary">Loading...</span>
@@ -454,6 +539,20 @@
     </div>
   </section>
 
+  <section class="card publish-card" aria-labelledby="publishTitle">
+    <div class="message-head">
+      <div>
+        <h2 class="message-title" id="publishTitle">Preview &amp; publish</h2>
+        <p class="help">Preview edits use draft data and a preview-only SSE channel; live screens stay untouched until you publish. Open the test page at <a href="/screensavers/christmas-preview/" target="_blank" rel="noopener">/screensavers/christmas-preview/</a>.</p>
+      </div>
+    </div>
+    <div class="publish-actions">
+      <button type="button" id="publishDataBtn">Publish preview data to live</button>
+      <button type="button" id="promoteHtmlBtn">Promote preview HTML to live</button>
+      <span id="publishStatus" class="message-status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
   <form id="settingsForm" novalidate>
     <div id="fields" class="grid"></div>
 
@@ -461,8 +560,8 @@
       <input type="checkbox" id="resetLocalStorage" name="resetLocalStorage">
       <div>
         <label class="reset-title" for="resetLocalStorage">Reset local storage on next fetch</label>
-        <p class="reset-desc">Clears the TV's saved scene and control settings on its next poll, then this checkbox clears itself after the TV confirms. Save settings to queue it.</p>
-        <div id="resetWait" hidden>Waiting for the TV's next poll to clear its local storage...</div>
+        <p class="reset-desc">Clears the screen's saved scene and control settings on its next fetch, then this checkbox clears itself after confirmation. Save settings to queue it.</p>
+        <div id="resetWait" hidden>Waiting for the next fetch to clear local storage...</div>
       </div>
     </section>
   </form>
@@ -535,6 +634,13 @@
   var clientsListEl = document.getElementById('clientsList');
   var clientsStatusEl = document.getElementById('clientsStatus');
   var clientsRefreshBtn = document.getElementById('clientsRefreshBtn');
+  var modeLiveBtn = document.getElementById('modeLiveBtn');
+  var modePreviewBtn = document.getElementById('modePreviewBtn');
+  var publishDataBtn = document.getElementById('publishDataBtn');
+  var promoteHtmlBtn = document.getElementById('promoteHtmlBtn');
+  var publishStatusEl = document.getElementById('publishStatus');
+  var editMode = 'live';
+  var publishing = false;
   var MESSAGE_MAX = 300;
   var controls = {};
   var dirty = false;
@@ -545,13 +651,36 @@
   var messageSaving = false;
   var clientsLoading = false;
 
+  function modeQuery() {
+    return editMode === 'preview' ? '?mode=preview' : '';
+  }
+
+  function modeLabel() {
+    return editMode === 'preview' ? 'preview draft' : 'live';
+  }
+
+  function applyModeUi() {
+    var isPreview = editMode === 'preview';
+    modeLiveBtn.classList.toggle('active', !isPreview);
+    modeLiveBtn.setAttribute('aria-pressed', String(!isPreview));
+    modePreviewBtn.classList.toggle('active', isPreview);
+    modePreviewBtn.setAttribute('aria-pressed', String(isPreview));
+    messageSaveBtn.textContent = isPreview ? 'Update preview' : 'Update live';
+  }
+
+  function setPublishStatus(text, cls) {
+    publishStatusEl.textContent = text;
+    publishStatusEl.className = 'message-status' + (cls ? ' ' + cls : '');
+  }
+
   function setStatus(text, cls) {
     statusEl.textContent = text;
     statusEl.className = 'status' + (cls ? ' ' + cls : '');
   }
 
   function showSseReport(deliveries, kind) {
-    var label = kind === 'message' ? 'SSE message' : 'SSE settings';
+    var label = kind === 'publish' ? 'SSE live publish' : (kind === 'message' ? 'SSE message' : 'SSE settings');
+    if (kind !== 'publish' && editMode === 'preview') label += ' (preview)';
     while (sseReportListEl.firstChild) sseReportListEl.removeChild(sseReportListEl.firstChild);
     if (!Array.isArray(deliveries)) {
       sseReportEl.hidden = true;
@@ -702,13 +831,13 @@
   async function checkResetAck() {
     if (saving) return;
     try {
-      var state = await api('api/state');
+      var state = await api('api/state' + modeQuery());
       if (state.resetLocalStorage !== true) {
         stopResetWatch();
         resetEl.checked = false;
         resetWaitEl.hidden = true;
         if (!dirty) applyState(state);
-        setStatus('TV cleared its local storage; the reset checkbox is unchecked.', 'ok');
+        setStatus('Local-storage reset acknowledged for ' + modeLabel() + '; the reset checkbox is unchecked.', 'ok');
       }
     } catch (e) {}
   }
@@ -722,16 +851,16 @@
   async function loadState() {
     loading = true;
     showSseReport(null);
-    setStatus('Loading settings...', '');
+    setStatus('Loading ' + modeLabel() + ' settings...', '');
     try {
-      var state = await api('api/state');
+      var state = await api('api/state' + modeQuery());
       applyState(state);
       dirty = false;
       setStatus(state.resetLocalStorage === true
-        ? 'Settings loaded. A local-storage reset is waiting for the TV to poll.'
-        : 'Settings loaded.', '');
+        ? 'Settings loaded for ' + modeLabel() + '. A local-storage reset is waiting for the next fetch.'
+        : 'Settings loaded for ' + modeLabel() + '.', '');
     } catch (e) {
-      setStatus('Could not load settings: ' + e.message, 'error');
+      setStatus('Could not load ' + modeLabel() + ' settings: ' + e.message, 'error');
     } finally {
       loading = false;
     }
@@ -759,9 +888,9 @@
     saveBtn.disabled = true;
     resetDefaultsBtn.disabled = true;
     refreshBtn.disabled = true;
-    setStatus('Saving...', '');
+    setStatus('Saving ' + modeLabel() + '...', '');
     try {
-      var state = await api('api/state', {
+      var state = await api('api/state' + modeQuery(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -771,13 +900,15 @@
       var hasReport = Array.isArray(state.sseDeliveries);
       var deliveries = hasReport ? state.sseDeliveries : [];
       showSseReport(state.sseDeliveries);
+      var targetText = editMode === 'preview' ? 'preview' : 'live';
       var sentText = hasReport
-        ? 'Sent settings via SSE to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
-        : 'The TV will load these values on its next poll.';
+        ? 'Sent settings via SSE to ' + deliveries.length + ' ' + targetText + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'The next fetch will load these values.';
+      var savedText = editMode === 'preview' ? 'Saved to preview draft. ' : 'Saved. ';
       if (state.resetLocalStorage === true) {
-        setStatus('Saved. ' + sentText + ' Local-storage reset queued for the next fetch; the checkbox will clear after the TV confirms.', 'pending');
+        setStatus(savedText + sentText + ' Local-storage reset queued for the next fetch; the checkbox clears after confirmation.', 'pending');
       } else {
-        setStatus('Saved. ' + sentText, 'ok');
+        setStatus(savedText + sentText, 'ok');
       }
     } catch (e) {
       setStatus('Could not save: ' + e.message, 'error');
@@ -799,24 +930,36 @@
     return h + 'h ' + (m % 60) + 'm';
   }
 
+  function channelSummary(label, stats) {
+    stats = stats || {};
+    var devices = Number(stats.devices);
+    var connections = Number(stats.connections);
+    var unidentified = Number(stats.unidentifiedConnections);
+    if (!Number.isFinite(devices)) devices = 0;
+    if (!Number.isFinite(connections)) connections = 0;
+    if (!Number.isFinite(unidentified)) unidentified = 0;
+    var text = label + ': ' + devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
+      connections + ' connection' + (connections === 1 ? '' : 's');
+    if (unidentified > 0) text += ' · ' + unidentified + ' unidentified';
+    return text;
+  }
+
   function renderClients(data) {
     var clients = data && Array.isArray(data.clients) ? data.clients : [];
-    var devices = Number(data && data.devices);
-    var connections = Number(data && data.connections);
-    var unidentified = Number(data && data.unidentifiedConnections);
-    if (!Number.isFinite(devices)) {
-      var uniqueIds = {};
-      clients.forEach(function (c) { if (c && c.deviceId) uniqueIds[c.deviceId] = true; });
-      devices = Object.keys(uniqueIds).length;
+    var channels = data && data.channels;
+    if (channels && typeof channels === 'object') {
+      clientsSummaryEl.textContent = channelSummary('Live', channels.live) + ' | ' + channelSummary('Preview', channels.preview);
+    } else {
+      var devices = Number(data && data.devices);
+      var connections = Number(data && data.connections);
+      var unidentified = Number(data && data.unidentifiedConnections);
+      if (!Number.isFinite(connections)) connections = clients.length;
+      if (!Number.isFinite(devices)) devices = 0;
+      if (!Number.isFinite(unidentified)) unidentified = 0;
+      clientsSummaryEl.textContent = devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
+        connections + ' SSE connection' + (connections === 1 ? '' : 's') +
+        (unidentified > 0 ? ' · ' + unidentified + ' unidentified' : '');
     }
-    if (!Number.isFinite(connections)) connections = clients.length;
-    if (!Number.isFinite(unidentified)) {
-      unidentified = clients.filter(function (c) { return !c || !c.deviceId; }).length;
-    }
-    var summary = devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
-      connections + ' SSE connection' + (connections === 1 ? '' : 's');
-    if (unidentified > 0) summary += ' · ' + unidentified + ' unidentified';
-    clientsSummaryEl.textContent = summary;
 
     while (clientsListEl.firstChild) clientsListEl.removeChild(clientsListEl.firstChild);
     if (!clients.length) {
@@ -829,10 +972,18 @@
     clients.forEach(function (client) {
       var li = document.createElement('li');
       li.className = 'client-item';
-      var device = document.createElement('div');
+      var channel = client.channel === 'preview' ? 'preview' : 'live';
+      var top = document.createElement('div');
+      top.className = 'client-top';
+      var badge = document.createElement('span');
+      badge.className = 'client-channel' + (channel === 'preview' ? ' preview' : '');
+      badge.textContent = channel === 'preview' ? 'PREVIEW' : 'LIVE';
+      var device = document.createElement('span');
       device.className = 'client-device';
       device.textContent = client.deviceId || 'Unidentified device';
-      li.appendChild(device);
+      top.appendChild(badge);
+      top.appendChild(device);
+      li.appendChild(top);
       var meta = document.createElement('div');
       meta.className = 'client-meta';
       var parts = [];
@@ -896,12 +1047,13 @@
   }
 
   async function loadMessage() {
-    setMessageStatus('Loading message...', '');
+    setMessageStatus('Loading ' + modeLabel() + ' message...', '');
     try {
-      var content = await api('api/content');
+      var content = await api('api/content' + modeQuery());
       applyMessageContent(content);
       var hasMessage = messageHeadlineEl.value.trim() !== '' || messageSubtextEl.value.trim() !== '';
-      setMessageStatus(hasMessage ? 'Current saved message loaded.' : 'No message is currently set.', '');
+      var prefix = editMode === 'preview' ? 'preview ' : '';
+      setMessageStatus(hasMessage ? 'Current saved ' + prefix + 'message loaded.' : 'No ' + prefix + 'message is currently set.', '');
     } catch (e) {
       messageMetaEl.textContent = 'Unavailable';
       setMessageStatus('Could not load message: ' + e.message, 'error');
@@ -913,9 +1065,10 @@
     messageSaving = true;
     messageSaveBtn.disabled = true;
     messageClearBtn.disabled = true;
-    setMessageStatus(cleared ? 'Clearing message...' : 'Updating live...', '');
+    var targetText = editMode === 'preview' ? 'preview draft' : 'live';
+    setMessageStatus(cleared ? 'Clearing ' + targetText + ' message...' : 'Updating ' + targetText + '...', '');
     try {
-      var data = await api('api/admin/message', {
+      var data = await api('api/admin/message' + modeQuery(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ headline: headline, subtext: subtext })
@@ -924,9 +1077,10 @@
       showSseReport(data.sseDeliveries, 'message');
       var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
       var deliveryText = deliveries.length
-        ? 'sent live via SSE to ' + deliveries.length + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
-        : 'saved; no active screen connections right now, so screens will get it on load/reconnect.';
-      setMessageStatus((cleared ? 'Cleared' : 'Updated') + ' (revision ' + data.revision + ') and ' + deliveryText, 'ok');
+        ? 'sent over SSE to ' + deliveries.length + ' ' + (editMode === 'preview' ? 'preview' : 'live') + ' active connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'saved; no active ' + (editMode === 'preview' ? 'preview' : 'live') + ' connections right now, so screens will get it on load/reconnect.';
+      var draftText = editMode === 'preview' ? ' preview draft' : '';
+      setMessageStatus((cleared ? 'Cleared' : 'Updated') + draftText + ' (revision ' + data.revision + ') and ' + deliveryText, 'ok');
     } catch (e) {
       setMessageStatus('Could not update message: ' + e.message, 'error');
     } finally {
@@ -934,6 +1088,70 @@
       messageSaveBtn.disabled = false;
       messageClearBtn.disabled = false;
     }
+  }
+
+  async function publishPreviewData() {
+    if (publishing) return;
+    if (!window.confirm('Publish preview settings and content to live screens now? This overwrites live settings/content and sends SSE to live screens.')) return;
+    publishing = true;
+    publishDataBtn.disabled = true;
+    promoteHtmlBtn.disabled = true;
+    setPublishStatus('Publishing preview data to live...', '');
+    try {
+      var data = await api('api/admin/publish', { method: 'POST' });
+      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
+      showSseReport(data.sseDeliveries, 'publish');
+      setPublishStatus('Published preview data to live (settings rev ' + data.settings.settingsRevision + ', content rev ' + data.content.revision + '); sent to ' + deliveries.length + ' live connection' + (deliveries.length === 1 ? '' : 's') + '.', 'ok');
+      if (editMode === 'live') {
+        applyState(data.settings);
+        applyMessageContent(data.content);
+        dirty = false;
+        messageDirty = false;
+      }
+      loadClients();
+    } catch (e) {
+      setPublishStatus('Could not publish preview data: ' + e.message, 'error');
+    } finally {
+      publishing = false;
+      publishDataBtn.disabled = false;
+      promoteHtmlBtn.disabled = false;
+    }
+  }
+
+  async function promotePreviewHtml() {
+    if (publishing) return;
+    if (!window.confirm('Copy the preview HTML/assets into the live screensaver page? Live TVs pick it up on their next page load/restart.')) return;
+    publishing = true;
+    publishDataBtn.disabled = true;
+    promoteHtmlBtn.disabled = true;
+    setPublishStatus('Promoting preview HTML to live...', '');
+    try {
+      var data = await api('api/admin/promote-html', { method: 'POST' });
+      var mediaText = Array.isArray(data.mediaCopied) && data.mediaCopied.length
+        ? '; media copied: ' + data.mediaCopied.join(', ')
+        : '';
+      setPublishStatus('Promoted preview HTML to live (' + data.bytes + ' bytes' + mediaText + '). Live TVs pick it up on their next page load/restart.', 'ok');
+    } catch (e) {
+      setPublishStatus('Could not promote preview HTML: ' + e.message, 'error');
+    } finally {
+      publishing = false;
+      publishDataBtn.disabled = false;
+      promoteHtmlBtn.disabled = false;
+    }
+  }
+
+  function switchMode(mode) {
+    if (mode === editMode || saving || messageSaving) return;
+    if ((dirty || messageDirty) && !window.confirm('Discard unsaved changes and switch to ' + (mode === 'preview' ? 'Preview draft' : 'Live') + '?')) return;
+    editMode = mode;
+    applyModeUi();
+    stopResetWatch();
+    resetWatch = null;
+    dirty = false;
+    messageDirty = false;
+    showSseReport(null);
+    loadState();
+    loadMessage();
   }
 
   function markMessageDirty() {
@@ -979,12 +1197,17 @@
     loadMessage();
     loadClients();
   });
+  modeLiveBtn.addEventListener('click', function () { switchMode('live'); });
+  modePreviewBtn.addEventListener('click', function () { switchMode('preview'); });
+  publishDataBtn.addEventListener('click', publishPreviewData);
+  promoteHtmlBtn.addEventListener('click', promotePreviewHtml);
   clientsRefreshBtn.addEventListener('click', loadClients);
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     saveSettings();
   });
 
+  applyModeUi();
   loadState();
   loadMessage();
   loadClients();

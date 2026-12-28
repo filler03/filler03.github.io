@@ -179,6 +179,24 @@
     gap: 1.2vmin;
     pointer-events: none;
   }
+  .preview-badge {
+    position: fixed;
+    top: 3.2vmin;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    padding: 0.7vmin 1.5vmin;
+    border-radius: 999px;
+    background: rgba(243, 201, 105, 0.94);
+    color: #251b05;
+    font-size: clamp(11px, 1.4vmin, 22px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 0.4vmin 1.4vmin rgba(0, 0, 0, 0.35);
+  }
   .interactive-hint {
     display: flex;
     align-items: center;
@@ -332,16 +350,21 @@
   var lastSceneTime = 0;
   var hudTimer = null;
   var sceneInitialized = false;
-  var SETTINGS_KEY = 'tvs-screensaver:settings:v1';
-  var SCENE_KEY = 'tvs-screensaver:scene:v1';
+  var PREVIEW_MODE = window.location.pathname.indexOf('/screensavers/christmas-preview') === 0;
+  var STORAGE_PREFIX = PREVIEW_MODE ? 'tvs-screensaver:preview:' : 'tvs-screensaver:';
+  var SETTINGS_KEY = STORAGE_PREFIX + 'settings:v1';
+  var SCENE_KEY = STORAGE_PREFIX + 'scene:v1';
   var STORAGE_SCHEMA = 2;
-  var SCHEMA_KEY = 'tvs-screensaver:schema';
-  var DEVICE_KEY = 'tvs-screensaver:device:v1';
+  var SCHEMA_KEY = STORAGE_PREFIX + 'schema';
+  var DEVICE_KEY = STORAGE_PREFIX + 'device:v1';
   var LOCAL_PERSISTENCE_ENABLED = false;
-  var CONTENT_API = '/screensaver-admin/api/content';
-  var EVENTS_API = '/screensaver-admin/api/events';
-  var HEARTBEAT_API = '/screensaver-admin/api/device/heartbeat';
-  var ACK_API = '/screensaver-admin/api/device/ack';
+  var API_BASE = PREVIEW_MODE ? '/screensaver-admin/api/preview' : '/screensaver-admin/api';
+  var CONTENT_API = API_BASE + '/content';
+  var SETTINGS_API = API_BASE + '/settings';
+  var EVENTS_API = API_BASE + '/events';
+  var HEARTBEAT_API = API_BASE + '/device/heartbeat';
+  var ACK_API = API_BASE + '/device/ack';
+  var RESET_ACK_API = API_BASE + '/ack-reset';
   var DING_AUDIO_URL = '/screensavers/christmas/media/ding.wav';
   var dingAudio = null;
   var contentRevision = 0;
@@ -1298,6 +1321,13 @@
     requestAnimationFrame(renderScene);
   }
 
+  if (PREVIEW_MODE) {
+    document.title = 'Preview - TaskChicken Screensaver';
+    var previewBadge = document.createElement('div');
+    previewBadge.className = 'preview-badge';
+    previewBadge.textContent = 'Preview - test area';
+    document.body.appendChild(previewBadge);
+  }
   applyObjectDefinitions(defaultObjectDefinitions(), true);
   resizeScene();
   window.addEventListener('resize', resizeScene);
@@ -1502,7 +1532,7 @@
   }
 
   function loadSettingsSnapshot() {
-    fetch('/screensaver-admin/api/settings?_=' + Date.now(), { cache: 'no-store' })
+    fetch(SETTINGS_API + '?_=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.json(); })
       .then(applySettingsSnapshot)
       .catch(function () {});
@@ -1644,7 +1674,7 @@
     if (W > 0 && H > 0) seedScene();
     sendDeviceAck('reset', '');
     try {
-      fetch('/screensaver-admin/api/ack-reset', { method: 'POST', cache: 'no-store' }).catch(function () {});
+      fetch(RESET_ACK_API, { method: 'POST', cache: 'no-store' }).catch(function () {});
     } catch (e) {}
   }
 

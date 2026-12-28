@@ -9,6 +9,10 @@ const { DatabaseSync } = require('node:sqlite');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3500);
 const STATE_FILE = process.env.STATE_FILE || path.resolve(__dirname, '../../public/screensavers/christmas/state.json');
+const LIVE_DIR = process.env.LIVE_DIR || path.resolve(__dirname, '../../public/screensavers/christmas');
+const PREVIEW_DIR = process.env.PREVIEW_DIR || path.resolve(__dirname, '../../public/screensavers/christmas-preview');
+const LIVE_INDEX = path.join(LIVE_DIR, 'index.html');
+const PREVIEW_INDEX = path.join(PREVIEW_DIR, 'index.html');
 const ADMIN_HTML = path.join(__dirname, 'public', 'index.html');
 const DATA_DIR = process.env.DATA_DIR || process.env.STATE_DIRECTORY || '/var/lib/screensaver-admin';
 const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'screensaver.db');
@@ -19,6 +23,7 @@ const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items', '
 const OBJECT_KINDS = ['tree', 'sprite'];
 const ADMIN_MESSAGE_MAX = 300;
 const EPHEMERAL_TYPES = ['ding'];
+const EPHEMERAL_CHANNELS = ['live', 'preview'];
 
 const LIMITS = {
   scrollSpeedSensitivity: { min: 1, max: 200, integer: false },
@@ -150,6 +155,18 @@ function defaultObjectDefinitions() {
   }];
 }
 
+function normalizeScope(scope) {
+  return scope === 'preview' ? 'preview' : 'live';
+}
+
+function scopeKey(scope, key) {
+  return normalizeScope(scope) === 'preview' ? 'preview:' + key : key;
+}
+
+function requestScope(url) {
+  return normalizeScope(String(url.searchParams.get('mode') || '').trim().toLowerCase());
+}
+
 function initializeStore() {
   const legacy = readLegacyState();
   const haveMeta = kvHas('meta');
@@ -192,6 +209,18 @@ function initializeStore() {
   if (!fs.existsSync(STATE_FILE)) writeCompatibilityState();
 }
 
+function initializePreviewStore() {
+  if (!kvHas('preview:settings')) kvSet('preview:settings', getSettings());
+  if (!kvHas('preview:content')) {
+    const preview = Object.assign({}, getContent());
+    preview.revision = 1;
+    preview.updatedAt = Date.now();
+    kvSet('preview:content', preview);
+  }
+  if (!kvHas('preview:reset')) kvSet('preview:reset', false);
+  if (!kvHas('preview:settingsRevision')) kvSet('preview:settingsRevision', 1);
+}
+
 function getMeta() {
   const stored = kvGet('meta', null) || {};
   const out = defaultMeta();
@@ -199,8 +228,9 @@ function getMeta() {
   return out;
 }
 
-function getSettings() {
-  const stored = kvGet('settings', null) || {};
+function getSettings(scope) {
+  scope = normalizeScope(scope);
+  const stored = kvGet(scopeKey(scope, 'settings'), null) || {};
   const out = defaultSettings();
   for (const k of SETTINGS_ORDER) {
     if (typeof stored[k] === 'number' && Number.isFinite(stored[k])) out[k] = stored[k];
@@ -208,47 +238,51 @@ function getSettings() {
   return out;
 }
 
-function getReset() {
-  return kvGet('reset', false) === true;
+function getReset(scope) {
+  return kvGet(scopeKey(scope, 'reset'), false) === true;
 }
 
-function getSettingsRevision() {
-  const rev = Number(kvGet('settingsRevision', 1));
+function getSettingsRevision(scope) {
+  const rev = Number(kvGet(scopeKey(scope, 'settingsRevision'), 1));
   return Number.isInteger(rev) && rev > 0 ? rev : 1;
 }
 
-function bumpSettingsRevision() {
-  const rev = getSettingsRevision() + 1;
-  kvSet('settingsRevision', rev);
+function bumpSettingsRevision(scope) {
+  scope = normalizeScope(scope);
+  const rev = getSettingsRevision(scope) + 1;
+  kvSet(scopeKey(scope, 'settingsRevision'), rev);
   return rev;
 }
 
-function settingsSnapshot() {
+function settingsSnapshot(scope) {
+  scope = normalizeScope(scope);
   const meta = getMeta();
-  const settings = getSettings();
+  const settings = getSettings(scope);
   const out = {};
   for (const k of META_ORDER) out[k] = meta[k];
   for (const k of SETTINGS_ORDER) out[k] = settings[k];
-  out.resetLocalStorage = getReset();
-  out.settingsRevision = getSettingsRevision();
+  out.resetLocalStorage = getReset(scope);
+  out.settingsRevision = getSettingsRevision(scope);
   out.serverTime = Date.now();
   return out;
 }
 
-function getContent() {
-  const stored = kvGet('content', null);
+function getContent(scope) {
+  scope = normalizeScope(scope);
+  const stored = kvGet(scopeKey(scope, 'content'), null);
   if (stored && typeof stored === 'object' && !Array.isArray(stored)) return stored;
   return { headline: '', subtext: '', items: [], revision: 1, updatedAt: Date.now() };
 }
 
-function buildState() {
+function buildState(scope) {
+  scope = normalizeScope(scope);
   const meta = getMeta();
-  const settings = getSettings();
-  const content = getContent();
+  const settings = getSettings(scope);
+  const content = getContent(scope);
   const state = {};
   for (const k of META_ORDER) state[k] = meta[k];
   for (const k of SETTINGS_ORDER) state[k] = settings[k];
-  state.resetLocalStorage = getReset();
+  state.resetLocalStorage = getReset(scope);
   for (const k of Object.keys(content)) {
     if (k === 'revision' || k === 'updatedAt') continue;
     state[k] = content[k];
@@ -347,7 +381,8 @@ function hasContentToken(req) {
   return !!match && safeEqual(match[1].trim(), CONTENT_TOKEN);
 }
 
-function validateSettingsInput(input) {
+function validateSettingsInput(input, scope) {
+  scope = normalizeScope(scope);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { error: 'Request body must be a JSON object' };
   }
@@ -355,8 +390,8 @@ function validateSettingsInput(input) {
   for (const key of Object.keys(input)) {
     if (!allowed.has(key)) return { error: 'Unknown setting: ' + key };
   }
-  const settings = getSettings();
-  let reset = getReset();
+  const settings = getSettings(scope);
+  let reset = getReset(scope);
   let resetProvided = false;
   for (const [key, lim] of Object.entries(LIMITS)) {
     if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
@@ -383,14 +418,15 @@ function validateSettingsInput(input) {
   return { settings, reset, resetProvided };
 }
 
-function updateSettings(input) {
-  const result = validateSettingsInput(input);
+function updateSettings(input, scope) {
+  scope = normalizeScope(scope);
+  const result = validateSettingsInput(input, scope);
   if (result.error) return result;
-  kvSet('settings', result.settings);
-  if (result.resetProvided) kvSet('reset', result.reset);
-  bumpSettingsRevision();
-  writeCompatibilityState();
-  const sseDeliveries = broadcastSettings();
+  kvSet(scopeKey(scope, 'settings'), result.settings);
+  if (result.resetProvided) kvSet(scopeKey(scope, 'reset'), result.reset);
+  bumpSettingsRevision(scope);
+  if (scope === 'live') writeCompatibilityState();
+  const sseDeliveries = broadcastSettings(scope);
   return { settings: result.settings, reset: result.reset, sseDeliveries };
 }
 
@@ -462,14 +498,15 @@ function validateObjectDefinitions(list) {
   return { definitions: defs };
 }
 
-function validateContentInput(input) {
+function validateContentInput(input, scope) {
+  scope = normalizeScope(scope);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { error: 'Request body must be a JSON object' };
   }
   for (const key of Object.keys(input)) {
     if (!CONTENT_FIELDS.includes(key)) return { error: 'Unknown content field: ' + key };
   }
-  const content = getContent();
+  const content = getContent(scope);
   if ('headline' in input) {
     if (typeof input.headline !== 'string' || input.headline.length > 4000) return { error: 'headline must be a string up to 4000 characters' };
     content.headline = input.headline;
@@ -503,11 +540,12 @@ function validateContentInput(input) {
   return { content };
 }
 
-function bumpContentRevision() {
-  const content = getContent();
+function bumpContentRevision(scope) {
+  scope = normalizeScope(scope);
+  const content = getContent(scope);
   content.revision = (Number.isInteger(content.revision) && content.revision > 0 ? content.revision : 1) + 1;
   content.updatedAt = Date.now();
-  kvSet('content', content);
+  kvSet(scopeKey(scope, 'content'), content);
   return content;
 }
 
@@ -536,8 +574,9 @@ function activeReminders(now) {
   }));
 }
 
-function buildContentSnapshot() {
-  const content = getContent();
+function buildContentSnapshot(scope) {
+  scope = normalizeScope(scope);
+  const content = getContent(scope);
   const now = Date.now();
   const snapshot = {};
   for (const key of Object.keys(content)) {
@@ -548,19 +587,20 @@ function buildContentSnapshot() {
   snapshot.revision = Number.isInteger(content.revision) ? content.revision : 1;
   snapshot.updatedAt = Number.isFinite(content.updatedAt) ? content.updatedAt : 0;
   snapshot.serverTime = now;
-  snapshot.reminders = activeReminders(now);
+  snapshot.reminders = scope === 'preview' ? [] : activeReminders(now);
   return snapshot;
 }
 
-function updateContent(input) {
-  const result = validateContentInput(input);
+function updateContent(input, scope) {
+  scope = normalizeScope(scope);
+  const result = validateContentInput(input, scope);
   if (result.error) return result;
   const content = result.content;
   content.revision = (Number.isInteger(content.revision) && content.revision > 0 ? content.revision : 1) + 1;
   content.updatedAt = Date.now();
-  kvSet('content', content);
-  writeCompatibilityState();
-  const sseDeliveries = broadcastContent();
+  kvSet(scopeKey(scope, 'content'), content);
+  if (scope === 'live') writeCompatibilityState();
+  const sseDeliveries = broadcastContent(scope);
   return { content, sseDeliveries };
 }
 
@@ -569,17 +609,20 @@ function emitEphemeralEvent(input) {
     return { error: 'Request body must be a JSON object' };
   }
   for (const key of Object.keys(input)) {
-    if (key !== 'type') return { error: 'Unknown ephemeral field: ' + key };
+    if (key !== 'type' && key !== 'channel') return { error: 'Unknown ephemeral field: ' + key };
   }
   if (typeof input.type !== 'string' || !input.type.trim()) return { error: 'type is required' };
   const type = input.type.trim().toLowerCase();
   if (!EPHEMERAL_TYPES.includes(type)) return { error: 'type must be one of: ' + EPHEMERAL_TYPES.join(', ') };
-  const event = { id: crypto.randomUUID(), type, sentAt: Date.now() };
-  const sseDeliveries = broadcastEvent('ephemeral', event, event.id);
+  const channel = input.channel == null ? 'live' : String(input.channel).trim().toLowerCase();
+  if (!EPHEMERAL_CHANNELS.includes(channel)) return { error: 'channel must be one of: ' + EPHEMERAL_CHANNELS.join(', ') };
+  const event = { id: crypto.randomUUID(), type, channel, sentAt: Date.now() };
+  const sseDeliveries = broadcastEvent('ephemeral', event, event.id, channel);
   return { event, sseDeliveries };
 }
 
-function updateAdminMessage(input) {
+function updateAdminMessage(input, scope) {
+  scope = normalizeScope(scope);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { error: 'Request body must be a JSON object' };
   }
@@ -598,9 +641,69 @@ function updateAdminMessage(input) {
     if (text.length > ADMIN_MESSAGE_MAX) return { error: key + ' must be up to ' + ADMIN_MESSAGE_MAX + ' characters' };
     patch[key] = text;
   }
-  const result = updateContent(patch);
+  const result = updateContent(patch, scope);
   if (result.error) return result;
-  return { content: buildContentSnapshot(), sseDeliveries: result.sseDeliveries };
+  return { content: buildContentSnapshot(scope), sseDeliveries: result.sseDeliveries };
+}
+
+function publishPreviewData() {
+  const draftSettings = getSettings('preview');
+  kvSet('settings', draftSettings);
+  bumpSettingsRevision('live');
+  const draftContent = getContent('preview');
+  const liveContent = getContent('live');
+  const nextContent = {};
+  for (const key of CONTENT_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(draftContent, key)) nextContent[key] = draftContent[key];
+  }
+  if (!('headline' in nextContent)) nextContent.headline = '';
+  if (!('subtext' in nextContent)) nextContent.subtext = '';
+  if (!('items' in nextContent)) nextContent.items = [];
+  nextContent.revision = (Number.isInteger(liveContent.revision) && liveContent.revision > 0 ? liveContent.revision : 1) + 1;
+  nextContent.updatedAt = Date.now();
+  kvSet('content', nextContent);
+  writeCompatibilityState();
+  broadcastSettings('live');
+  const sseDeliveries = broadcastContent('live');
+  return {
+    settings: settingsSnapshot('live'),
+    content: buildContentSnapshot('live'),
+    sseDeliveries,
+  };
+}
+
+function promotePreviewHtml() {
+  let html;
+  let previewMode = 0o644;
+  try {
+    html = fs.readFileSync(PREVIEW_INDEX, 'utf8');
+    previewMode = fs.statSync(PREVIEW_INDEX).mode & 0o777;
+  } catch (e) {
+    return { error: 'Preview index.html not found' };
+  }
+  if (!html.trim()) return { error: 'Preview index.html is empty' };
+  const copiedMedia = [];
+  const previewMedia = path.join(PREVIEW_DIR, 'media');
+  if (fs.existsSync(previewMedia) && fs.statSync(previewMedia).isDirectory()) {
+    const liveMedia = path.join(LIVE_DIR, 'media');
+    fs.mkdirSync(liveMedia, { recursive: true });
+    for (const entry of fs.readdirSync(previewMedia, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      fs.copyFileSync(path.join(previewMedia, entry.name), path.join(liveMedia, entry.name));
+      copiedMedia.push(entry.name);
+    }
+  }
+  let liveMode = previewMode;
+  try { liveMode = fs.statSync(LIVE_INDEX).mode & 0o777; } catch (e) {}
+  const tmp = path.join(LIVE_DIR, '.index-' + process.pid + '-' + Date.now() + '.tmp');
+  fs.writeFileSync(tmp, html, { mode: liveMode });
+  fs.renameSync(tmp, LIVE_INDEX);
+  return {
+    ok: true,
+    promotedAt: Date.now(),
+    bytes: Buffer.byteLength(html),
+    mediaCopied: copiedMedia,
+  };
 }
 
 function reminderRowToJson(row) {
@@ -729,16 +832,18 @@ function recordAck(deviceId, kind, refId, meta) {
   return at;
 }
 
-function clearResetFlag() {
-  if (!getReset()) return false;
-  kvSet('reset', false);
-  bumpSettingsRevision();
-  writeCompatibilityState();
-  broadcastSettings();
+function clearResetFlag(scope) {
+  scope = normalizeScope(scope);
+  if (!getReset(scope)) return false;
+  kvSet(scopeKey(scope, 'reset'), false);
+  bumpSettingsRevision(scope);
+  if (scope === 'live') writeCompatibilityState();
+  broadcastSettings(scope);
   return true;
 }
 
-function recordHeartbeat(input, req) {
+function recordHeartbeat(input, req, scope) {
+  scope = normalizeScope(scope);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Request body must be a JSON object' };
   const deviceId = typeof input.deviceId === 'string' ? input.deviceId.trim() : '';
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId)) return { error: 'deviceId must be 8-80 letters, numbers, underscores, or hyphens' };
@@ -747,23 +852,25 @@ function recordHeartbeat(input, req) {
   const pageVersion = typeof input.pageVersion === 'string' ? input.pageVersion.slice(0, 64) : '';
   const ua = String(req.headers['user-agent'] || '').slice(0, 300);
   const contentRevision = Number.isInteger(Number(input.contentRevision)) ? Number(input.contentRevision) : 0;
-  db.prepare(`
-    INSERT INTO devices (device_id, name, page_version, user_agent, content_revision, last_seen_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(device_id) DO UPDATE SET
-      name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE devices.name END,
-      page_version = excluded.page_version,
-      user_agent = excluded.user_agent,
-      content_revision = excluded.content_revision,
-      last_seen_at = excluded.last_seen_at
-  `).run(deviceId, name, pageVersion, ua, contentRevision, now, now);
+  if (scope === 'live') {
+    db.prepare(`
+      INSERT INTO devices (device_id, name, page_version, user_agent, content_revision, last_seen_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(device_id) DO UPDATE SET
+        name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE devices.name END,
+        page_version = excluded.page_version,
+        user_agent = excluded.user_agent,
+        content_revision = excluded.content_revision,
+        last_seen_at = excluded.last_seen_at
+    `).run(deviceId, name, pageVersion, ua, contentRevision, now, now);
+  }
   for (const meta of sseClients.values()) {
-    if (meta.deviceId !== deviceId) continue;
+    if (meta.deviceId !== deviceId || normalizeScope(meta.channel) !== scope) continue;
     if (name) meta.name = name;
     if (pageVersion) meta.pageVersion = pageVersion;
     if (ua) meta.userAgent = ua;
   }
-  return { ok: true, serverTime: now, content: buildContentSnapshot(), settings: settingsSnapshot() };
+  return { ok: true, serverTime: now, content: buildContentSnapshot(scope), settings: settingsSnapshot(scope) };
 }
 
 const sseClients = new Map();
@@ -776,6 +883,7 @@ function clientIp(req) {
 function publicClientInfo(meta) {
   return {
     connectionId: meta.connectionId,
+    channel: normalizeScope(meta.channel),
     deviceId: meta.deviceId || '',
     name: meta.name || '',
     pageVersion: meta.pageVersion || '',
@@ -799,18 +907,39 @@ function connectedClientsSnapshot() {
     (Number(a.connectedAt) || 0) - (Number(b.connectedAt) || 0) ||
     String(a.connectionId || '').localeCompare(String(b.connectionId || ''))
   );
-  const deviceIds = new Set();
+  const channelStats = {
+    live: { ids: new Set(), connections: 0, unidentifiedConnections: 0 },
+    preview: { ids: new Set(), connections: 0, unidentifiedConnections: 0 },
+  };
+  const allIds = new Set();
   let unidentifiedConnections = 0;
   for (const client of clients) {
-    if (client.deviceId) deviceIds.add(client.deviceId);
-    else unidentifiedConnections++;
+    const stats = channelStats[normalizeScope(client.channel)];
+    stats.connections++;
+    if (client.deviceId) {
+      stats.ids.add(client.deviceId);
+      allIds.add(client.deviceId);
+    } else {
+      stats.unidentifiedConnections++;
+      unidentifiedConnections++;
+    }
+  }
+  const channels = {};
+  for (const name of ['live', 'preview']) {
+    channels[name] = {
+      devices: channelStats[name].ids.size,
+      connections: channelStats[name].connections,
+      unidentifiedConnections: channelStats[name].unidentifiedConnections,
+      deviceIds: Array.from(channelStats[name].ids).sort(),
+    };
   }
   return {
     now: Date.now(),
-    devices: deviceIds.size,
+    devices: allIds.size,
     connections: clients.length,
     unidentifiedConnections,
-    deviceIds: Array.from(deviceIds).sort(),
+    deviceIds: Array.from(allIds).sort(),
+    channels,
     clients,
   };
 }
@@ -826,7 +955,8 @@ function sendSseEvent(res, eventName, data, id) {
   }
 }
 
-function broadcastEvent(eventName, data, id) {
+function broadcastEvent(eventName, data, id, channel) {
+  const targetChannel = normalizeScope(channel);
   const deliveries = [];
   if (!sseClients.size) return deliveries;
   for (const [res, meta] of Array.from(sseClients.entries())) {
@@ -834,21 +964,24 @@ function broadcastEvent(eventName, data, id) {
       sseClients.delete(res);
       continue;
     }
+    if (normalizeScope(meta.channel) !== targetChannel) continue;
     if (sendSseEvent(res, eventName, data, id)) deliveries.push(publicClientInfo(meta));
   }
   return deliveries;
 }
 
-function broadcastContent() {
+function broadcastContent(scope) {
+  scope = normalizeScope(scope);
   if (!sseClients.size) return [];
-  const snapshot = buildContentSnapshot();
-  return broadcastEvent('content', snapshot, snapshot.revision);
+  const snapshot = buildContentSnapshot(scope);
+  return broadcastEvent('content', snapshot, snapshot.revision, scope);
 }
 
-function broadcastSettings() {
+function broadcastSettings(scope) {
+  scope = normalizeScope(scope);
   if (!sseClients.size) return [];
-  const snapshot = settingsSnapshot();
-  return broadcastEvent('settings', snapshot, snapshot.settingsRevision);
+  const snapshot = settingsSnapshot(scope);
+  return broadcastEvent('settings', snapshot, snapshot.settingsRevision, scope);
 }
 
 const heartbeatTimer = setInterval(() => {
@@ -884,15 +1017,17 @@ function scheduleReminderTimer() {
   }, delay);
 }
 
-function handleEvents(req, res) {
+function handleEvents(req, res, channel) {
+  const scope = normalizeScope(channel);
   req.socket.setTimeout(0);
   const url = new URL(req.url || '/', 'http://localhost');
   const rawDevice = String(url.searchParams.get('deviceId') || '').trim();
   const deviceId = /^[A-Za-z0-9_-]{8,80}$/.test(rawDevice) ? rawDevice : '';
   const queryVersion = String(url.searchParams.get('pageVersion') || '').slice(0, 64);
-  const row = deviceId ? db.prepare('SELECT name, page_version FROM devices WHERE device_id = ?').get(deviceId) : null;
+  const row = scope === 'live' && deviceId ? db.prepare('SELECT name, page_version FROM devices WHERE device_id = ?').get(deviceId) : null;
   const meta = {
     connectionId: crypto.randomUUID(),
+    channel: scope,
     deviceId,
     name: row && row.name ? String(row.name) : '',
     pageVersion: row && row.page_version ? String(row.page_version) : queryVersion,
@@ -908,9 +1043,9 @@ function handleEvents(req, res) {
   });
   res.write('retry: 3000\n\n');
   sseClients.set(res, meta);
-  const content = buildContentSnapshot();
+  const content = buildContentSnapshot(scope);
   sendSseEvent(res, 'content', content, content.revision);
-  const settings = settingsSnapshot();
+  const settings = settingsSnapshot(scope);
   sendSseEvent(res, 'settings', settings, settings.settingsRevision);
   const cleanup = () => { sseClients.delete(res); };
   req.on('close', cleanup);
@@ -927,36 +1062,42 @@ async function handle(req, res) {
     return;
   }
   if (req.method === 'GET' && pathname === '/api/state') {
-    sendJson(res, 200, buildState());
+    sendJson(res, 200, buildState(requestScope(url)));
     return;
   }
   if ((req.method === 'POST' || req.method === 'PUT') && (pathname === '/api/state' || pathname === '/api/settings')) {
+    const scope = requestScope(url);
     let input;
     try { input = await readBody(req); }
     catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
-    const result = updateSettings(input);
+    const result = updateSettings(input, scope);
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
     if (pathname === '/api/settings') {
-      sendJson(res, 200, Object.assign({}, settingsSnapshot(), {
+      sendJson(res, 200, Object.assign({}, settingsSnapshot(scope), {
         sseDeliveries: result.sseDeliveries
       }));
     } else {
-      sendJson(res, 200, Object.assign({}, buildState(), {
-        settingsRevision: getSettingsRevision(),
+      sendJson(res, 200, Object.assign({}, buildState(scope), {
+        settingsRevision: getSettingsRevision(scope),
         sseDeliveries: result.sseDeliveries
       }));
     }
     return;
   }
   if (req.method === 'GET' && pathname === '/api/settings') {
-    sendJson(res, 200, settingsSnapshot());
+    sendJson(res, 200, settingsSnapshot(requestScope(url)));
     return;
   }
-  if (req.method === 'GET' && pathname === '/api/content') {
-    sendJson(res, 200, buildContentSnapshot());
+  if (req.method === 'GET' && pathname === '/api/preview/settings') {
+    sendJson(res, 200, settingsSnapshot('preview'));
+    return;
+  }
+  if (req.method === 'GET' && (pathname === '/api/content' || pathname === '/api/preview/content')) {
+    sendJson(res, 200, buildContentSnapshot(pathname === '/api/preview/content' ? 'preview' : requestScope(url)));
     return;
   }
   if ((req.method === 'POST' || req.method === 'PUT') && pathname === '/api/content') {
+    const scope = requestScope(url);
     if (!hasContentToken(req)) {
       sendJson(res, 401, { ok: false, error: 'Unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
       return;
@@ -964,9 +1105,9 @@ async function handle(req, res) {
     let input;
     try { input = await readBody(req); }
     catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
-    const result = updateContent(input);
+    const result = updateContent(input, scope);
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
-    sendJson(res, 200, buildContentSnapshot());
+    sendJson(res, 200, buildContentSnapshot(scope));
     return;
   }
   if (req.method === 'POST' && pathname === '/api/ephemeral') {
@@ -983,20 +1124,32 @@ async function handle(req, res) {
     return;
   }
   if ((req.method === 'POST' || req.method === 'PUT') && pathname === '/api/admin/message') {
+    const scope = requestScope(url);
     let input;
     try { input = await readBody(req); }
     catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
-    const result = updateAdminMessage(input);
+    const result = updateAdminMessage(input, scope);
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
     sendJson(res, 200, Object.assign({ ok: true }, result.content, { sseDeliveries: result.sseDeliveries }));
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/api/admin/publish') {
+    const result = publishPreviewData();
+    sendJson(res, 200, Object.assign({ ok: true }, result));
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/api/admin/promote-html') {
+    const result = promotePreviewHtml();
+    if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
+    sendJson(res, 200, result);
     return;
   }
   if (req.method === 'GET' && pathname === '/api/clients') {
     sendJson(res, 200, Object.assign({ ok: true }, connectedClientsSnapshot()));
     return;
   }
-  if (req.method === 'GET' && pathname === '/api/events') {
-    handleEvents(req, res);
+  if (req.method === 'GET' && (pathname === '/api/events' || pathname === '/api/preview/events')) {
+    handleEvents(req, res, pathname === '/api/preview/events' ? 'preview' : 'live');
     return;
   }
   if (req.method === 'GET' && pathname === '/api/reminders') {
@@ -1030,16 +1183,18 @@ async function handle(req, res) {
     sendJson(res, 200, result);
     return;
   }
-  if (req.method === 'POST' && pathname === '/api/device/heartbeat') {
+  if (req.method === 'POST' && (pathname === '/api/device/heartbeat' || pathname === '/api/preview/device/heartbeat')) {
+    const scope = pathname === '/api/preview/device/heartbeat' ? 'preview' : 'live';
     let input;
     try { input = await readBody(req); }
     catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
-    const result = recordHeartbeat(input, req);
+    const result = recordHeartbeat(input, req, scope);
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
     sendJson(res, 200, result);
     return;
   }
-  if (req.method === 'POST' && pathname === '/api/device/ack') {
+  if (req.method === 'POST' && (pathname === '/api/device/ack' || pathname === '/api/preview/device/ack')) {
+    const scope = pathname === '/api/preview/device/ack' ? 'preview' : 'live';
     let input;
     try { input = await readBody(req); }
     catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
@@ -1056,14 +1211,15 @@ async function handle(req, res) {
     const refId = input.refId == null ? '' : String(input.refId).slice(0, 120);
     const meta = input.meta && typeof input.meta === 'object' ? input.meta : {};
     let resetCleared = false;
-    const at = recordAck(deviceId, kind, refId, meta);
-    if (kind === 'reset') resetCleared = clearResetFlag();
+    const at = scope === 'live' ? recordAck(deviceId, kind, refId, meta) : Date.now();
+    if (kind === 'reset') resetCleared = clearResetFlag(scope);
     sendJson(res, 200, { ok: true, at, resetCleared });
     return;
   }
-  if (req.method === 'POST' && pathname === '/api/ack-reset') {
-    const cleared = clearResetFlag();
-    sendJson(res, 200, Object.assign(buildState(), { resetCleared: cleared }));
+  if (req.method === 'POST' && (pathname === '/api/ack-reset' || pathname === '/api/preview/ack-reset')) {
+    const scope = pathname === '/api/preview/ack-reset' ? 'preview' : 'live';
+    const cleared = clearResetFlag(scope);
+    sendJson(res, 200, Object.assign(buildState(scope), { resetCleared: cleared }));
     return;
   }
   if (req.method === 'GET' && pathname === '/health') {
@@ -1075,7 +1231,7 @@ async function handle(req, res) {
     res.end();
     return;
   }
-  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/ephemeral' || pathname === '/health') {
+  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/publish' || pathname === '/api/admin/promote-html' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
     return;
   }
@@ -1083,6 +1239,7 @@ async function handle(req, res) {
 }
 
 initializeStore();
+initializePreviewStore();
 scheduleReminderTimer();
 
 const server = http.createServer((req, res) => {

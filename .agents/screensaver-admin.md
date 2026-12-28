@@ -15,6 +15,20 @@ is a legacy-compatibility mirror for old loaded TV pages.
 - The action toolbar (Reload, Reset to defaults, Save settings) is sticky so Save
   stays visible while scrolling. Reset to defaults fills the form with the default
   values (and unchecks reset-local-storage); click Save settings to apply them.
+- **Live / Preview editing:** the toolbar has an Editing switch (`Live` default vs
+  `Preview draft`) and an **Open preview** link to
+  `https://filler03.duckdns.org/screensavers/christmas-preview/`. Preview mode
+  edits draft settings/messages in separate SQLite keys (`preview:*`), without
+  touching live content/settings, `state.json`, or live SSE screens.
+- **Preview & publish card:** **Publish preview data to live** copies draft
+  settings/content to live, bumps live revisions, writes `state.json`, and
+  broadcasts live settings + content SSE; **Promote preview HTML to live** copies
+  `public/screensavers/christmas-preview/index.html` (and any preview `media/`
+  files) into the live `christmas/` folder. The preview HTML is the same
+  path-aware template; served under the preview path it uses preview APIs/badge,
+  and after promotion under the live path it uses live APIs with no badge. Live
+  TVs pick up promoted HTML on their next page load/screensaver restart. Both
+  actions require confirmation and overwrite live targets.
 - **Screen message card:** the panel can set a persistent `headline` (max 300
   chars, line breaks preserved) and optional smaller `subtext` (max 300 chars)
   and push it live. `Update live` posts to `POST /api/admin/message`; `Clear
@@ -24,9 +38,9 @@ is a legacy-compatibility mirror for old loaded TV pages.
   The card shows the current content revision/meta plus inline live-delivery
   status and the SSE report. Because the admin panel has no auth, this endpoint
   has the same trust level as settings saves; it never exposes the content token.
-- **Connected screens card:** shows the number of unique device IDs with active
-  SSE connections, total SSE connections (multiple tabs count separately), any
-  unidentified connections, and each connection's device ID plus name/page/IP
+- **Connected screens card:** shows separate **Live** and **Preview** unique-device
+  counts, SSE connection counts (multiple tabs count separately), unidentified
+  connections, and each connection's channel badge, device ID, plus name/page/IP
   and connected duration. It reads `GET /api/clients` on load, on visible/Refresh,
   and every 5 seconds, so connections appear/disappear automatically; no
   password is required, same as the rest of the panel.
@@ -42,7 +56,12 @@ is a legacy-compatibility mirror for old loaded TV pages.
   (`kv`, `devices`, `reminders`, `acks` tables). The `state.json` file under
   `public/screensavers/christmas/` is now a compatibility mirror for the old
   static TV client: it is imported into SQLite on first boot, and rewritten on
-  settings/content saves (version preserved) but **not** on reminder changes.
+  live settings/content saves (version preserved) but **not** on reminder or
+  preview-draft changes.
+- **Preview draft store:** separate `kv` keys `preview:settings`,
+  `preview:content`, `preview:reset`, `preview:settingsRevision`; initialized once
+  by cloning current live settings/content (preview content revision starts at 1).
+  Preview draft changes never write `state.json` and never broadcast on live SSE.
 - **Content write token:** `/var/lib/screensaver-admin/content-token` (mode 0600,
   `deploy-bot`; generated on first start unless `CONTENT_TOKEN` is set). Required
   as `Authorization: Bearer …` for content/reminder writes. Never print, commit,
@@ -60,16 +79,24 @@ is a legacy-compatibility mirror for old loaded TV pages.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `GET` | `/api/state` | none | Flat compatibility state (`meta` + settings + reset + content base fields, no revisions/reminders) |
-| `POST` / `PUT` | `/api/state` | none | Update settings + `resetLocalStorage` (legacy admin endpoint); response adds `settingsRevision` + `sseDeliveries` |
-| `GET` | `/api/settings` | none | Settings snapshot: meta + settings + `resetLocalStorage` + `settingsRevision` + `serverTime` |
-| `POST` / `PUT` | `/api/settings` | none | Validate/update settings + `resetLocalStorage`; returns the settings snapshot + `sseDeliveries` |
-| `GET` | `/api/content` | none | Current content snapshot: content fields, `revision`, `updatedAt`, `serverTime`, active `reminders` |
-| `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
-| `POST` | `/api/ephemeral` | Bearer content token | One-shot live-only event (`{type:"ding"}`); broadcasts `event: ephemeral` with `{id,type,sentAt}` over active SSE connections and returns `{ok,event,sseDeliveries}`. **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected. Not in admin UI yet |
-| `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); bumps content revision, mirrors `state.json`, broadcasts `content` SSE, returns content snapshot + `sseDeliveries` |
-| `GET` | `/api/clients` | none | Active SSE client snapshot: `{ok, now, devices, connections, unidentifiedConnections, deviceIds, clients}`; `devices` is unique non-empty device IDs, `clients` carries connection metadata (IP/name/page/connected seconds); stale closed connections are pruned |
-| `GET` | `/api/events` | none | SSE stream (`text/event-stream`): `retry: 3000`; initial + incremental `event: content` (id/content revision) and `event: settings` (id/`settingsRevision`) snapshots; 15s `: ping` heartbeats |
+| `GET` | `/api/state` | none | Flat compatibility state (`meta` + settings + reset + content base fields, no revisions/reminders); `?mode=preview` returns draft state |
+| `POST` / `PUT` | `/api/state` | none | Update settings + `resetLocalStorage` (legacy admin endpoint); `?mode=preview` edits preview draft; response adds `settingsRevision` + `sseDeliveries` |
+| `GET` | `/api/settings` | none | Settings snapshot: meta + settings + `resetLocalStorage` + `settingsRevision` + `serverTime`; `?mode=preview` returns preview draft settings |
+| `POST` / `PUT` | `/api/settings` | none | Validate/update settings + `resetLocalStorage`; `?mode=preview` edits preview draft; returns settings snapshot + `sseDeliveries` |
+| `GET` | `/api/content` | none | Current content snapshot: content fields, `revision`, `updatedAt`, `serverTime`, active `reminders`; `?mode=preview` returns draft snapshot (reminders empty) |
+| `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); `?mode=preview` edits draft; live bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
+| `POST` | `/api/ephemeral` | Bearer content token | One-shot live-only event (`{type:"ding", channel?:"live"|"preview"}`, default live); broadcasts `event: ephemeral` with `{id,type,channel,sentAt}` only to active SSE connections on that channel and returns `{ok,event,sseDeliveries}`. **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected. Not in admin UI yet |
+| `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); `?mode=preview` edits draft only; live mirrors `state.json` and broadcasts `content` SSE; returns snapshot + `sseDeliveries` |
+| `POST` | `/api/admin/publish` | none (admin UI route) | Copy preview draft settings/content to live, bump live revisions, write `state.json`, broadcast live settings + content SSE; returns live snapshots + content `sseDeliveries` |
+| `POST` | `/api/admin/promote-html` | none (admin UI route) | Copy `christmas-preview/index.html` (and preview `media/*` files if present) into live `christmas/`; returns `{ok, bytes, promotedAt, mediaCopied}` |
+| `GET` | `/api/preview/content` | none | Preview draft content snapshot (reminders empty) |
+| `GET` | `/api/preview/settings` | none | Preview draft settings snapshot |
+| `GET` | `/api/preview/events` | none | Preview SSE stream (same format as `/api/events`, preview draft snapshots) |
+| `POST` | `/api/preview/device/heartbeat` | none | Preview heartbeat: returns preview content/settings; refreshes preview SSE metadata, does not write live `devices` |
+| `POST` | `/api/preview/device/ack` | none | Preview ack (validates device/kind; `kind:"reset"` clears preview reset flag; no live ack rows) |
+| `POST` | `/api/preview/ack-reset` | none | Clear preview reset flag and return preview state |
+| `GET` | `/api/clients` | none | Active SSE snapshot: top-level totals plus `channels.live`/`channels.preview` `{devices, connections, unidentifiedConnections, deviceIds}`; each entry in `clients` has `channel` and connection metadata; stale closed connections are pruned |
+| `GET` | `/api/events` | none | Live SSE stream (`text/event-stream`): `retry: 3000`; initial + incremental `event: content` and `event: settings` snapshots; 15s `: ping` heartbeats |
 | `GET` | `/api/reminders` | none | List active/upcoming (non-cancelled, non-expired) reminders |
 | `POST` | `/api/reminders` | Bearer content token | Create/update a reminder; bumps revision, broadcasts SSE, schedules start/expiry sweep |
 | `DELETE` | `/api/reminders/:id` | Bearer content token | Cancel a reminder; bumps revision, broadcasts SSE |
@@ -92,9 +119,10 @@ Runtime devices/acks keep `page_version`, `content_revision`, `last_seen_at`, ac
 reminders/reloads; the admin UI does not expose them yet.
 
 SSE clients are held as a Map with per-connection metadata (`connectionId`,
-`deviceId`, `name`, `pageVersion`, client IP, user agent, `connectedAt`).
-Every content/reminder broadcast and every settings save goes to **all** active
-SSE connections; reminders carry `targetDevices` and each page filters locally.
+`channel`, `deviceId`, `name`, `pageVersion`, client IP, user agent,
+`connectedAt`). Live and preview connections are isolated: content/reminder
+broadcasts, settings saves, and ephemeral events target only connections on that
+channel; reminders carry `targetDevices` and each page filters locally.
 Settings are stored with a `settingsRevision` (`kv` key) and each save/confirmation
 broadcasts `event: settings` with the flat settings + meta + reset flag, revision,
 and server time (no HTML reload; `version` is diagnostic only on the new page).
@@ -107,7 +135,17 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
 
 ### Frontend hooks (already in `index.html`, no state version bump required)
 
-- Device ID stored at `tvs-screensaver:device:v1`; storage schema marker
+- **Path-aware preview mode:** the page computes `PREVIEW_MODE` when
+  `location.pathname` starts with `/screensavers/christmas-preview`; in preview
+  it uses `/screensaver-admin/api/preview/*` endpoints, storage prefix
+  `tvs-screensaver:preview:` (device/scene/settings keys separate from live), and
+  injects the `Preview - test area` badge/title. The preview copy at
+  `public/screensavers/christmas-preview/index.html` is kept identical to live;
+  promotion copies it into the live folder where the same code uses live APIs
+  and shows no badge. Preview host responses are `no-store` via
+  `/etc/nginx/conf.d/screensaver-filler-cache.conf`.
+- Device ID stored at `tvs-screensaver:device:v1` (preview:
+  `tvs-screensaver:preview:device:v1`); storage schema marker
   `tvs-screensaver:schema` = `2` (currently a no-op migration checkpoint).
 - **Local scene/settings persistence is disabled by default** via
   `LOCAL_PERSISTENCE_ENABLED = false` in `index.html` to avoid periodic disk
@@ -115,11 +153,12 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
   interval remain in place and are gated by that flag; set it to `true` to
   re-enable scene/settings persistence. Device ID remains in `localStorage` so
   heartbeats/SSE/reset targeting stay stable; only its initial write occurs.
-- On load the page fetches `/api/settings`, `/api/content`, opens
-  `EventSource('/screensaver-admin/api/events?deviceId=…')`, and sends a device
-  heartbeat immediately, on version change, every 60s, and on online/visible. If
-  SSE errors, it falls back to polling `/api/content` every 60s (stopped when SSE
-  reconnects). There is no periodic `state.json` poll or page reload on the new page.
+- On load the page fetches `/api/settings` + `/api/content` (preview equivalents
+  in preview mode), opens `EventSource('/screensaver-admin/api/events?deviceId=…')`
+  (or `/api/preview/events`), and sends a device heartbeat immediately, on version
+  change, every 60s, and on online/visible. If SSE errors, it falls back to
+  polling `/api/content` every 60s (stopped when SSE reconnects). There is no
+  periodic `state.json` poll or page reload on the new page.
 - The page listens to all SSE events: `content` updates headline/subtext/items/
   reminders; `settings` applies config/meta/reset through `settingsRevision`
   ordering (stale revisions ignored; reset at a given revision runs once;
@@ -167,6 +206,12 @@ is initial factor × height multiplier.
   when the dream starts. The current page has **no periodic `state.json` poll and
   no version-triggered reload**; bumping `version` is diagnostic only (still
   carried in state/settings/heartbeat/SSE for compatibility).
+- **Preview workflow:** test HTML/CSS/JS edits in
+  `public/screensavers/christmas-preview/index.html` and open
+  `/screensavers/christmas-preview/`; draft admin edits use `?mode=preview` and
+  preview SSE. When ready, **Publish preview data to live** and/or **Promote
+  preview HTML to live** in the admin panel. Live TVs only see changes after
+  live publish (SSE) or their next page load after HTML promotion.
 - **Live data uses SSE:** `event: content` (headline/subtext/items/reminders) and
   `event: settings` (settings + reset flag + `settingsRevision`). SSE connects on
   page load and in the event of a drop the page falls back to `/api/content`
@@ -180,8 +225,9 @@ is initial factor × height multiplier.
   compatibility mirror is still rewritten on settings/content saves (version
   preserved), but not on reminder changes. Once the TV has restarted with the new
   page, the mirror/poll compatibility path and `pollSeconds` field can be retired.
-- Static page, state, and admin responses are `no-store`; media under
-  `screensavers/christmas/media/` is cached for 7 days.
+- Static page, state, and admin responses are `no-store`; preview responses are
+  also `no-store`; media under `screensavers/christmas/media/` is cached for 7
+  days.
 
 ## Rendering, input, and TV app
 
