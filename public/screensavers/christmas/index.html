@@ -238,6 +238,65 @@
     pointer-events: none;
   }
   #hud.show { opacity: 1; }
+  #birthdayPreview {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.02em;
+    padding: 9vmin 3vmin;
+    box-sizing: border-box;
+    pointer-events: none;
+    text-align: center;
+    overflow: hidden;
+    font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    font-size: clamp(30px, 6.8vw, 132px);
+  }
+  .birthday-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    width: 100%;
+    white-space: nowrap;
+  }
+  .birthday-line.honey {
+    font-size: 1.22em;
+    letter-spacing: 0.05em;
+  }
+  .birthday-line.love { font-size: 0.94em; }
+  .birthday-word {
+    display: inline-flex;
+    align-items: baseline;
+  }
+  .birthday-word + .birthday-word { margin-left: 0.28em; }
+  .birthday-letter {
+    display: inline-block;
+    color: var(--color, #fef08a);
+    opacity: 0.80;
+    transform-origin: 50% 72%;
+    animation: birthdayWiggle var(--dur, 2.1s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+    will-change: transform;
+    text-shadow:
+      0.014em 0.014em 0 var(--shade1, #854d0e),
+      0.028em 0.028em 0 var(--shade1, #854d0e),
+      0.042em 0.042em 0 var(--shade2, #422006),
+      0.056em 0.056em 0 var(--shade2, #422006),
+      0.070em 0.070em 0 var(--shade2, #422006),
+      0.088em 0.11em 0.16em rgba(0, 0, 0, 0.55);
+  }
+  @keyframes birthdayWiggle {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--r0, 0deg)); }
+    25% { transform: translate3d(0.018em, -0.065em, 0) rotate(var(--r1, 3deg)); }
+    50% { transform: translate3d(-0.012em, 0.025em, 0) rotate(var(--r2, -2deg)); }
+    75% { transform: translate3d(0.014em, -0.03em, 0) rotate(var(--r1, 3deg)); }
+  }
 </style>
 </head>
 <body data-mode="ambient">
@@ -269,6 +328,7 @@
   </div>
   <div id="hud" aria-hidden="true"></div>
 </div>
+<div id="birthdayPreview" role="img" aria-label="HAPPY BIRTHDAY HONEY I LOVE YOU"></div>
 <script>
 (function () {
   'use strict';
@@ -1718,6 +1778,51 @@
       sendHeartbeat();
       loadContent();
     }
+  });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var root = document.getElementById('birthdayPreview');
+  if (!root) return;
+
+  var lines = [
+    { className: '', words: ['HAPPY', 'BIRTHDAY'] },
+    { className: 'honey', words: ['HONEY'] },
+    { className: 'love', words: ['I', 'LOVE', 'YOU'] }
+  ];
+  var hues = [354, 28, 48, 130, 168, 198, 224, 268, 304];
+  var letterIndex = 0;
+
+  lines.forEach(function (lineDef) {
+    var line = document.createElement('div');
+    line.className = 'birthday-line' + (lineDef.className ? ' ' + lineDef.className : '');
+    lineDef.words.forEach(function (word) {
+      var wordEl = document.createElement('span');
+      wordEl.className = 'birthday-word';
+      Array.from(word).forEach(function (ch) {
+        var letter = document.createElement('span');
+        letter.className = 'birthday-letter';
+        letter.textContent = ch;
+        var hue = hues[letterIndex % hues.length];
+        var baseRot = ((letterIndex % 5) - 2) * 1.1;
+        var wiggle = 2.4 + (letterIndex % 4) * 0.55;
+        letter.style.setProperty('--color', 'hsl(' + hue + ' 92% 62%)');
+        letter.style.setProperty('--shade1', 'hsl(' + hue + ' 78% 36%)');
+        letter.style.setProperty('--shade2', 'hsl(' + hue + ' 72% 20%)');
+        letter.style.setProperty('--r0', baseRot.toFixed(2) + 'deg');
+        letter.style.setProperty('--r1', (baseRot + wiggle).toFixed(2) + 'deg');
+        letter.style.setProperty('--r2', (baseRot - wiggle * 0.65).toFixed(2) + 'deg');
+        letter.style.setProperty('--dur', (1.85 + ((letterIndex * 7) % 10) * 0.08).toFixed(2) + 's');
+        letter.style.setProperty('--delay', (-((letterIndex * 13) % 17) * 0.11).toFixed(2) + 's');
+        wordEl.appendChild(letter);
+        letterIndex++;
+      });
+      line.appendChild(wordEl);
+    });
+    root.appendChild(line);
   });
 })();
 </script>

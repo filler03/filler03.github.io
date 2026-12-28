@@ -25,7 +25,8 @@ is a legacy-compatibility mirror for old loaded TV pages.
   screens shows live/preview channels with device IDs.
 - **Publishing — Not in UI (API + assistant/script only):** the owner publishes by
   asking the assistant, which calls the API endpoints below; the admin panels
-  expose no publish/copy controls.
+  expose no publish/copy controls. After publishing to live, commit and push the
+  resulting changes automatically (owner standing instruction).
   - **Publish test page to live (`POST /api/admin/publish-test`):** copies preview
     `index.html` (+ preview `media/*` files) into live and publishes preview
     **message/content** only (`headline`, `subtext`, `mode`, `itemSeconds`,
