@@ -7,8 +7,8 @@
 <title>TaskChicken Screensaver</title>
 <style>
   :root {
-    --bg: #06121c;
-    --text: #e5e7eb;
+    --bg: #5f8f48;
+    --text: #f8fafc;
     --muted: #f3f4f6;
   }
   * { box-sizing: border-box; }
@@ -58,7 +58,7 @@
   .bg-layer.active { opacity: 1; }
   .bg-layer.ambient {
     opacity: 1;
-    background: linear-gradient(180deg, #0b1a30 0%, #142844 55%, #1b3049 100%);
+    background: linear-gradient(180deg, #6fb7e8 0%, #bfe0c0 52%, #5f9a49 100%);
   }
   #scene {
     position: absolute;
@@ -73,7 +73,7 @@
     position: absolute;
     inset: 0;
     z-index: 2;
-    background: radial-gradient(130% 120% at 50% 45%, rgba(0, 0, 0, 0.02), rgba(2, 8, 14, 0.30));
+    background: radial-gradient(130% 120% at 50% 45%, rgba(0, 0, 0, 0.01), rgba(8, 22, 10, 0.24));
     pointer-events: none;
   }
   .ui {
@@ -370,25 +370,18 @@
   var config = {
     scrollSpeedSensitivity: 30,
     maxScrollSpeed: 140,
-    treeHeightChangeSensitivity: 0.25,
-    minTreeMultiplier: 0.25,
-    maxTreeMultiplier: 1.5,
-    minTreeStartingSizeFactor: 0.12,
-    maxTreeStartingSizeFactor: 0.28,
-    treeDensity: 4,
-    offscreenTreeMargin: 0.45
+    scaleChangeSensitivity: 0.15,
+    minScale: 0.65,
+    maxScale: 1.65
   };
-  var treeHeight = 1.0;
-  var BASE_GROWTH_RATE = 0.5;
-  var SPAWN_AREA_RADIUS = 0.08;
-  var trees = [];
-  var spriteObjects = [];
-  var nextSpriteId = 1;
-  var objectDefinitions = defaultObjectDefinitions();
-  var objectDefMap = {};
-  var objectSpawnStates = {};
-  var spriteImageCache = {};
-  var snowflakes = [];
+  var viewScale = 1.0;
+  var CHICK_STAGE_AGE = 18;
+  var ADULT_AGE = 36;
+  var MAX_EGGS = 12;
+  var chickens = [];
+  var eggs = [];
+  var nextChickenId = 1;
+  var nextEggId = 1;
   var stars = [];
   var hasBackgroundItems = false;
   var SKY_KEYS = [
@@ -405,7 +398,8 @@
   ];
   var sky = { top: [5, 16, 34], bottom: [20, 35, 60], stars: 1, light: 0, isDay: false, progress: 0.5, bodyX: 0, bodyY: 0, radius: 40 };
   var lastSkyUpdate = 0;
-  var nextTreeId = 1;
+  var lastFlockCheck = 0;
+  var lastIncomingAt = -10;
   var sceneElapsed = 0;
   var lastSceneTime = 0;
   var hudTimer = null;
@@ -413,7 +407,6 @@
   var PREVIEW_MODE = window.location.pathname.indexOf('/screensavers/christmas-preview') === 0;
   var STORAGE_PREFIX = PREVIEW_MODE ? 'tvs-screensaver:preview:' : 'tvs-screensaver:';
   var SETTINGS_KEY = STORAGE_PREFIX + 'settings:v1';
-  var SCENE_KEY = STORAGE_PREFIX + 'scene:v1';
   var STORAGE_SCHEMA = 2;
   var SCHEMA_KEY = STORAGE_PREFIX + 'schema';
   var DEVICE_KEY = STORAGE_PREFIX + 'device:v1';
@@ -468,7 +461,7 @@
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         cameraSpeed: camera.speed,
-        treeHeight: treeHeight
+        viewScale: viewScale
       }));
     } catch (e) {}
   }
@@ -483,8 +476,8 @@
       if (typeof saved.cameraSpeed === 'number' && isFinite(saved.cameraSpeed)) {
         camera.speed = Math.max(-1000, Math.min(1000, Math.round(saved.cameraSpeed * 100) / 100));
       }
-      if (typeof saved.treeHeight === 'number' && isFinite(saved.treeHeight)) {
-        treeHeight = Math.max(0.01, Math.min(10, Math.round(saved.treeHeight * 1000) / 1000));
+      if (typeof saved.viewScale === 'number' && isFinite(saved.viewScale)) {
+        viewScale = Math.max(0.01, Math.min(10, Math.round(saved.viewScale * 1000) / 1000));
       }
     } catch (e) {}
   }
@@ -500,105 +493,6 @@
     return isFinite(n) ? n : fallback;
   }
 
-  function loadScene() {
-    if (!LOCAL_PERSISTENCE_ENABLED) return false;
-    try {
-      var raw = localStorage.getItem(SCENE_KEY);
-      if (!raw) return false;
-      var saved = JSON.parse(raw);
-      if (!saved || typeof saved !== 'object') return false;
-      var savedTrees = Array.isArray(saved.trees) ? saved.trees : [];
-      var savedObjects = Array.isArray(saved.objects) ? saved.objects : [];
-      if (!savedTrees.length && !savedObjects.length) return false;
-      var savedH = finiteNum(saved.h, H);
-      var scale = savedH > 0 ? H / savedH : 1;
-      var restored = [];
-      for (var i = 0; i < savedTrees.length && restored.length < 44; i++) {
-        var t = savedTrees[i];
-        if (!t || typeof t !== 'object') continue;
-        var ornaments = [];
-        if (Array.isArray(t.ornaments)) {
-          for (var j = 0; j < t.ornaments.length; j++) {
-            var o = t.ornaments[j];
-            if (!o || typeof o !== 'object') continue;
-            ornaments.push({
-              tier: Math.max(0, Math.min(3, Math.round(finiteNum(o.tier, 0)))),
-              t: Math.max(0, Math.min(1, finiteNum(o.t, 0.6))),
-              side: Math.max(-1, Math.min(1, finiteNum(o.side, 0))),
-              color: typeof o.color === 'string' ? o.color : '#ef4444',
-              r: Math.max(0.2, Math.min(1.5, finiteNum(o.r, 1)))
-            });
-          }
-        }
-        restored.push({
-          id: Math.round(finiteNum(t.id, i + 1)),
-          x: finiteNum(t.x, 0) * scale,
-          hf: Math.max(0.05, Math.min(0.8, finiteNum(t.hf, 0.3))),
-          by: Math.max(0.5, Math.min(0.98, finiteNum(t.by, 0.88))),
-          aspect: Math.max(0.2, Math.min(0.9, finiteNum(t.aspect, 0.5))),
-          growth: Math.max(0, Math.min(100, finiteNum(t.growth, 0))),
-          dur: Math.max(1, Math.min(60, finiteNum(t.dur, 10))),
-          hue: finiteNum(t.hue, 145),
-          sat: finiteNum(t.sat, 52),
-          light: finiteNum(t.light, 24),
-          ornaments: ornaments
-        });
-      }
-      var restoredObjects = [];
-      for (var oi = 0; oi < savedObjects.length && restoredObjects.length < 100; oi++) {
-        var so = savedObjects[oi];
-        if (!so || typeof so !== 'object') continue;
-        var defId = typeof so.defId === 'string' ? so.defId : '';
-        if (!/^[A-Za-z0-9_-]{1,40}$/.test(defId)) continue;
-        restoredObjects.push({
-          id: Math.max(1, Math.round(finiteNum(so.id, oi + 1))),
-          defId: defId,
-          x: finiteNum(so.x, 0) * scale,
-          by: Math.max(0.4, Math.min(0.98, finiteNum(so.by, 0.88))),
-          scale: Math.max(0.01, Math.min(2, finiteNum(so.scale, 0.08))),
-          age: Math.max(0, finiteNum(so.age, 0))
-        });
-      }
-      if (!restored.length && !restoredObjects.length) return false;
-      trees = restored;
-      spriteObjects = restoredObjects;
-      var maxId = 0;
-      for (var k = 0; k < trees.length; k++) if (trees[k].id > maxId) maxId = trees[k].id;
-      nextTreeId = Math.max(Math.round(finiteNum(saved.nextTreeId, maxId + 1)), maxId + 1);
-      var maxSpriteId = 0;
-      for (var sk = 0; sk < spriteObjects.length; sk++) if (spriteObjects[sk].id > maxSpriteId) maxSpriteId = spriteObjects[sk].id;
-      nextSpriteId = Math.max(Math.round(finiteNum(saved.nextSpriteId, maxSpriteId + 1)), maxSpriteId + 1);
-      objectSpawnStates = {};
-      camera.x = finiteNum(saved.cameraX, 0) * scale;
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function saveScene() {
-    if (!LOCAL_PERSISTENCE_ENABLED || !sceneInitialized) return;
-    try {
-      localStorage.setItem(SCENE_KEY, JSON.stringify({
-        w: W,
-        h: H,
-        cameraX: camera.x,
-        nextTreeId: nextTreeId,
-        nextSpriteId: nextSpriteId,
-        trees: trees,
-        objects: spriteObjects
-      }));
-    } catch (e) {}
-  }
-
-  function makeRng(seed) {
-    var s = (seed >>> 0) || 1;
-    return function () {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  }
-
   function currentCameraSpeed() {
     return camera.speed;
   }
@@ -608,7 +502,7 @@
     var cameraText = 'still';
     if (camera.speed > 0) cameraText = 'right ' + Math.round(speed) + ' px/s';
     else if (camera.speed < 0) cameraText = 'left ' + Math.round(-speed) + ' px/s';
-    el.hud.textContent = 'Camera: ' + cameraText + ' | Tree height: ' + treeHeight.toFixed(2) + 'x';
+    el.hud.textContent = 'Camera: ' + cameraText + ' | Size: ' + viewScale.toFixed(2) + 'x | Chickens: ' + chickens.length;
     el.hud.classList.add('show');
     if (hudTimer) clearTimeout(hudTimer);
     hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, 2400);
@@ -621,9 +515,9 @@
     showHud();
   }
 
-  function treeHeightKey(direction) {
-    var next = treeHeight + direction * config.treeHeightChangeSensitivity;
-    treeHeight = Math.max(config.minTreeMultiplier, Math.min(config.maxTreeMultiplier, Math.round(next * 1000) / 1000));
+  function scaleKey(direction) {
+    var next = viewScale + direction * config.scaleChangeSensitivity;
+    viewScale = Math.max(config.minScale, Math.min(config.maxScale, Math.round(next * 100) / 100));
     saveSettings();
     showHud();
   }
@@ -631,8 +525,8 @@
   window.tvScreensaverKey = function (key) {
     if (key === 'left') cameraKey(-1);
     else if (key === 'right') cameraKey(1);
-    else if (key === 'up') treeHeightKey(1);
-    else if (key === 'down') treeHeightKey(-1);
+    else if (key === 'up') scaleKey(1);
+    else if (key === 'down') scaleKey(-1);
   };
 
   window.addEventListener('keydown', function (event) {
@@ -644,9 +538,9 @@
     } else if (key === 'ArrowRight' || code === 39) {
       if (!event.repeat) cameraKey(1);
     } else if (key === 'ArrowUp' || code === 38) {
-      if (!event.repeat) treeHeightKey(1);
+      if (!event.repeat) scaleKey(1);
     } else if (key === 'ArrowDown' || code === 40) {
-      if (!event.repeat) treeHeightKey(-1);
+      if (!event.repeat) scaleKey(-1);
     } else {
       handled = false;
     }
@@ -673,7 +567,7 @@
       else inX = false;
     }
     if (inX) cameraKey(clientX < vw / 2 ? -1 : 1);
-    else treeHeightKey(clientY < vh / 2 ? 1 : -1);
+    else scaleKey(clientY < vh / 2 ? 1 : -1);
   }
 
   if (window.PointerEvent) {
@@ -691,277 +585,383 @@
     }, { passive: false });
   }
 
-  function defaultObjectDefinitions() {
-    return [{ id: 'tree', kind: 'tree', enabled: true, spawnsPerMinute: 25, maxActive: 44, densityLimit: null }];
+  var BREEDS = [
+    { body: '#d8a84f', bodyLight: '#f0ca7c', wing: '#b98536', wingTip: '#956c2c', tail: '#806023', neck: '#efc872', roosterNeck: '#e9b657', roosterTail: '#29352c', sheen: '#506b4c', comb: '#d93c2f', wattle: '#c93027', beak: '#e7a437', legs: '#cf9c52', down: '#f4d98c', egg: '#ead1a2', pattern: 'speckle', patternColor: '#f4dfae' },
+    { body: '#a84a2d', bodyLight: '#c86b3e', wing: '#81351f', wingTip: '#5c291b', tail: '#4a2a20', neck: '#d67a3c', roosterNeck: '#e69043', roosterTail: '#1d2925', sheen: '#346046', comb: '#d32f25', wattle: '#bd2921', beak: '#e4a03a', legs: '#cb9449', down: '#e7ad66', egg: '#c08d64', pattern: 'none', patternColor: '#e2a36c' },
+    { body: '#9399a0', bodyLight: '#c3c8cd', wing: '#696f78', wingTip: '#444a53', tail: '#383e46', neck: '#cfd3d7', roosterNeck: '#e7eaec', roosterTail: '#1d262b', sheen: '#3f5f68', comb: '#d53a2f', wattle: '#c53028', beak: '#e5a33c', legs: '#d4a24f', down: '#dcd7c0', egg: '#d9c9aa', pattern: 'barred', patternColor: '#3d434b' },
+    { body: '#f2efe5', bodyLight: '#fffdf6', wing: '#ddd7c7', wingTip: '#c4bca9', tail: '#c7c0af', neck: '#fffdf6', roosterNeck: '#fffdf4', roosterTail: '#bcb6a8', sheen: '#e1dccd', comb: '#df4837', wattle: '#cf3d31', beak: '#e7a435', legs: '#dfb150', down: '#f7eaa9', egg: '#f6f1e4', pattern: 'none', patternColor: '#e6dfce' },
+    { body: '#8e5b3a', bodyLight: '#ba8357', wing: '#70432a', wingTip: '#532f1f', tail: '#4c3021', neck: '#d9a36c', roosterNeck: '#e1ac74', roosterTail: '#232f29', sheen: '#41634b', comb: '#d73a2d', wattle: '#c8322a', beak: '#e4a036', legs: '#d1a34f', down: '#e7c786', egg: '#dab58c', pattern: 'speckle', patternColor: '#f1d9a8' },
+    { body: '#30333b', bodyLight: '#535b66', wing: '#20232a', wingTip: '#15171b', tail: '#111317', neck: '#3d424d', roosterNeck: '#426b60', roosterTail: '#101c1a', sheen: '#2e6b59', comb: '#d5382e', wattle: '#c43028', beak: '#d89735', legs: '#686b70', down: '#a7a48d', egg: '#c9b08d', pattern: 'sheen', patternColor: '#2e6b59' },
+    { body: '#d5b78d', bodyLight: '#f1dab6', wing: '#b59569', wingTip: '#8f704b', tail: '#8b6b46', neck: '#e8c99e', roosterNeck: '#edcf9f', roosterTail: '#34423d', sheen: '#4e7564', comb: '#db4637', wattle: '#c93b30', beak: '#e5a43b', legs: '#d4a55b', down: '#f1dba8', egg: '#a8d6d0', pattern: 'speckle', patternColor: '#f6e6c8' }
+  ];
+
+  function rand(min, max) {
+    return min + Math.random() * (max - min);
   }
 
-  function normalizeObjectDefinition(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    var kind = String(raw.kind || '').toLowerCase();
-    if (kind !== 'tree' && kind !== 'sprite') return null;
-    var id = String(raw.id || '').trim();
-    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return null;
-    var out = {
-      id: id,
-      kind: kind,
-      enabled: raw.enabled !== false,
-      spawnsPerMinute: Math.max(0, Math.min(240, finiteNum(raw.spawnsPerMinute, kind === 'tree' ? 25 : 2))),
-      maxActive: Math.max(1, Math.min(200, Math.round(finiteNum(raw.maxActive, kind === 'tree' ? 44 : 8)))),
-      densityLimit: raw.densityLimit == null || raw.densityLimit === '' ? null : Math.max(0, Math.min(50, Math.round(finiteNum(raw.densityLimit, 0))))
+  function randInt(min, max) {
+    return Math.floor(rand(min, max + 1));
+  }
+
+  function pick(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function clamp(n, lo, hi) {
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function groundScale(by) {
+    return 0.68 + clamp((by - 0.76) / 0.19, 0, 1) * 0.40;
+  }
+
+  function chickenStage(c) {
+    if (c.age < CHICK_STAGE_AGE) return 'chick';
+    if (c.age < ADULT_AGE) return 'juvenile';
+    return c.sex === 'rooster' ? 'rooster' : 'hen';
+  }
+
+  function chickenBaseSize(c) {
+    var stage = chickenStage(c);
+    var base = H * 0.095 * groundScale(c.by) * c.sizeVar * viewScale;
+    if (stage === 'chick') return base * (0.44 + 0.12 * (c.age / CHICK_STAGE_AGE));
+    if (stage === 'juvenile') {
+      var t = (c.age - CHICK_STAGE_AGE) / (ADULT_AGE - CHICK_STAGE_AGE);
+      return base * (0.60 + 0.36 * t);
+    }
+    return base * (c.sex === 'rooster' ? 1.26 : 1.0);
+  }
+
+  function flockLimit() {
+    return Math.max(10, Math.min(20, Math.round(W / 105)));
+  }
+
+  function chooseBreedIndex(motherBreed) {
+    if (motherBreed != null && Math.random() < 0.65) return motherBreed;
+    return randInt(0, BREEDS.length - 1);
+  }
+
+  function createChicken(opts) {
+    opts = opts || {};
+    var age = opts.age != null ? opts.age : 0;
+    var sex = opts.sex || (Math.random() < 0.52 ? 'hen' : 'rooster');
+    var by = opts.by != null ? opts.by : rand(0.79, 0.935);
+    return {
+      id: nextChickenId++,
+      sex: sex,
+      age: age,
+      breedIndex: opts.breedIndex != null ? opts.breedIndex : randInt(0, BREEDS.length - 1),
+      x: opts.x != null ? opts.x : 0,
+      by: by,
+      dir: opts.dir || (Math.random() < 0.5 ? -1 : 1),
+      sizeVar: opts.sizeVar != null ? opts.sizeVar : rand(0.88, 1.12),
+      combVar: opts.combVar != null ? opts.combVar : rand(0.82, 1.18),
+      tailVar: opts.tailVar != null ? opts.tailVar : rand(0.85, 1.2),
+      walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(13, 27),
+      runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(165, 220),
+      state: opts.state || 'idle',
+      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(0.4, 2.2),
+      legPhase: Math.random(),
+      peckPhase: Math.random() * Math.PI * 2,
+      layCooldown: opts.layCooldown != null ? opts.layCooldown : rand(5, 16),
+      crowCooldown: opts.crowCooldown != null ? opts.crowCooldown : rand(12, 32),
+      motherId: opts.motherId != null ? opts.motherId : null,
+      followSide: Math.random() < 0.5 ? -1 : 1,
+      followOffset: rand(0.55, 0.95),
+      leaving: false
     };
-    if (kind === 'sprite') {
-      out.assetUrl = typeof raw.assetUrl === 'string' ? raw.assetUrl.trim() : '';
-      if (!out.assetUrl) return null;
-      out.scaleMin = Math.max(0.01, Math.min(2, finiteNum(raw.scaleMin, 0.08)));
-      out.scaleMax = Math.max(out.scaleMin, Math.min(2, finiteNum(raw.scaleMax, 0.14)));
-      out.groundYMin = Math.max(0.4, Math.min(0.98, finiteNum(raw.groundYMin, 0.82)));
-      out.groundYMax = Math.max(out.groundYMin, Math.min(0.98, finiteNum(raw.groundYMax, 0.9)));
-      out.lifetimeSeconds = Math.max(0, Math.min(86400, finiteNum(raw.lifetimeSeconds, 0)));
-      out.fadeInSeconds = Math.max(0, Math.min(10, finiteNum(raw.fadeInSeconds, 0.6)));
-      out.opacity = Math.max(0.05, Math.min(1, finiteNum(raw.opacity, 1)));
-    }
-    return out;
   }
 
-  function getActiveTreeDefinition() {
-    for (var i = 0; i < objectDefinitions.length; i++) {
-      var def = objectDefinitions[i];
-      if (def.kind === 'tree' && def.enabled) return def;
-    }
-    return null;
+  function createEgg(hen) {
+    return {
+      id: nextEggId++,
+      x: hen.x - hen.dir * chickenBaseSize(hen) * 0.24,
+      by: clamp(hen.by + rand(-0.006, 0.012), 0.785, 0.945),
+      breedIndex: chooseBreedIndex(hen.breedIndex),
+      hatchTimer: rand(14, 24),
+      hatchTotal: 0,
+      wobblePhase: Math.random() * Math.PI * 2,
+      motherId: hen.id
+    };
   }
 
-  function spawnIntervalSeconds(def) {
-    return def.spawnsPerMinute > 0 ? 60 / def.spawnsPerMinute : Infinity;
+  function layEgg(hen, offsetIndex) {
+    if (eggs.length >= MAX_EGGS) return;
+    var egg = createEgg(hen);
+    egg.x += (offsetIndex || 0) * chickenBaseSize(hen) * 0.26 * hen.dir;
+    egg.hatchTotal = egg.hatchTimer;
+    eggs.push(egg);
   }
 
-  function pickSpawnX(speed, offSpan) {
-    if (Math.random() < 0.7) return camera.x + Math.random() * W;
-    if (speed > 0) return camera.x + W + Math.random() * offSpan;
-    if (speed < 0) return camera.x - Math.random() * offSpan;
-    return camera.x + (Math.random() < 0.5 ? W + Math.random() * offSpan : -Math.random() * offSpan);
-  }
-
-  function preloadSpriteAsset(url) {
-    if (spriteImageCache[url]) return spriteImageCache[url];
-    var entry = { img: new Image(), loaded: false, failed: false };
-    entry.img.onload = function () { entry.loaded = true; };
-    entry.img.onerror = function () { entry.failed = true; };
-    entry.img.src = url;
-    spriteImageCache[url] = entry;
-    return entry;
-  }
-
-  function applyObjectDefinitions(list, initial) {
-    var defs = [];
-    var seen = {};
-    var treeCount = 0;
-    if (Array.isArray(list)) {
-      for (var i = 0; i < list.length && defs.length < 30; i++) {
-        var d = normalizeObjectDefinition(list[i]);
-        if (!d || seen[d.id]) continue;
-        if (d.kind === 'tree') {
-          if (treeCount >= 1) continue;
-          treeCount++;
-        }
-        seen[d.id] = true;
-        defs.push(d);
+  function findMother(c) {
+    var best = null;
+    var bestDist = Infinity;
+    for (var i = 0; i < chickens.length; i++) {
+      var m = chickens[i];
+      if (m.leaving || chickenStage(m) !== 'hen') continue;
+      if (m.id === c.motherId) return m;
+      var d = Math.abs(m.x - c.x);
+      if (d < bestDist) {
+        bestDist = d;
+        best = m;
       }
+    }
+    if (best) c.motherId = best.id;
+    return best;
+  }
+
+  function startLeaving(c) {
+    if (c.leaving) return;
+    c.leaving = true;
+    c.state = 'leave';
+    c.stateTimer = 0;
+    var center = camera.x + W / 2;
+    if (Math.abs(c.x - center) < W * 0.06) c.dir = Math.random() < 0.5 ? -1 : 1;
+    else c.dir = c.x < center ? -1 : 1;
+    c.runSpeed = rand(165, 225);
+  }
+
+  function chooseBehavior(c, stage) {
+    if (stage === 'hen' && c.layCooldown <= 0 && eggs.length < MAX_EGGS && Math.random() < 0.82) {
+      c.state = 'nest';
+      c.stateTimer = rand(1.4, 2.2);
+      return;
+    }
+    if (stage === 'rooster' && c.crowCooldown <= 0 && Math.random() < 0.55) {
+      c.state = 'crow';
+      c.stateTimer = rand(1.2, 1.9);
+      return;
+    }
+    var r = Math.random();
+    if (r < 0.58) {
+      c.state = 'walk';
+      c.stateTimer = rand(1.0, 3.8);
+      if (Math.random() < 0.22) c.dir *= -1;
+    } else if (r < 0.82) {
+      c.state = 'idle';
+      c.stateTimer = rand(0.7, 2.4);
     } else {
-      defs = defaultObjectDefinitions();
-      for (var k = 0; k < defs.length; k++) seen[defs[k].id] = true;
-    }
-    objectDefinitions = defs;
-    objectDefMap = {};
-    for (var j = 0; j < defs.length; j++) {
-      var def = defs[j];
-      objectDefMap[def.id] = def;
-      if (def.kind === 'sprite' && def.assetUrl) preloadSpriteAsset(def.assetUrl);
-      var state = objectSpawnStates[def.id];
-      if (!state) {
-        objectSpawnStates[def.id] = {
-          nextAt: sceneElapsed + spawnIntervalSeconds(def) * (0.5 + Math.random() * 0.5),
-          rate: def.spawnsPerMinute
-        };
-      } else if (state.rate !== def.spawnsPerMinute) {
-        state.rate = def.spawnsPerMinute;
-        state.nextAt = sceneElapsed + spawnIntervalSeconds(def) * (0.5 + Math.random() * 0.5);
-      }
-    }
-    for (var id in objectSpawnStates) {
-      if (!seen[id]) delete objectSpawnStates[id];
-    }
-    for (var oi = spriteObjects.length - 1; oi >= 0; oi--) {
-      var od = objectDefMap[spriteObjects[oi].defId];
-      if (!od || !od.enabled || od.kind !== 'sprite') spriteObjects.splice(oi, 1);
-    }
-    var treeDef = getActiveTreeDefinition();
-    if (!treeDef) {
-      if (trees.length) trees = [];
-    } else if (!initial && sceneInitialized && !trees.length) {
-      seedScene();
+      c.state = 'peck';
+      c.stateTimer = rand(0.8, 2.0);
     }
   }
 
-  function spriteAreaIsDense(def, worldX) {
-    if (def.densityLimit == null || def.densityLimit <= 0) return false;
-    var radius = W * SPAWN_AREA_RADIUS;
-    var count = 0;
-    for (var i = 0; i < spriteObjects.length; i++) {
-      if (spriteObjects[i].defId === def.id && Math.abs(spriteObjects[i].x - worldX) <= radius) {
-        count++;
-        if (count >= def.densityLimit) return true;
+  function updateChick(c, dt) {
+    var leftBound = camera.x - W * 0.08;
+    var rightBound = camera.x + W * 1.08;
+    if ((c.x < leftBound && c.dir < 0) || (c.x > rightBound && c.dir > 0)) c.dir *= -1;
+    c.stateTimer -= dt;
+    var mother = findMother(c);
+    if (mother) {
+      var desired = mother.x + c.followSide * chickenBaseSize(mother) * c.followOffset;
+      var dx = desired - c.x;
+      if (Math.abs(dx) > chickenBaseSize(c) * 0.12) {
+        var followSpeed = Math.min(82, c.walkSpeed * 2.2 + 14);
+        c.x += Math.sign(dx) * Math.min(Math.abs(dx), followSpeed * dt);
+        c.dir = dx > 0 ? 1 : -1;
+        c.legPhase += dt * (followSpeed * 0.08 + 0.2);
+        c.state = 'walk';
+        c.stateTimer = 0.3;
+      } else {
+        if (c.stateTimer <= 0) {
+          c.state = Math.random() < 0.36 ? 'peck' : 'idle';
+          c.stateTimer = rand(0.5, 1.8);
+        }
+        c.legPhase += dt * 0.18;
       }
+      return;
     }
-    return false;
+    if (c.stateTimer <= 0) {
+      c.state = Math.random() < 0.62 ? 'walk' : 'peck';
+      c.stateTimer = rand(0.7, 2.2);
+      if (Math.random() < 0.3) c.dir *= -1;
+    }
+    if (c.state === 'walk') {
+      c.x += c.dir * (c.walkSpeed * 1.3) * dt;
+      c.legPhase += dt * (c.walkSpeed * 1.3 * 0.07 + 0.2);
+    } else {
+      c.legPhase += dt * 0.1;
+    }
   }
 
-  function spawnSprite(def) {
-    if (!def || !def.enabled) return false;
-    var image = preloadSpriteAsset(def.assetUrl);
-    if (!image.loaded) return false;
-    var active = 0;
-    for (var i = 0; i < spriteObjects.length; i++) {
-      if (spriteObjects[i].defId === def.id) active++;
+  function updateAdult(c, dt, stage) {
+    if (c.layCooldown > 0) c.layCooldown -= dt;
+    if (c.crowCooldown > 0) c.crowCooldown -= dt;
+    var leftBound = camera.x - W * 0.10;
+    var rightBound = camera.x + W * 1.10;
+    if ((c.x < leftBound && c.dir < 0) || (c.x > rightBound && c.dir > 0)) c.dir *= -1;
+    c.stateTimer -= dt;
+    if (c.state !== 'nest' && c.state !== 'crow' && c.stateTimer <= 0) chooseBehavior(c, stage);
+    if (c.state === 'nest') {
+      if (c.stateTimer <= 0) {
+        layEgg(c, 0);
+        if (Math.random() < 0.16 && eggs.length < MAX_EGGS) layEgg(c, 1);
+        c.layCooldown = rand(10, 23);
+        c.state = 'idle';
+        c.stateTimer = rand(0.6, 1.6);
+      }
+    } else if (c.state === 'crow') {
+      if (c.stateTimer <= 0) {
+        c.crowCooldown = rand(20, 42);
+        c.state = 'idle';
+        c.stateTimer = rand(0.7, 1.8);
+      }
+    } else if (c.state === 'walk') {
+      c.x += c.dir * c.walkSpeed * dt;
+      c.legPhase += dt * (c.walkSpeed * 0.055 + 0.25);
+    } else {
+      c.legPhase += dt * 0.1;
     }
-    if (active >= def.maxActive) return false;
-    var speed = currentCameraSpeed();
-    var offSpan = Math.min(W * 0.3, W * config.offscreenTreeMargin);
-    for (var attempt = 0; attempt < 10; attempt++) {
-      var x = pickSpawnX(speed, offSpan);
-      if (spriteAreaIsDense(def, x)) continue;
-      spriteObjects.push({
-        id: nextSpriteId++,
-        defId: def.id,
-        x: x,
-        by: def.groundYMin + Math.random() * (def.groundYMax - def.groundYMin),
-        scale: def.scaleMin + Math.random() * (def.scaleMax - def.scaleMin),
-        age: 0
-      });
-      return true;
-    }
-    return false;
   }
 
-  function updateObjectSpawning(dt) {
-    for (var i = 0; i < objectDefinitions.length; i++) {
-      var def = objectDefinitions[i];
-      if (!def.enabled) continue;
-      var state = objectSpawnStates[def.id];
-      if (!state) {
-        state = objectSpawnStates[def.id] = {
-          nextAt: sceneElapsed + spawnIntervalSeconds(def) * (0.5 + Math.random() * 0.5),
-          rate: def.spawnsPerMinute
-        };
-      }
-      if (!isFinite(state.nextAt) || sceneElapsed < state.nextAt) continue;
-      var interval = spawnIntervalSeconds(def);
-      if (!isFinite(interval)) {
-        state.nextAt = Infinity;
+  function hatchEgg(egg) {
+    var chick = createChicken({
+      x: egg.x,
+      by: egg.by,
+      age: 0,
+      sex: Math.random() < 0.52 ? 'hen' : 'rooster',
+      breedIndex: egg.breedIndex,
+      motherId: egg.motherId,
+      dir: Math.random() < 0.5 ? -1 : 1
+    });
+    chick.layCooldown = rand(8, 18);
+    chick.crowCooldown = rand(12, 24);
+    chickens.push(chick);
+  }
+
+  function updateEggs(dt) {
+    for (var i = eggs.length - 1; i >= 0; i--) {
+      var egg = eggs[i];
+      egg.hatchTimer -= dt;
+      if (egg.x < camera.x - W * 2.4 || egg.x > camera.x + W * 3.4) {
+        eggs.splice(i, 1);
         continue;
       }
-      var spawned = def.kind === 'tree' ? spawnTree(def) : spawnSprite(def);
-      if (def.kind === 'sprite') {
-        var image = preloadSpriteAsset(def.assetUrl);
-        if (image.failed) {
-          state.nextAt = Infinity;
-          continue;
+      if (egg.hatchTimer <= 0) {
+        if (chickens.length < flockLimit() + 8) {
+          hatchEgg(egg);
+          eggs.splice(i, 1);
+        } else {
+          egg.hatchTimer = 1.5;
         }
-      }
-      if (spawned || def.kind === 'tree') {
-        state.nextAt = sceneElapsed + interval * (0.65 + Math.random() * 0.7);
-      } else {
-        state.nextAt = sceneElapsed + interval * (0.35 + Math.random() * 0.3);
       }
     }
   }
 
-  function createTree(worldX, initialGrowth) {
-    var rng = makeRng(nextTreeId * 7919 + 17);
-    var tree = {
-      id: nextTreeId++,
-      x: worldX,
-      hf: config.minTreeStartingSizeFactor + rng() * Math.max(0, config.maxTreeStartingSizeFactor - config.minTreeStartingSizeFactor),
-      by: 0.865 + rng() * 0.045,
-      aspect: 0.46 + rng() * 0.12,
-      growth: initialGrowth == null ? 0 : initialGrowth,
-      dur: 7 + rng() * 6,
-      hue: 138 + Math.floor(rng() * 16),
-      sat: 46 + Math.floor(rng() * 16),
-      light: 18 + Math.floor(rng() * 12),
-      ornaments: []
-    };
-    var colors = ['#ef4444', '#fbbf24', '#f8fafc', '#60a5fa', '#f97316'];
-    for (var k = 0; k < 4; k++) {
-      var n = k === 0 ? 3 : 2;
-      for (var j = 0; j < n; j++) {
-        tree.ornaments.push({
-          tier: k,
-          t: 0.42 + rng() * 0.42,
-          side: rng() * 2 - 1,
-          color: colors[Math.floor(rng() * colors.length)],
-          r: 0.55 + rng() * 0.45
-        });
+  function updateFlock(dt) {
+    for (var i = chickens.length - 1; i >= 0; i--) {
+      var c = chickens[i];
+      c.age += dt;
+      var stage = chickenStage(c);
+      if (c.leaving) {
+        c.x += c.dir * c.runSpeed * dt;
+        c.legPhase += dt * (c.runSpeed * 0.016);
+      } else if (stage === 'chick') {
+        updateChick(c, dt);
+      } else {
+        updateAdult(c, dt, stage);
+      }
+      if (c.leaving) {
+        if (c.x < camera.x - 140 || c.x > camera.x + W + 140) chickens.splice(i, 1);
+      } else if (c.x < camera.x - W * 2.4 || c.x > camera.x + W * 3.4) {
+        chickens.splice(i, 1);
       }
     }
-    return tree;
+  }
+
+  function settledVisibleCount() {
+    var count = 0;
+    for (var i = 0; i < chickens.length; i++) {
+      var c = chickens[i];
+      if (!c.leaving && c.x > camera.x - W * 0.04 && c.x < camera.x + W * 1.04) count++;
+    }
+    return count;
+  }
+
+  function manageFlock() {
+    var visible = settledVisibleCount();
+    var limit = flockLimit();
+    if (visible > limit) {
+      var candidates = [];
+      for (var i = 0; i < chickens.length; i++) {
+        var c = chickens[i];
+        if (!c.leaving && c.x > camera.x - W * 0.04 && c.x < camera.x + W * 1.04 && c.age >= CHICK_STAGE_AGE) candidates.push(c);
+      }
+      if (!candidates.length) {
+        for (var j = 0; j < chickens.length; j++) {
+          var c2 = chickens[j];
+          if (!c2.leaving && c2.x > camera.x - W * 0.04 && c2.x < camera.x + W * 1.04) candidates.push(c2);
+        }
+      }
+      var send = Math.min(2, visible - limit);
+      for (var n = 0; n < send && candidates.length; n++) {
+        var idx = Math.floor(Math.random() * candidates.length);
+        startLeaving(candidates[idx]);
+        candidates.splice(idx, 1);
+      }
+      return;
+    }
+    if (visible < 4 && sceneElapsed - lastIncomingAt > 4) {
+      lastIncomingAt = sceneElapsed;
+      var fromLeft = Math.random() < 0.5;
+      var adult = createChicken({
+        age: rand(55, 180),
+        sex: Math.random() < 0.72 ? 'hen' : 'rooster',
+        x: fromLeft ? camera.x - 90 : camera.x + W + 90,
+        by: rand(0.80, 0.93),
+        dir: fromLeft ? 1 : -1,
+        state: 'walk',
+        stateTimer: rand(2, 4)
+      });
+      chickens.push(adult);
+    }
   }
 
   function seedScene() {
-    trees = [];
-    var def = getActiveTreeDefinition();
-    if (!def) return;
-    var count = Math.min(14, def.maxActive || 14);
-    for (var i = 0; i < count; i++) {
-      var tx = camera.x + W * ((i + 0.5) / count) + (Math.random() - 0.5) * W * 0.05;
-      trees.push(createTree(tx, treeHeight * (0.2 + Math.random() * 0.8)));
-    }
-  }
-
-  function areaIsDense(worldX, limit) {
-    var radius = W * SPAWN_AREA_RADIUS;
-    var count = 0;
-    for (var i = 0; i < trees.length; i++) {
-      if (Math.abs(trees[i].x - worldX) <= radius) {
-        count++;
-        if (count >= limit) return true;
-      }
-    }
-    return false;
-  }
-
-  function spawnTree(def) {
-    if (!def || !def.enabled) return false;
-    if (trees.length >= (def.maxActive || 44)) return false;
-    var speed = currentCameraSpeed();
-    var offSpan = Math.min(W * 0.3, W * config.offscreenTreeMargin);
-    var limit = def.densityLimit != null && def.densityLimit > 0 ? def.densityLimit : config.treeDensity;
-    for (var attempt = 0; attempt < 10; attempt++) {
-      var x = pickSpawnX(speed, offSpan);
-      if (!areaIsDense(x, limit)) {
-        trees.push(createTree(x, 0));
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function makeSnow() {
-    snowflakes = [];
-    var scale = Math.max(0.7, Math.min(2.2, H / 1080));
-    var count = Math.max(90, Math.min(240, Math.round(120 * Math.sqrt((W * H) / (1920 * 1080))) + 70));
-    for (var i = 0; i < count; i++) {
-      snowflakes.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        r: (0.8 + Math.random() * 2.4) * scale,
-        speed: (20 + Math.random() * 55) * scale,
-        wind: (Math.random() - 0.5) * 18,
-        depth: 0.35 + Math.random() * 1.05,
-        alpha: 0.35 + Math.random() * 0.55,
-        phase: Math.random() * Math.PI * 2,
-        wobble: 0.5 + Math.random() * 1.5
+    chickens = [];
+    eggs = [];
+    lastFlockCheck = sceneElapsed;
+    lastIncomingAt = sceneElapsed;
+    var henCount = Math.max(3, Math.min(6, Math.round(W / 360)));
+    var roosterCount = Math.max(1, Math.min(2, Math.round(W / 1400)));
+    var initial = [];
+    for (var h = 0; h < henCount; h++) initial.push({ age: rand(70, 210), sex: 'hen' });
+    for (var r = 0; r < roosterCount; r++) initial.push({ age: rand(80, 220), sex: 'rooster' });
+    for (var ch = 0; ch < 2; ch++) initial.push({ age: rand(1, 10), sex: Math.random() < 0.52 ? 'hen' : 'rooster' });
+    for (var i = 0; i < initial.length; i++) {
+      var t = clamp((i + 0.8 + rand(-0.22, 0.22)) / initial.length, 0.02, 0.98);
+      var c = createChicken({
+        age: initial[i].age,
+        sex: initial[i].sex,
+        x: camera.x + W * (0.06 + 0.88 * t),
+        by: rand(0.795, 0.93),
+        layCooldown: rand(4, 16),
+        crowCooldown: rand(8, 24)
       });
+      chickens.push(c);
+    }
+    var adultHens = [];
+    var young = [];
+    for (var k = 0; k < chickens.length; k++) {
+      if (chickenStage(chickens[k]) === 'hen') adultHens.push(chickens[k]);
+      else if (chickens[k].age < CHICK_STAGE_AGE) young.push(chickens[k]);
+    }
+    for (var y = 0; y < young.length && adultHens.length; y++) {
+      young[y].motherId = adultHens[y % adultHens.length].id;
+    }
+    var eggCount = 2 + (Math.random() < 0.4 ? 1 : 0);
+    for (var e = 0; e < eggCount && adultHens.length; e++) {
+      var hen = pick(adultHens);
+      var egg = createEgg(hen);
+      egg.x = hen.x + rand(-0.35, 0.35) * chickenBaseSize(hen);
+      egg.by = clamp(hen.by + rand(-0.01, 0.012), 0.79, 0.945);
+      egg.hatchTimer = rand(8, 18);
+      egg.hatchTotal = egg.hatchTimer;
+      eggs.push(egg);
     }
   }
 
@@ -1089,170 +1089,461 @@
     el.canvas.width = Math.max(1, Math.round(W * scale));
     el.canvas.height = Math.max(1, Math.round(H * scale));
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    makeSnow();
     makeStars();
     lastSkyUpdate = 0;
     if (!sceneInitialized) {
       sceneInitialized = true;
-      if (!loadScene()) seedScene();
-    } else if (!trees.length && !spriteObjects.length) {
+      seedScene();
+    } else if (!chickens.length && !eggs.length) {
       seedScene();
     }
   }
 
   function updateScene(dt) {
     sceneElapsed += dt;
-    var camDx = currentCameraSpeed() * dt;
-    camera.x += camDx;
-
-    updateObjectSpawning(dt);
-    var cullMargin = W * config.offscreenTreeMargin;
-    for (var i = trees.length - 1; i >= 0; i--) {
-      var t = trees[i];
-      if (t.growth < treeHeight) t.growth = Math.min(treeHeight, t.growth + dt * BASE_GROWTH_RATE / t.dur);
-      if (t.x < camera.x - cullMargin || t.x > camera.x + W + cullMargin) trees.splice(i, 1);
-    }
-    for (var oi = spriteObjects.length - 1; oi >= 0; oi--) {
-      var obj = spriteObjects[oi];
-      obj.age += dt;
-      var def = objectDefMap[obj.defId];
-      if (!def || !def.enabled || def.kind !== 'sprite') {
-        spriteObjects.splice(oi, 1);
-        continue;
-      }
-      if (def.lifetimeSeconds > 0 && obj.age >= def.lifetimeSeconds) {
-        spriteObjects.splice(oi, 1);
-        continue;
-      }
-      if (obj.x < camera.x - cullMargin || obj.x > camera.x + W + cullMargin) spriteObjects.splice(oi, 1);
-    }
-
-    for (var j = 0; j < snowflakes.length; j++) {
-      var s = snowflakes[j];
-      s.y += s.speed * dt;
-      s.x += (s.wind - camDx * s.depth + Math.sin(sceneElapsed * s.wobble + s.phase) * 6) * dt;
-      if (s.y > H + 12) {
-        s.y = -12;
-        s.x = Math.random() * W;
-      }
-      if (s.x < -16) s.x += W + 32;
-      else if (s.x > W + 16) s.x -= W + 32;
+    camera.x += currentCameraSpeed() * dt;
+    updateFlock(dt);
+    updateEggs(dt);
+    if (sceneElapsed - lastFlockCheck >= 1.3) {
+      lastFlockCheck = sceneElapsed;
+      manageFlock();
     }
   }
 
-  function drawStar(cx, cy, outer, inner, points, alpha) {
+  function hash01(n) {
+    var x = Math.sin(n * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function drawFeather(startX, startY, ctrlX, ctrlY, endX, endY, width, color, alpha) {
     ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
     ctx.beginPath();
-    for (var i = 0; i < points * 2; i++) {
-      var r = i % 2 === 0 ? outer : inner;
-      var a = (Math.PI * i) / points - Math.PI / 2;
-      var px = cx + Math.cos(a) * r;
-      var py = cy + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(253, 224, 71, ' + alpha.toFixed(3) + ')';
-    ctx.shadowColor = 'rgba(251, 191, 36, ' + (alpha * 0.9).toFixed(3) + ')';
-    ctx.shadowBlur = outer * 1.6;
-    ctx.fill();
+    ctx.moveTo(startX, startY);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+    ctx.stroke();
     ctx.restore();
   }
 
-  function drawTree(tree, sx, baseY) {
-    var g = tree.growth;
-    if (g <= 0.006) return;
+  function drawEgg(egg, sx, groundY) {
+    var palette = BREEDS[egg.breedIndex] || BREEDS[0];
     var light = sceneLight();
-    var height = H * tree.hf * g;
-    var width = height * tree.aspect;
-    var trunkH = height * 0.16;
-    var tierCount = 4;
-    var tiers = [];
-    var tierWidths = [1, 0.81, 0.62, 0.43];
+    var size = H * 0.031 * groundScale(egg.by) * viewScale;
+    if (size <= 0.5) return;
+    var wobble = 0;
+    if (egg.hatchTimer < 3.2) {
+      wobble = Math.sin(sceneElapsed * 22 + egg.wobblePhase) * 0.14 * (1 - Math.max(0, egg.hatchTimer) / 3.2);
+    }
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.17 + 0.12 * light).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(sx, groundY + size * 0.06, size * 0.38, size * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(sx, groundY);
+    ctx.rotate(wobble);
+    var rx = size * 0.36;
+    var ry = size * 0.47;
+    var cy = -ry * 0.98;
+    ctx.beginPath();
+    ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = palette.egg;
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(70, 45, 22, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(rx * 0.38, cy + ry * 0.42, rx * 1.05, ry * 0.82, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.18 + 0.24 * light).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.30, cy - ry * 0.36, rx * 0.20, ry * 0.28, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(110, 78, 42, 0.22)';
+    for (var i = 0; i < 5; i++) {
+      var px = (hash01(egg.id * 3.1 + i * 1.7) - 0.5) * rx * 0.9;
+      var py = cy + (hash01(egg.id * 7.3 + i * 4.1) - 0.6) * ry * 1.1;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx * 0.075, ry * 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (egg.hatchTimer < 2.2) {
+      ctx.strokeStyle = 'rgba(70, 50, 28, 0.55)';
+      ctx.lineWidth = Math.max(0.8, size * 0.035);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-rx * 0.45, cy - ry * 0.2);
+      ctx.lineTo(-rx * 0.2, cy - ry * 0.05);
+      ctx.lineTo(-rx * 0.34, cy + ry * 0.1);
+      ctx.lineTo(-rx * 0.08, cy + ry * 0.26);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawChickBody(c, p, size, sx, groundY) {
+    var walking = c.state === 'walk' || c.leaving;
+    var phase = c.legPhase * Math.PI * 2;
+    var bob = walking ? Math.sin(phase * 2) * 0.025 : Math.sin(sceneElapsed * 2.2 + c.id) * 0.008;
+    var peck = c.state === 'peck' ? (Math.sin(sceneElapsed * 8 + c.peckPhase) + 1) * 0.5 : 0;
+    var headX = 0.26 + peck * 0.13;
+    var headY = -0.56 + peck * 0.17 + bob;
+    var bodyY = -0.34 + bob;
+    ctx.save();
+    ctx.translate(sx, groundY);
+    ctx.scale(c.dir * size, size);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = p.beak;
+    ctx.lineWidth = 0.028;
+    var swing = walking ? Math.sin(phase) * 0.04 : 0;
+    ctx.beginPath();
+    ctx.moveTo(-0.08, -0.12 + bob * 0.4);
+    ctx.lineTo(-0.08 + swing, -0.01);
+    ctx.moveTo(0.08, -0.12 + bob * 0.4);
+    ctx.lineTo(0.08 - swing, -0.01);
+    ctx.stroke();
+    ctx.lineWidth = 0.02;
+    ctx.beginPath();
+    ctx.moveTo(-0.08 + swing, -0.01);
+    ctx.lineTo(-0.15 + swing, -0.004);
+    ctx.moveTo(-0.08 + swing, -0.01);
+    ctx.lineTo(-0.04 + swing, 0.004);
+    ctx.moveTo(0.08 - swing, -0.01);
+    ctx.lineTo(0.15 - swing, -0.004);
+    ctx.moveTo(0.08 - swing, -0.01);
+    ctx.lineTo(0.04 - swing, 0.004);
+    ctx.stroke();
+    ctx.fillStyle = p.down;
+    ctx.beginPath();
+    ctx.ellipse(-0.30, bodyY - 0.07, 0.09, 0.14, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, bodyY, 0.35, 0.29, -0.05, 0, Math.PI * 2);
+    ctx.fillStyle = p.down;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(0.09, bodyY - 0.035, 0.19, 0.15, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.bodyLight;
+    ctx.beginPath();
+    ctx.ellipse(0.03, bodyY - 0.03, 0.15, 0.105, 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90, 66, 34, 0.20)';
+    ctx.lineWidth = 0.02;
+    ctx.beginPath();
+    ctx.arc(-0.18, bodyY + 0.03, 0.12, 0.25, 1.15);
+    ctx.moveTo(0.01, bodyY + 0.01);
+    ctx.arc(-0.02, bodyY + 0.02, 0.13, 0.25, 1.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(headX, headY, 0.205, 0, Math.PI * 2);
+    ctx.fillStyle = p.down;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(headX + 0.02, headY - 0.055, 0.11, 0.09, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#181511';
+    ctx.beginPath();
+    ctx.arc(headX + 0.068, headY - 0.03, 0.034, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(headX + 0.078, headY - 0.043, 0.010, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.beak;
+    ctx.beginPath();
+    ctx.moveTo(headX + 0.16, headY - 0.005);
+    ctx.lineTo(headX + 0.32, headY + 0.035);
+    ctx.lineTo(headX + 0.16, headY + 0.085);
+    ctx.closePath();
+    ctx.fill();
+    if (peck > 0.15) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(headX - 0.02, headY - 0.09, 0.07, 0.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawAdultChicken(c, p, stage, size, sx, groundY, light) {
+    var isRooster = c.sex === 'rooster';
+    var maturity = stage === 'juvenile' ? clamp((c.age - CHICK_STAGE_AGE) / (ADULT_AGE - CHICK_STAGE_AGE), 0, 1) : 1;
+    var roosterFactor = isRooster ? (0.45 + 0.55 * maturity) : 0;
+    var walking = c.state === 'walk' || c.state === 'leave';
+    var running = c.state === 'leave';
+    var phase = c.legPhase * Math.PI * 2;
+    var bob = walking ? Math.sin(phase * 2) * 0.022 : Math.sin(sceneElapsed * 1.6 + c.id) * 0.006;
+    var legSwing = walking ? Math.sin(phase) * (running ? 0.17 : 0.10) : 0;
+    var legLift = walking ? Math.max(0, Math.sin(phase)) * (running ? 0.065 : 0.04) : 0;
+    var nest = c.state === 'nest' ? 1 : 0;
+    var crow = c.state === 'crow' ? 1 : 0;
+    var peck = c.state === 'peck' ? (Math.sin(sceneElapsed * 8 + c.peckPhase) + 1) * 0.5 : 0;
+    var bodyDrop = nest * 0.09;
+    var bodyTilt = running ? 0.09 : peck * 0.06;
+    var headBaseX = 0.46;
+    var headBaseY = isRooster ? -0.80 - 0.15 * roosterFactor : -0.80;
+    var headX = headBaseX + peck * 0.23 + crow * 0.04;
+    var headY = headBaseY + peck * 0.22 - crow * 0.15;
 
     ctx.save();
-    ctx.translate(sx, baseY);
+    ctx.translate(sx, groundY);
+    ctx.scale(c.dir * size, size);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    ctx.fillStyle = 'rgba(35, 64, 92, ' + (0.10 + 0.10 * light).toFixed(3) + ')';
+    ctx.strokeStyle = p.legs;
+    ctx.lineWidth = 0.036;
+    var legs = [
+      { x: -0.08, swing: legSwing, lift: legLift },
+      { x: 0.10, swing: -legSwing, lift: walking ? Math.max(0, Math.sin(phase + Math.PI)) * (running ? 0.065 : 0.04) : 0 }
+    ];
+    for (var li = 0; li < legs.length; li++) {
+      var leg = legs[li];
+      var hipY = -0.27 + bodyDrop * 0.45;
+      var footX = leg.x + leg.swing;
+      var footY = -0.015 - leg.lift;
+      ctx.beginPath();
+      ctx.moveTo(leg.x, hipY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+      ctx.lineWidth = 0.023;
+      ctx.beginPath();
+      ctx.moveTo(footX, footY);
+      ctx.lineTo(footX + 0.08, footY + 0.004);
+      ctx.moveTo(footX, footY);
+      ctx.lineTo(footX - 0.045, footY + 0.01);
+      ctx.moveTo(footX, footY);
+      ctx.lineTo(footX + 0.015, footY + 0.033);
+      ctx.stroke();
+      ctx.lineWidth = 0.036;
+    }
+
+    var tailOff = bob + bodyDrop;
+    if (isRooster) {
+      var tailScale = (0.78 + 0.26 * roosterFactor) * c.tailVar;
+      drawFeather(-0.22, -0.62 + tailOff, -0.78, -1.06 + tailOff, -1.04 * tailScale, -0.43 + tailOff, 0.085, p.roosterTail);
+      drawFeather(-0.25, -0.59 + tailOff, -0.84, -0.98 + tailOff, -1.10 * tailScale, -0.34 + tailOff, 0.075, p.roosterTail);
+      drawFeather(-0.28, -0.56 + tailOff, -0.86, -0.86 + tailOff, -1.00 * tailScale, -0.25 + tailOff, 0.060, p.tail);
+      drawFeather(-0.32, -0.64 + tailOff, -0.76, -0.98 + tailOff, -0.92 * tailScale, -0.48 + tailOff, 0.022, p.sheen, 0.65);
+      drawFeather(-0.30, -0.58 + tailOff, -0.74, -0.84 + tailOff, -0.88 * tailScale, -0.36 + tailOff, 0.018, p.sheen, 0.45);
+    } else {
+      var henTail = (0.78 + 0.10 * maturity) * c.tailVar;
+      drawFeather(-0.20, -0.62 + tailOff, -0.54, -0.90 + tailOff, -0.74 * henTail, -0.53 + tailOff, 0.090, p.tail);
+      drawFeather(-0.22, -0.57 + tailOff, -0.60, -0.78 + tailOff, -0.80 * henTail, -0.43 + tailOff, 0.070, p.tail);
+      drawFeather(-0.22, -0.53 + tailOff, -0.58, -0.68 + tailOff, -0.70 * henTail, -0.33 + tailOff, 0.050, p.wing);
+      drawFeather(-0.18, -0.65 + tailOff, -0.46, -0.86 + tailOff, -0.59 * henTail, -0.56 + tailOff, 0.028, p.wingTip, 0.72);
+    }
+
+    ctx.save();
+    ctx.translate(0, bob + bodyDrop);
+    ctx.rotate(bodyTilt);
+
+    var bodyGrad = ctx.createLinearGradient(-0.28, -0.84, 0.28, -0.16);
+    bodyGrad.addColorStop(0, p.bodyLight);
+    bodyGrad.addColorStop(0.52, p.body);
+    bodyGrad.addColorStop(1, p.wing);
     ctx.beginPath();
-    ctx.ellipse(0, 0, Math.max(4, width * 0.40), Math.max(2, height * 0.030), 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -0.50, 0.52, 0.32, -0.06, 0, Math.PI * 2);
+    ctx.fillStyle = bodyGrad;
     ctx.fill();
 
-    ctx.fillStyle = rgbCss(mixRgb([30, 32, 44], [74, 47, 29], light));
-    ctx.fillRect(-Math.max(1.5, width * 0.05), -trunkH, Math.max(3, width * 0.10), trunkH + Math.max(2, height * 0.02));
-
-    var foliageH = Math.max(0, height - trunkH);
-    if (foliageH > 0.5) {
-      var fill = 'hsl(' + tree.hue + ', ' + (tree.sat * (0.72 + 0.28 * light)).toFixed(1) + '%, ' + (tree.light * (0.42 + 0.58 * light)).toFixed(1) + '%)';
-      for (var k = 0; k < tierCount; k++) {
-        var tierBottom = -(trunkH + foliageH * k * 0.20);
-        var tierTop = k === tierCount - 1 ? -height : tierBottom - foliageH * 0.40;
-        var th = tierBottom - tierTop;
-        var halfW = (width / 2) * tierWidths[k];
-        tiers.push({ top: tierTop, bottom: tierBottom, h: th, half: halfW });
-
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -0.50, 0.52, 0.32, -0.06, 0, Math.PI * 2);
+    ctx.clip();
+    if (p.pattern === 'speckle') {
+      ctx.fillStyle = p.patternColor;
+      ctx.globalAlpha = 0.40;
+      for (var sp = 0; sp < 18; sp++) {
+        var spx = (hash01(c.id * 13.7 + sp * 7.3) - 0.5) * 0.98;
+        var spy = -0.50 + (hash01(c.id * 5.1 + sp * 11.9) - 0.5) * 0.56;
         ctx.beginPath();
-        ctx.moveTo(0, tierTop);
-        ctx.lineTo(halfW, tierBottom);
-        ctx.lineTo(-halfW, tierBottom);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-
-        var capH = th * 0.34;
-        var capHalf = halfW * 0.34;
-        ctx.beginPath();
-        ctx.moveTo(0, tierTop);
-        ctx.lineTo(capHalf, tierTop + capH);
-        ctx.quadraticCurveTo(capHalf * 0.4, tierTop + capH * 0.85, 0, tierTop + capH * 0.82);
-        ctx.quadraticCurveTo(-capHalf * 0.4, tierTop + capH * 0.85, -capHalf, tierTop + capH);
-        ctx.closePath();
-        ctx.fillStyle = rgbCss(mixRgb([68, 86, 112], [248, 250, 252], light), 0.92);
+        ctx.ellipse(spx, spy, 0.023 + hash01(sp + c.id) * 0.018, 0.013, 0.4, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      if (g > 0.25) {
-        for (var oi = 0; oi < tree.ornaments.length; oi++) {
-          var o = tree.ornaments[oi];
-          var geom = tiers[o.tier];
-          if (!geom) continue;
-          var oy = geom.top + geom.h * o.t;
-          var half = geom.half * o.t;
-          var ox = o.side * half * 0.72;
-          var orad = Math.max(1.3, width * 0.022 * o.r);
-          ctx.beginPath();
-          ctx.arc(ox, oy, orad, 0, Math.PI * 2);
-          ctx.fillStyle = o.color;
-          if (light < 0.55) {
-            ctx.shadowColor = o.color;
-            ctx.shadowBlur = orad * 2.4 * (1 - light);
-          } else {
-            ctx.shadowColor = 'transparent';
-            ctx.shadowBlur = 0;
-          }
-          ctx.fill();
-        }
+      ctx.globalAlpha = 1;
+    } else if (p.pattern === 'barred') {
+      ctx.strokeStyle = p.patternColor;
+      ctx.lineWidth = 0.050;
+      ctx.globalAlpha = 0.42;
+      for (var br = 0; br < 5; br++) {
+        var bx = -0.42 + br * 0.21;
+        ctx.beginPath();
+        ctx.moveTo(bx - 0.07, -0.76);
+        ctx.quadraticCurveTo(bx + 0.11, -0.50, bx - 0.03, -0.22);
+        ctx.stroke();
       }
+      ctx.globalAlpha = 1;
+    } else if (p.pattern === 'sheen') {
+      ctx.strokeStyle = p.patternColor;
+      ctx.lineWidth = 0.035;
+      ctx.globalAlpha = 0.36;
+      for (var sh = 0; sh < 4; sh++) {
+        var shx = -0.30 + sh * 0.17;
+        ctx.beginPath();
+        ctx.moveTo(shx, -0.74);
+        ctx.quadraticCurveTo(shx + 0.15, -0.52, shx - 0.02, -0.26);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = 'rgba(20, 18, 12, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(0, -0.23, 0.46, 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+    ctx.beginPath();
+    ctx.ellipse(-0.20, -0.66, 0.26, 0.17, -0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-      if (g > 0.78) {
-        var starAlpha = Math.min(1, (g - 0.78) / 0.22);
-        var starR = Math.max(3, width * 0.075);
-        drawStar(0, -height - starR * 0.55, starR, starR * 0.45, 5, starAlpha);
+    var wingLift = (running ? 0.14 : nest ? 0.10 : crow ? 0.08 : 0) + (running ? Math.max(0, Math.sin(phase * 2)) * 0.08 : 0);
+    ctx.save();
+    ctx.translate(-0.08, -0.50);
+    ctx.rotate(0.10 - wingLift);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 0.31, 0.185, 0, 0, Math.PI * 2);
+    ctx.fillStyle = p.wing;
+    ctx.fill();
+    ctx.strokeStyle = p.wingTip;
+    ctx.lineWidth = 0.022;
+    ctx.globalAlpha = 0.62;
+    ctx.beginPath();
+    ctx.moveTo(0.18, -0.03);
+    ctx.quadraticCurveTo(-0.05, -0.10, -0.25, 0.02);
+    ctx.moveTo(0.15, 0.04);
+    ctx.quadraticCurveTo(-0.06, -0.01, -0.23, 0.10);
+    ctx.moveTo(0.08, 0.10);
+    ctx.quadraticCurveTo(-0.08, 0.08, -0.18, 0.16);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    var neckColor = isRooster ? p.roosterNeck : p.neck;
+    ctx.strokeStyle = neckColor;
+    ctx.lineWidth = isRooster ? 0.205 : 0.245;
+    ctx.beginPath();
+    ctx.moveTo(0.22, -0.60);
+    ctx.quadraticCurveTo(0.34, -0.72, headX - 0.05, headY + 0.07);
+    ctx.stroke();
+
+    if (isRooster) {
+      ctx.fillStyle = p.roosterNeck;
+      for (var hk = 0; hk < 4; hk++) {
+        var hx = 0.28 + hk * 0.045;
+        var hy = -0.66 - hk * 0.042;
+        ctx.beginPath();
+        ctx.moveTo(hx - 0.045, hy - 0.035);
+        ctx.quadraticCurveTo(hx + 0.015, hy + 0.015, hx + 0.022, hy + 0.12);
+        ctx.quadraticCurveTo(hx + 0.065, hy + 0.025, hx + 0.06, hy - 0.035);
+        ctx.closePath();
+        ctx.fill();
       }
     }
 
+    var headGrad = ctx.createLinearGradient(headX - 0.18, headY - 0.18, headX + 0.16, headY + 0.18);
+    headGrad.addColorStop(0, p.bodyLight);
+    headGrad.addColorStop(1, p.body);
+    ctx.beginPath();
+    ctx.arc(headX, headY, isRooster ? 0.165 : 0.175, 0, Math.PI * 2);
+    ctx.fillStyle = headGrad;
+    ctx.fill();
+
+    var combScale = (isRooster ? 0.72 + 0.5 * roosterFactor : 0.42 + 0.22 * maturity) * c.combVar;
+    ctx.fillStyle = p.comb;
+    var lobes = isRooster ? 5 : 3;
+    for (var cb = 0; cb < lobes; cb++) {
+      var ct = lobes === 1 ? 0.5 : cb / (lobes - 1);
+      var cx = headX - 0.085 + ct * 0.17;
+      var cy = headY - 0.15 - Math.sin(ct * Math.PI) * (isRooster ? 0.085 : 0.055) * combScale;
+      var cr = (isRooster ? 0.066 : 0.050) * combScale * (0.85 + 0.28 * Math.sin(ct * Math.PI));
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.ellipse(headX - 0.005, headY - 0.145, 0.115, 0.036, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(headX + 0.068, headY - 0.032, 0.029, 0, Math.PI * 2);
+    ctx.fillStyle = '#171410';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(headX + 0.077, headY - 0.043, 0.009, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    ctx.fillStyle = p.beak;
+    if (crow > 0.35) {
+      ctx.beginPath();
+      ctx.moveTo(headX + 0.13, headY - 0.02);
+      ctx.lineTo(headX + 0.30, headY - 0.06);
+      ctx.lineTo(headX + 0.13, headY + 0.012);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(headX + 0.13, headY + 0.022);
+      ctx.lineTo(headX + 0.275, headY + 0.085);
+      ctx.lineTo(headX + 0.13, headY + 0.078);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(headX + 0.14, headY - 0.005);
+      ctx.lineTo(headX + 0.30, headY + 0.042);
+      ctx.lineTo(headX + 0.14, headY + 0.088);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = p.wattle;
+    ctx.beginPath();
+    ctx.ellipse(headX + 0.055, headY + 0.135, isRooster ? 0.052 : 0.034, (isRooster ? 0.095 : 0.060) * (isRooster ? 0.65 + 0.35 * roosterFactor : 0.8 + 0.2 * maturity), 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(headX + 0.015, headY + 0.125, 0.030, isRooster ? 0.055 : 0.038, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
+    ctx.restore();
+  }
+
+  function drawChicken(c, sx, groundY) {
+    var stage = chickenStage(c);
+    var palette = BREEDS[c.breedIndex] || BREEDS[0];
+    var size = chickenBaseSize(c);
+    if (size <= 0.1) return;
+    var light = sceneLight();
+    var shadowW = size * (stage === 'chick' ? 0.27 : stage === 'rooster' ? 0.55 : 0.49);
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.16 + 0.14 * light).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(sx, groundY + size * 0.02, shadowW, size * 0.105, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (stage === 'chick') drawChickBody(c, palette, size, sx, groundY);
+    else drawAdultChicken(c, palette, stage, size, sx, groundY, light);
   }
 
   function drawHills() {
     var light = sceneLight();
     var layers = [
-      { base: H * 0.700, amp: H * 0.032, freq: 0.0018, par: 0.18,
-        topDay: [183, 204, 223], bottomDay: [219, 231, 241], topNight: [28, 43, 66], bottomNight: [38, 54, 78] },
-      { base: H * 0.752, amp: H * 0.028, freq: 0.0026, par: 0.36,
-        topDay: [213, 227, 239], bottomDay: [239, 245, 251], topNight: [35, 51, 74], bottomNight: [46, 63, 88] },
-      { base: H * 0.812, amp: H * 0.016, freq: 0.0028, par: 1.0,
-        topDay: [230, 239, 247], bottomDay: [255, 255, 255], topNight: [44, 61, 84], bottomNight: [58, 75, 99] }
+      { base: H * 0.635, amp: H * 0.035, freq: 0.0017, par: 0.16,
+        topDay: [147, 196, 128], bottomDay: [191, 222, 166], topNight: [21, 49, 35], bottomNight: [30, 61, 43] },
+      { base: H * 0.695, amp: H * 0.028, freq: 0.0025, par: 0.35,
+        topDay: [118, 174, 98], bottomDay: [154, 201, 121], topNight: [18, 44, 29], bottomNight: [27, 58, 37] },
+      { base: H * 0.755, amp: H * 0.014, freq: 0.0027, par: 1.0,
+        topDay: [91, 155, 73], bottomDay: [124, 177, 84], topNight: [17, 42, 25], bottomNight: [25, 55, 31] }
     ];
     for (var l = 0; l < layers.length; l++) {
       var cfg = layers[l];
@@ -1273,47 +1564,86 @@
     }
   }
 
-  function drawForegroundSnow() {
+  function drawMeadowDetails() {
+    var light = sceneLight();
+    var startX = Math.floor((camera.x - 80) / 38) * 38;
+    var flowerColors = ['#fff7d6', '#ffe066', '#f7a8c4', '#d9c2ff', '#ffffff'];
+    for (var wx = startX; wx < camera.x + W + 80; wx += 38) {
+      if (hash01(wx * 0.013 + 3.1) < 0.25) continue;
+      var by = 0.785 + hash01(wx * 0.037 + 7.3) * 0.195;
+      var px = wx - camera.x;
+      if (px < -30 || px > W + 30) continue;
+      var py = H * by;
+      var scale = 0.7 + (by - 0.785) * 2.2;
+      var sway = Math.sin(sceneElapsed * 1.2 + wx * 0.015) * 2.2 * scale;
+      var blades = ['rgba(56, 116, 52, ', 'rgba(80, 143, 63, ', 'rgba(110, 168, 79, '];
+      var blade = blades[Math.floor(hash01(wx * 0.021 + 1.7) * blades.length)];
+      ctx.strokeStyle = blade + (0.30 + 0.25 * light).toFixed(3) + ')';
+      ctx.lineWidth = 1.6 * scale;
+      ctx.lineCap = 'round';
+      for (var b = -1; b <= 1; b++) {
+        ctx.beginPath();
+        ctx.moveTo(px + b * 5 * scale, py);
+        ctx.quadraticCurveTo(px + b * 6 * scale + sway * 0.4, py - 8 * scale, px + b * 9 * scale + sway, py - (15 + hash01(wx + b) * 9) * scale);
+        ctx.stroke();
+      }
+      if (hash01(wx * 0.047 + 13.1) > 0.78) {
+        var color = flowerColors[Math.floor(hash01(wx * 0.071 + 2.3) * flowerColors.length)];
+        var fy = py - (17 + hash01(wx * 0.019 + 4.7) * 10) * scale;
+        var fx = px + sway * 0.6;
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.72 + 0.2 * light;
+        for (var pet = 0; pet < 5; pet++) {
+          var ang = (Math.PI * 2 * pet) / 5 + hash01(wx) * 6.28;
+          ctx.beginPath();
+          ctx.arc(fx + Math.cos(ang) * 3.2 * scale, fy + Math.sin(ang) * 3.2 * scale, 2.1 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#f2b632';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.8 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  function drawForegroundGrass() {
     var light = sceneLight();
     ctx.beginPath();
     ctx.moveTo(0, H);
     for (var x = 0; x <= W + 24; x += 24) {
-      var wx = camera.x * 1.10 + x;
-      var y = H * 0.925 + Math.sin(wx * 0.0023) * H * 0.010 + Math.sin(wx * 0.0052 + 0.8) * H * 0.004;
+      var wx = camera.x * 1.08 + x;
+      var y = H * 0.930 + Math.sin(wx * 0.0023) * H * 0.010 + Math.sin(wx * 0.0052 + 0.8) * H * 0.004;
       ctx.lineTo(x, y);
     }
     ctx.lineTo(W, H);
     ctx.closePath();
-    var grad = ctx.createLinearGradient(0, H * 0.91, 0, H);
-    grad.addColorStop(0, rgbCss(mixRgb([49, 66, 91], [255, 255, 255], light)));
-    grad.addColorStop(1, rgbCss(mixRgb([40, 56, 80], [227, 238, 248], light)));
+    var grad = ctx.createLinearGradient(0, H * 0.915, 0, H);
+    grad.addColorStop(0, rgbCss(mixRgb([18, 40, 24], [86, 151, 68], light)));
+    grad.addColorStop(1, rgbCss(mixRgb([11, 30, 18], [55, 111, 46], light)));
     ctx.fillStyle = grad;
     ctx.fill();
-  }
 
-  function drawSpriteObject(obj, sx, def) {
-    var entry = spriteImageCache[def.assetUrl];
-    if (!entry || !entry.loaded) return;
-    var img = entry.img;
-    if (!img.naturalWidth || !img.naturalHeight) return;
-    var height = H * obj.scale;
-    var width = height * (img.naturalWidth / img.naturalHeight);
-    var fade = def.fadeInSeconds > 0 ? Math.min(1, obj.age / def.fadeInSeconds) : 1;
-    if (def.lifetimeSeconds > 0 && def.fadeInSeconds > 0) {
-      var remaining = def.lifetimeSeconds - obj.age;
-      if (remaining < def.fadeInSeconds) fade *= Math.max(0, remaining / def.fadeInSeconds);
+    var startX = Math.floor((camera.x * 1.08 - 60) / 17) * 17;
+    for (var gx = startX; gx < camera.x * 1.08 + W + 60; gx += 17) {
+      var px = gx - camera.x * 1.08;
+      var sway = Math.sin(sceneElapsed * 1.5 + gx * 0.02) * 4;
+      var h = 16 + hash01(gx * 0.031 + 1.9) * 26;
+      var by = H * (0.938 + hash01(gx * 0.017 + 5.2) * 0.055);
+      var shade = mixRgb([24, 59, 30], [78, 145, 59], light);
+      ctx.strokeStyle = 'rgba(' + shade[0] + ', ' + shade[1] + ', ' + shade[2] + ', 0.78)';
+      ctx.lineWidth = 2.4 + hash01(gx * 0.047 + 3.3) * 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px, by);
+      ctx.quadraticCurveTo(px + sway * 0.35, by - h * 0.55, px + sway, by - h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px + 5, by + 2);
+      ctx.quadraticCurveTo(px + 5 + sway * 0.2, by - h * 0.3, px + 7 + sway * 0.7, by - h * 0.62);
+      ctx.stroke();
     }
-    var alpha = Math.max(0, Math.min(1, def.opacity * fade));
-    if (alpha <= 0.001) return;
-    var light = sceneLight();
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(35, 64, 92, ' + (0.10 + 0.10 * light).toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.ellipse(sx, H * obj.by, Math.max(4, width * 0.35), Math.max(2, height * 0.045), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.drawImage(img, sx - width / 2, H * obj.by - height, width, height);
-    ctx.restore();
   }
 
   function drawScene() {
@@ -1340,37 +1670,26 @@
     }
 
     drawHills();
+    drawMeadowDetails();
 
     var drawables = [];
-    for (var ti = 0; ti < trees.length; ti++) {
-      drawables.push({ by: trees[ti].by, kind: 'tree', item: trees[ti] });
+    for (var ei = 0; ei < eggs.length; ei++) {
+      drawables.push({ by: eggs[ei].by, kind: 'egg', item: eggs[ei] });
     }
-    for (var oi = 0; oi < spriteObjects.length; oi++) {
-      var obj = spriteObjects[oi];
-      var objDef = objectDefMap[obj.defId];
-      if (!objDef || !objDef.enabled || objDef.kind !== 'sprite') continue;
-      drawables.push({ by: obj.by, kind: 'sprite', item: obj, def: objDef });
+    for (var ci = 0; ci < chickens.length; ci++) {
+      drawables.push({ by: chickens[ci].by, kind: 'chicken', item: chickens[ci] });
     }
-    drawables.sort(function (a, b) { return a.by - b.by; });
+    drawables.sort(function (a, b) { return a.by - b.by || a.item.id - b.item.id; });
     for (var di = 0; di < drawables.length; di++) {
       var drawable = drawables[di];
       var item = drawable.item;
       var itemSx = item.x - camera.x;
-      if (itemSx < -400 || itemSx > W + 400) continue;
-      if (drawable.kind === 'tree') drawTree(item, itemSx, H * item.by);
-      else drawSpriteObject(item, itemSx, drawable.def);
+      if (itemSx < -260 || itemSx > W + 260) continue;
+      if (drawable.kind === 'egg') drawEgg(item, itemSx, H * item.by);
+      else drawChicken(item, itemSx, H * item.by);
     }
 
-    drawForegroundSnow();
-
-    var flakeLight = hasBackgroundItems ? 1 : (0.62 + 0.38 * sky.light);
-    for (var fi = 0; fi < snowflakes.length; fi++) {
-      var f = snowflakes[fi];
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 255, 255, ' + (f.alpha * flakeLight).toFixed(3) + ')';
-      ctx.fill();
-    }
+    drawForegroundGrass();
   }
 
   function renderScene(now) {
@@ -1387,18 +1706,23 @@
     previewBadge.className = 'preview-badge';
     previewBadge.textContent = 'Preview - test area';
     document.body.appendChild(previewBadge);
+    window.tvScreensaverDebug = function () {
+      var stats = { total: chickens.length, hens: 0, roosters: 0, chicks: 0, juveniles: 0, eggs: eggs.length, leaving: 0, onScreen: 0, scale: viewScale };
+      for (var i = 0; i < chickens.length; i++) {
+        var c = chickens[i];
+        var stage = chickenStage(c);
+        if (stage === 'chick') stats.chicks++;
+        else if (stage === 'juvenile') stats.juveniles++;
+        else if (stage === 'rooster') stats.roosters++;
+        else stats.hens++;
+        if (c.leaving) stats.leaving++;
+        if (c.x > camera.x && c.x < camera.x + W) stats.onScreen++;
+      }
+      return stats;
+    };
   }
-  applyObjectDefinitions(defaultObjectDefinitions(), true);
   resizeScene();
   window.addEventListener('resize', resizeScene);
-  if (LOCAL_PERSISTENCE_ENABLED) {
-    window.addEventListener('pagehide', saveScene);
-    window.addEventListener('beforeunload', saveScene);
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') saveScene();
-    });
-    setInterval(saveScene, 2500);
-  }
   lastSceneTime = performance.now();
   requestAnimationFrame(renderScene);
 
@@ -1575,9 +1899,6 @@
         startRotator(items, snapshot.itemSeconds);
       }
     }
-    if ('objectDefinitions' in snapshot) {
-      applyObjectDefinitions(snapshot.objectDefinitions, false);
-    }
     var serverTime = Number(snapshot.serverTime);
     reminderClockOffset = (isFinite(serverTime) ? serverTime : Date.now()) - Date.now();
     currentReminders = Array.isArray(snapshot.reminders) ? snapshot.reminders : [];
@@ -1692,26 +2013,16 @@
   function applyConfigFromState(data) {
     configNumber(data, 'scrollSpeedSensitivity', 1, 200, false);
     configNumber(data, 'maxScrollSpeed', 10, 600, false);
-    configNumber(data, 'treeHeightChangeSensitivity', 0.05, 1, false);
-    configNumber(data, 'minTreeMultiplier', 0.05, 2, false);
-    configNumber(data, 'maxTreeMultiplier', 0.1, 4, false);
-    configNumber(data, 'minTreeStartingSizeFactor', 0.05, 1, false);
-    configNumber(data, 'maxTreeStartingSizeFactor', 0.05, 1, false);
-    configNumber(data, 'treeDensity', 1, 12, true);
-    configNumber(data, 'offscreenTreeMargin', 0, 2, false);
-    if (config.minTreeMultiplier > config.maxTreeMultiplier) {
-      var lowMult = Math.min(config.minTreeMultiplier, config.maxTreeMultiplier);
-      var highMult = Math.max(config.minTreeMultiplier, config.maxTreeMultiplier);
-      config.minTreeMultiplier = lowMult;
-      config.maxTreeMultiplier = highMult;
+    configNumber(data, 'scaleChangeSensitivity', 0.05, 1, false);
+    configNumber(data, 'minScale', 0.2, 2, false);
+    configNumber(data, 'maxScale', 0.3, 4, false);
+    if (config.minScale > config.maxScale) {
+      var lowScale = Math.min(config.minScale, config.maxScale);
+      var highScale = Math.max(config.minScale, config.maxScale);
+      config.minScale = lowScale;
+      config.maxScale = highScale;
     }
-    if (config.minTreeStartingSizeFactor > config.maxTreeStartingSizeFactor) {
-      var lowSize = Math.min(config.minTreeStartingSizeFactor, config.maxTreeStartingSizeFactor);
-      var highSize = Math.max(config.minTreeStartingSizeFactor, config.maxTreeStartingSizeFactor);
-      config.minTreeStartingSizeFactor = lowSize;
-      config.maxTreeStartingSizeFactor = highSize;
-    }
-    treeHeight = Math.max(config.minTreeMultiplier, Math.min(config.maxTreeMultiplier, treeHeight));
+    viewScale = Math.max(config.minScale, Math.min(config.maxScale, viewScale));
     camera.speed = Math.max(-config.maxScrollSpeed, Math.min(config.maxScrollSpeed, camera.speed));
   }
 
@@ -1724,12 +2035,13 @@
     acknowledgedReminders = {};
     camera.x = 0;
     camera.speed = 0;
-    treeHeight = Math.max(config.minTreeMultiplier, Math.min(config.maxTreeMultiplier, 1.0));
-    trees = [];
-    spriteObjects = [];
-    nextTreeId = 1;
-    nextSpriteId = 1;
-    objectSpawnStates = {};
+    viewScale = Math.max(config.minScale, Math.min(config.maxScale, 1.0));
+    chickens = [];
+    eggs = [];
+    nextChickenId = 1;
+    nextEggId = 1;
+    lastFlockCheck = 0;
+    lastIncomingAt = -10;
     sceneElapsed = 0;
     if (W > 0 && H > 0) seedScene();
     sendDeviceAck('reset', '');

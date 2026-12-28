@@ -144,10 +144,9 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
   `location.pathname` starts with `/screensavers/christmas-preview`; in preview
   it uses `/screensaver-admin/api/preview/*` endpoints, storage prefix
   `tvs-screensaver:preview:` (device/scene/settings keys separate from live), and
-  injects the `Preview - test area` badge/title. The preview copy at
-  `public/screensavers/christmas-preview/index.html` is kept identical to live;
-  promotion copies it into the live folder where the same code uses live APIs
-  and shows no badge. Preview host responses are `no-store` via
+  injects the `Preview - test area` badge/title. Promotion copies the preview
+  page into the live folder where the same code uses live APIs and shows no
+  badge. Preview host responses are `no-store` via
   `/etc/nginx/conf.d/screensaver-filler-cache.conf`.
 - Device ID stored at `tvs-screensaver:device:v1` (preview:
   `tvs-screensaver:preview:device:v1`); storage schema marker
@@ -221,6 +220,21 @@ is initial factor × height multiplier.
   `POST /api/admin/publish-test` (HTML/media + message/content) and/or
   `POST /api/admin/copy-settings` (settings only). Live TVs see content/settings
   changes via SSE immediately and new HTML on their next page load/restart.
+- **Current chicken variant (live and preview):**
+  `public/screensavers/christmas/index.html` and
+  `public/screensavers/christmas-preview/index.html` currently serve a
+  chicken-themed variant instead of the winter tree scene. It draws a green
+  meadow with wildflowers (replacing snow/trees), realistic random-breed hens,
+  roosters, and chicks, walking/pecking/crowing, hens laying eggs, eggs hatching
+  into chicks, chicks growing into hens or roosters, and extra chickens running
+  off screen when the on-screen flock exceeds the limit (~18 at 1920-wide).
+  Content messages, reminders, SSE/admin APIs, and the `#birthdayPreview`
+  "HAPPY BIRTHDAY HONEY I LOVE YOU" overlay are retained (the preview page also
+  has its preview badge). Both pages ignore server `objectDefinitions` and the
+  old tree settings; Up/Down adjusts visual chicken scale (`viewScale`) and
+  Left/Right pans the camera. The earlier winter tree pages remain in git at
+  commit `a83a006`; restore them with
+  `git checkout a83a006 -- public/screensavers/christmas/index.html public/screensavers/christmas-preview/index.html`.
 - **Live data uses SSE:** `event: content` (headline/subtext/items/reminders) and
   `event: settings` (settings + reset flag + `settingsRevision`). SSE connects on
   page load and in the event of a drop the page falls back to `/api/content`
@@ -259,6 +273,48 @@ is initial factor × height multiplier.
   home-pc as `C:\Users\deploy-bot\tv-screensaver-app-debug.apk`. The app is a
   WebView shell loading `https://filler03.duckdns.org/screensavers/christmas/`;
   the page itself is not embedded in the APK.
+
+### Remote TV power and screensaver control
+
+The TV is an Android TV device at `192.168.68.104:5555` on the home LAN (not a
+tailnet device). The VPS controls it through `home-pc` over Tailscale, using
+home-pc's ADB binary at `C:\Users\deploy-bot\adb-tools\adb.exe`. The ADB server
+does not survive an SSH session, so `adb connect` and the action must run in the
+same `ssh` command. Through `ssh home-pc-restricted` (Windows `cmd.exe`), use
+`shell -t` for `input`; without it, `input` can fail with
+`Input redirection is not supported`. The "Remote PTY will not be allocated"
+warning is harmless and the command still runs.
+
+- **Turn TV off (sleep):**
+  ```bash
+  ssh home-pc-restricted 'C:\Users\deploy-bot\adb-tools\adb.exe connect 192.168.68.104:5555 && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell -t input keyevent 223'
+  ```
+  `223` = `KEYCODE_SLEEP`. Verified result: `mWakefulness=Asleep`,
+  `mScreenState=OFF`, `mCurrentDreamName=null`. Prefer this over `26`
+  (`KEYCODE_POWER`), which toggles rather than explicitly sleeping.
+- **Turn TV on (wake):**
+  ```bash
+  ssh home-pc-restricted 'C:\Users\deploy-bot\adb-tools\adb.exe connect 192.168.68.104:5555 && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell -t input keyevent 224'
+  ```
+  `224` = `KEYCODE_WAKEUP`. Verified result: `mWakefulness=Awake`,
+  `mScreenState=ON`. Waking does **not** start the screensaver.
+- **Turn on the screensaver after waking:** launch the TV's Screen saver settings
+  and activate **Start now**:
+  ```bash
+  ssh home-pc-restricted 'C:\Users\deploy-bot\adb-tools\adb.exe connect 192.168.68.104:5555 && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell am start -S -a android.settings.DREAM_SETTINGS'
+  sleep 2
+  ssh home-pc-restricted 'C:\Users\deploy-bot\adb-tools\adb.exe connect 192.168.68.104:5555 && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell -t input tap 560 426'
+  ```
+  The tap is the **Start now** row on the 1920x1080 settings screen. Verified
+  result: `mWakefulness=Dreaming`, `mScreenState=ON`, and
+  `mCurrentDreamName=ComponentInfo{com.example.tvscreensaver/com.example.tvscreensaver.ScreensaverDreamService}`.
+  If the layout differs, dump the UI with `uiautomator dump /sdcard/ui.xml` and
+  locate the **Start now** bounds before tapping. `cmd dreams start-dreaming`
+  is not usable here (no shell command implementation / requires root).
+- **Read-only state check:**
+  ```bash
+  ssh home-pc-restricted 'C:\Users\deploy-bot\adb-tools\adb.exe connect 192.168.68.104:5555 && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell dumpsys power | findstr /C:mWakefulness= && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell dumpsys display | findstr /C:mScreenState= && C:\Users\deploy-bot\adb-tools\adb.exe -s 192.168.68.104:5555 shell dumpsys dreams | findstr /C:mCurrentDreamName'
+  ```
 
 ## Seasonal objects (`objectDefinitions`)
 
