@@ -1118,13 +1118,13 @@
     var frontX = -0.04 + rx * 0.56;
     var hipY = bodyY + 0.16;
     var pawY = -0.015;
-    var headX = -0.04 + rx + 0.05 + sniff * 0.11;
-    var headY = bodyY - 0.27 + sniff * 0.24 + sniffBob - barking * 0.09;
+    var headX = -0.04 + rx + 0.02 + sniff * 0.10;
+    var headY = bodyY - 0.23 + sniff * 0.21 + sniffBob - barking * 0.08;
     var headR = 0.185;
-    var neckBaseX = -0.04 + rx - 0.21;
-    var neckBaseY = bodyY - 0.07;
-    var neckTipX = headX - headR * 0.55;
-    var neckTipY = headY + headR * 0.22;
+    var neckBaseX = -0.04 + rx - 0.16;
+    var neckBaseY = bodyY - 0.10;
+    var neckTipX = headX - headR * 0.60;
+    var neckTipY = headY + headR * 0.20;
     var tailX = -0.04 - rx + 0.11;
     var tailY = bodyY - 0.10;
     var whiteCoat = breed.coat === 'tuxedo' || breed.coat === 'tricolor';
@@ -1254,14 +1254,14 @@
     drawDogLeg(hindX, hipY, hindX + swingB, pawY - liftB, nearLegColor, pawColor, legWidth);
     drawDogLeg(frontX, hipY, frontX + swingA, pawY - liftA, nearLegColor, pawColor, legWidth);
 
-    drawDogNeck(neckBaseX, neckBaseY, 0.21, neckTipX, neckTipY, 0.12, bodyGrad);
+    drawDogNeck(neckBaseX, neckBaseY, 0.19, neckTipX, neckTipY, 0.11, bodyGrad);
     if (whiteCoat) {
-      drawDogNeck(neckBaseX + 0.09, neckBaseY + 0.08, 0.135, neckTipX + 0.04, neckTipY + 0.055, 0.07, breed.patternColor);
+      drawDogNeck(neckBaseX + 0.07, neckBaseY + 0.07, 0.12, neckTipX + 0.035, neckTipY + 0.05, 0.065, breed.patternColor);
     }
 
     ctx.save();
     ctx.translate(headX, headY);
-    ctx.rotate(sniff * 0.30 - barking * 0.22 + running * 0.04);
+    ctx.rotate(sniff * 0.28 - barking * 0.22 + running * 0.04);
     ctx.translate(-headX, -headY);
 
     var earFlap = walking ? Math.sin(phase * 2) * 0.02 : 0;
