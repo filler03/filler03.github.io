@@ -375,13 +375,8 @@
     maxScale: 1.65
   };
   var viewScale = 1.0;
-  var CHICK_STAGE_AGE = 18;
-  var ADULT_AGE = 36;
-  var MAX_EGGS = 12;
-  var chickens = [];
-  var eggs = [];
-  var nextChickenId = 1;
-  var nextEggId = 1;
+  var dogs = [];
+  var nextDogId = 1;
   var stars = [];
   var hasBackgroundItems = false;
   var SKY_KEYS = [
@@ -502,7 +497,7 @@
     var cameraText = 'still';
     if (camera.speed > 0) cameraText = 'right ' + Math.round(speed) + ' px/s';
     else if (camera.speed < 0) cameraText = 'left ' + Math.round(-speed) + ' px/s';
-    el.hud.textContent = 'Camera: ' + cameraText + ' | Size: ' + viewScale.toFixed(2) + 'x | Chickens: ' + chickens.length;
+    el.hud.textContent = 'Camera: ' + cameraText + ' | Size: ' + viewScale.toFixed(2) + 'x | Dogs: ' + dogs.length;
     el.hud.classList.add('show');
     if (hudTimer) clearTimeout(hudTimer);
     hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, 2400);
@@ -585,14 +580,19 @@
     }, { passive: false });
   }
 
-  var BREEDS = [
-    { body: '#d8a84f', bodyLight: '#f0ca7c', wing: '#b98536', wingTip: '#956c2c', tail: '#806023', neck: '#efc872', roosterNeck: '#e9b657', roosterTail: '#29352c', sheen: '#506b4c', comb: '#d93c2f', wattle: '#c93027', beak: '#e7a437', legs: '#cf9c52', down: '#f4d98c', egg: '#ead1a2', pattern: 'speckle', patternColor: '#f4dfae' },
-    { body: '#a84a2d', bodyLight: '#c86b3e', wing: '#81351f', wingTip: '#5c291b', tail: '#4a2a20', neck: '#d67a3c', roosterNeck: '#e69043', roosterTail: '#1d2925', sheen: '#346046', comb: '#d32f25', wattle: '#bd2921', beak: '#e4a03a', legs: '#cb9449', down: '#e7ad66', egg: '#c08d64', pattern: 'none', patternColor: '#e2a36c' },
-    { body: '#9399a0', bodyLight: '#c3c8cd', wing: '#696f78', wingTip: '#444a53', tail: '#383e46', neck: '#cfd3d7', roosterNeck: '#e7eaec', roosterTail: '#1d262b', sheen: '#3f5f68', comb: '#d53a2f', wattle: '#c53028', beak: '#e5a33c', legs: '#d4a24f', down: '#dcd7c0', egg: '#d9c9aa', pattern: 'barred', patternColor: '#3d434b' },
-    { body: '#f2efe5', bodyLight: '#fffdf6', wing: '#ddd7c7', wingTip: '#c4bca9', tail: '#c7c0af', neck: '#fffdf6', roosterNeck: '#fffdf4', roosterTail: '#bcb6a8', sheen: '#e1dccd', comb: '#df4837', wattle: '#cf3d31', beak: '#e7a435', legs: '#dfb150', down: '#f7eaa9', egg: '#f6f1e4', pattern: 'none', patternColor: '#e6dfce' },
-    { body: '#8e5b3a', bodyLight: '#ba8357', wing: '#70432a', wingTip: '#532f1f', tail: '#4c3021', neck: '#d9a36c', roosterNeck: '#e1ac74', roosterTail: '#232f29', sheen: '#41634b', comb: '#d73a2d', wattle: '#c8322a', beak: '#e4a036', legs: '#d1a34f', down: '#e7c786', egg: '#dab58c', pattern: 'speckle', patternColor: '#f1d9a8' },
-    { body: '#30333b', bodyLight: '#535b66', wing: '#20232a', wingTip: '#15171b', tail: '#111317', neck: '#3d424d', roosterNeck: '#426b60', roosterTail: '#101c1a', sheen: '#2e6b59', comb: '#d5382e', wattle: '#c43028', beak: '#d89735', legs: '#686b70', down: '#a7a48d', egg: '#c9b08d', pattern: 'sheen', patternColor: '#2e6b59' },
-    { body: '#d5b78d', bodyLight: '#f1dab6', wing: '#b59569', wingTip: '#8f704b', tail: '#8b6b46', neck: '#e8c99e', roosterNeck: '#edcf9f', roosterTail: '#34423d', sheen: '#4e7564', comb: '#db4637', wattle: '#c93b30', beak: '#e5a43b', legs: '#d4a55b', down: '#f1dba8', egg: '#a8d6d0', pattern: 'speckle', patternColor: '#f6e6c8' }
+  var DOG_BREEDS = [
+    { name: 'golden', body: '#d7a24c', bodyLight: '#efc777', belly: '#ead09a', dark: '#a8732f', earColor: '#b88338', muzzle: '#f2d9a6', nose: '#231c17', eye: '#2a1c10', ear: 'floppy', earSize: 1.0, tail: 'plume', tailColor: '#d7a24c', coat: 'solid', patternColor: '#edd29a', bodyLen: 1.0, legLen: 1.0, size: 1.0, snout: 0.95 },
+    { name: 'chocolate-lab', body: '#6b4630', bodyLight: '#8e6344', belly: '#7f573b', dark: '#4e3120', earColor: '#4f3322', muzzle: '#7d583d', nose: '#1d1712', eye: '#1b120b', ear: 'floppy', earSize: 0.9, tail: 'otter', tailColor: '#5b3a27', coat: 'solid', patternColor: '#8a6041', bodyLen: 1.0, legLen: 1.0, size: 0.98, snout: 0.95 },
+    { name: 'black-lab', body: '#2e2e31', bodyLight: '#4a4b4f', belly: '#3b3c40', dark: '#1d1d20', earColor: '#19191c', muzzle: '#3b3b3e', nose: '#0c0c0d', eye: '#0b0a08', ear: 'floppy', earSize: 0.9, tail: 'otter', tailColor: '#252528', coat: 'solid', patternColor: '#55565b', bodyLen: 1.0, legLen: 1.0, size: 1.0, snout: 0.95 },
+    { name: 'husky', body: '#77818b', bodyLight: '#e9edf0', belly: '#f4f5f5', dark: '#3d464f', earColor: '#4a545e', muzzle: '#f2f3f2', nose: '#171514', eye: '#4b8fca', ear: 'pointy', earSize: 1.0, tail: 'sickle', tailColor: '#65707b', coat: 'mask', patternColor: '#eef1f2', bodyLen: 1.0, legLen: 0.95, size: 0.95, snout: 0.85 },
+    { name: 'german-shepherd', body: '#a6753f', bodyLight: '#c6975d', belly: '#b2824b', dark: '#4b3a2a', earColor: '#493321', muzzle: '#2d241b', nose: '#11100e', eye: '#22160d', ear: 'pointy', earSize: 1.1, tail: 'plume', tailColor: '#4a3a2c', coat: 'saddle', patternColor: '#3d2f22', bodyLen: 1.03, legLen: 1.05, size: 1.06, snout: 1.0 },
+    { name: 'corgi', body: '#c98a4b', bodyLight: '#e6b272', belly: '#f1e4cf', dark: '#96612f', earColor: '#b7793e', muzzle: '#f3e6d3', nose: '#1d1713', eye: '#261a0e', ear: 'pointy', earSize: 1.25, tail: 'stub', tailColor: '#c98a4b', coat: 'tuxedo', patternColor: '#f7f2e7', bodyLen: 1.04, legLen: 0.55, size: 0.72, snout: 0.75 },
+    { name: 'dachshund', body: '#8a4e2d', bodyLight: '#ad6d45', belly: '#9f603b', dark: '#5f331d', earColor: '#5b321d', muzzle: '#9a5b37', nose: '#17120f', eye: '#1a110a', ear: 'floppy', earSize: 1.15, tail: 'otter', tailColor: '#734022', coat: 'solid', patternColor: '#b87c52', bodyLen: 1.28, legLen: 0.42, size: 0.62, snout: 1.1 },
+    { name: 'poodle', body: '#e7d5b8', bodyLight: '#f6ead7', belly: '#f1e2ca', dark: '#cbb38f', earColor: '#d8c09d', muzzle: '#f8efe1', nose: '#1c1815', eye: '#1a130c', ear: 'floppy', earSize: 1.1, tail: 'plume', tailColor: '#e3ceb1', coat: 'curly', patternColor: '#f5e7d3', bodyLen: 0.95, legLen: 1.12, size: 0.9, snout: 0.9 },
+    { name: 'dalmatian', body: '#f1f0eb', bodyLight: '#ffffff', belly: '#fbfaf6', dark: '#c8c5bd', earColor: '#232326', muzzle: '#fbfaf7', nose: '#151515', eye: '#17120d', ear: 'floppy', earSize: 0.85, tail: 'thin', tailColor: '#efeee9', coat: 'spots', patternColor: '#252529', bodyLen: 1.03, legLen: 1.05, size: 1.0, snout: 0.95 },
+    { name: 'beagle', body: '#a26638', bodyLight: '#c88754', belly: '#f3e8d6', dark: '#3f2d20', earColor: '#5b3a25', muzzle: '#f5ecdd', nose: '#1a1512', eye: '#21160d', ear: 'floppy', earSize: 1.0, tail: 'thin', tailColor: '#a26638', coat: 'tricolor', patternColor: '#f7efdd', bodyLen: 1.0, legLen: 0.78, size: 0.8, snout: 0.9 },
+    { name: 'shiba', body: '#c98542', bodyLight: '#e6aa63', belly: '#f3e8d0', dark: '#9a5d2b', earColor: '#bd7c3e', muzzle: '#f5ead6', nose: '#1b1612', eye: '#22170e', ear: 'pointy', earSize: 1.0, tail: 'curl', tailColor: '#c27f3f', coat: 'tuxedo', patternColor: '#f5ebd9', bodyLen: 0.93, legLen: 0.9, size: 0.75, snout: 0.8 },
+    { name: 'border-collie', body: '#2a2c2f', bodyLight: '#494d52', belly: '#f0eee5', dark: '#15171a', earColor: '#191b1e', muzzle: '#f3f0e8', nose: '#111111', eye: '#1a130b', ear: 'semi', earSize: 0.9, tail: 'plume', tailColor: '#f0eee5', coat: 'tuxedo', patternColor: '#f6f4ec', bodyLen: 1.0, legLen: 1.0, size: 0.88, snout: 0.95 }
   ];
 
   function rand(min, max) {
@@ -615,287 +615,144 @@
     return a + (b - a) * t;
   }
 
-  function groundScale(by) {
-    return 0.68 + clamp((by - 0.76) / 0.19, 0, 1) * 0.40;
+  function dogGroundScale(by) {
+    return 0.68 + clamp((by - 0.74) / 0.21, 0, 1) * 0.42;
   }
 
-  function chickenStage(c) {
-    if (c.age < CHICK_STAGE_AGE) return 'chick';
-    if (c.age < ADULT_AGE) return 'juvenile';
-    return c.sex === 'rooster' ? 'rooster' : 'hen';
+  function dogLimit() {
+    return Math.max(4, Math.min(9, Math.round(W / 220)));
   }
 
-  function chickenBaseSize(c) {
-    var stage = chickenStage(c);
-    var base = H * 0.095 * groundScale(c.by) * c.sizeVar * viewScale;
-    if (stage === 'chick') return base * (0.44 + 0.12 * (c.age / CHICK_STAGE_AGE));
-    if (stage === 'juvenile') {
-      var t = (c.age - CHICK_STAGE_AGE) / (ADULT_AGE - CHICK_STAGE_AGE);
-      return base * (0.60 + 0.36 * t);
-    }
-    return base * (c.sex === 'rooster' ? 1.26 : 1.0);
+  function dogBaseSize(d) {
+    var breed = DOG_BREEDS[d.breedIndex] || DOG_BREEDS[0];
+    return H * 0.135 * dogGroundScale(d.by) * breed.size * d.sizeVar * viewScale;
   }
 
-  function flockLimit() {
-    return Math.max(10, Math.min(20, Math.round(W / 105)));
-  }
-
-  function chooseBreedIndex(motherBreed) {
-    if (motherBreed != null && Math.random() < 0.65) return motherBreed;
-    return randInt(0, BREEDS.length - 1);
-  }
-
-  function createChicken(opts) {
+  function createDog(opts) {
     opts = opts || {};
-    var age = opts.age != null ? opts.age : 0;
-    var sex = opts.sex || (Math.random() < 0.52 ? 'hen' : 'rooster');
-    var by = opts.by != null ? opts.by : rand(0.79, 0.935);
+    var by = opts.by != null ? opts.by : rand(0.77, 0.935);
     return {
-      id: nextChickenId++,
-      sex: sex,
-      age: age,
-      breedIndex: opts.breedIndex != null ? opts.breedIndex : randInt(0, BREEDS.length - 1),
+      id: nextDogId++,
+      breedIndex: opts.breedIndex != null ? opts.breedIndex : randInt(0, DOG_BREEDS.length - 1),
       x: opts.x != null ? opts.x : 0,
       by: by,
       dir: opts.dir || (Math.random() < 0.5 ? -1 : 1),
       sizeVar: opts.sizeVar != null ? opts.sizeVar : rand(0.88, 1.12),
-      combVar: opts.combVar != null ? opts.combVar : rand(0.82, 1.18),
-      tailVar: opts.tailVar != null ? opts.tailVar : rand(0.85, 1.2),
-      walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(13, 27),
-      runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(165, 220),
+      earVar: rand(0.85, 1.15),
+      tailVar: rand(0.85, 1.18),
+      legVar: rand(0.92, 1.08),
+      walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(17, 33),
+      runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(95, 140),
       state: opts.state || 'idle',
-      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(0.4, 2.2),
+      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(0.6, 2.2),
       legPhase: Math.random(),
-      peckPhase: Math.random() * Math.PI * 2,
-      layCooldown: opts.layCooldown != null ? opts.layCooldown : rand(5, 16),
-      crowCooldown: opts.crowCooldown != null ? opts.crowCooldown : rand(12, 32),
-      motherId: opts.motherId != null ? opts.motherId : null,
-      followSide: Math.random() < 0.5 ? -1 : 1,
-      followOffset: rand(0.55, 0.95),
+      sniffPhase: Math.random() * Math.PI * 2,
+      tailPhase: Math.random() * Math.PI * 2,
+      tailWag: rand(0.65, 1.35),
       leaving: false
     };
   }
 
-  function createEgg(hen) {
-    return {
-      id: nextEggId++,
-      x: hen.x - hen.dir * chickenBaseSize(hen) * 0.24,
-      by: clamp(hen.by + rand(-0.006, 0.012), 0.785, 0.945),
-      breedIndex: chooseBreedIndex(hen.breedIndex),
-      hatchTimer: rand(14, 24),
-      hatchTotal: 0,
-      wobblePhase: Math.random() * Math.PI * 2,
-      motherId: hen.id
-    };
-  }
-
-  function layEgg(hen, offsetIndex) {
-    if (eggs.length >= MAX_EGGS) return;
-    var egg = createEgg(hen);
-    egg.x += (offsetIndex || 0) * chickenBaseSize(hen) * 0.26 * hen.dir;
-    egg.hatchTotal = egg.hatchTimer;
-    eggs.push(egg);
-  }
-
-  function findMother(c) {
-    var best = null;
-    var bestDist = Infinity;
-    for (var i = 0; i < chickens.length; i++) {
-      var m = chickens[i];
-      if (m.leaving || chickenStage(m) !== 'hen') continue;
-      if (m.id === c.motherId) return m;
-      var d = Math.abs(m.x - c.x);
-      if (d < bestDist) {
-        bestDist = d;
-        best = m;
-      }
-    }
-    if (best) c.motherId = best.id;
-    return best;
-  }
-
-  function startLeaving(c) {
-    if (c.leaving) return;
-    c.leaving = true;
-    c.state = 'leave';
-    c.stateTimer = 0;
-    var center = camera.x + W / 2;
-    if (Math.abs(c.x - center) < W * 0.06) c.dir = Math.random() < 0.5 ? -1 : 1;
-    else c.dir = c.x < center ? -1 : 1;
-    c.runSpeed = rand(165, 225);
-  }
-
-  function chooseBehavior(c, stage) {
-    if (stage === 'hen' && c.layCooldown <= 0 && eggs.length < MAX_EGGS && Math.random() < 0.82) {
-      c.state = 'nest';
-      c.stateTimer = rand(1.4, 2.2);
-      return;
-    }
-    if (stage === 'rooster' && c.crowCooldown <= 0 && Math.random() < 0.55) {
-      c.state = 'crow';
-      c.stateTimer = rand(1.2, 1.9);
-      return;
-    }
+  function chooseDogBehavior(d) {
     var r = Math.random();
-    if (r < 0.58) {
-      c.state = 'walk';
-      c.stateTimer = rand(1.0, 3.8);
-      if (Math.random() < 0.22) c.dir *= -1;
-    } else if (r < 0.82) {
-      c.state = 'idle';
-      c.stateTimer = rand(0.7, 2.4);
+    if (r < 0.42) {
+      d.state = 'walk';
+      d.stateTimer = rand(1.2, 4.2);
+      if (Math.random() < 0.22) d.dir *= -1;
+    } else if (r < 0.60) {
+      d.state = 'sniff';
+      d.stateTimer = rand(1.4, 3.4);
+      d.sniffPhase = Math.random() * Math.PI * 2;
+    } else if (r < 0.77) {
+      d.state = 'idle';
+      d.stateTimer = rand(0.9, 2.6);
+    } else if (r < 0.88) {
+      d.state = 'bark';
+      d.stateTimer = rand(0.8, 1.5);
     } else {
-      c.state = 'peck';
-      c.stateTimer = rand(0.8, 2.0);
+      d.state = 'zoom';
+      d.stateTimer = rand(1.1, 2.2);
+      if (Math.random() < 0.5) d.dir *= -1;
     }
   }
 
-  function updateChick(c, dt) {
+  function updateDog(d, dt) {
     var leftBound = camera.x - W * 0.08;
     var rightBound = camera.x + W * 1.08;
-    if ((c.x < leftBound && c.dir < 0) || (c.x > rightBound && c.dir > 0)) c.dir *= -1;
-    c.stateTimer -= dt;
-    var mother = findMother(c);
-    if (mother) {
-      var desired = mother.x + c.followSide * chickenBaseSize(mother) * c.followOffset;
-      var dx = desired - c.x;
-      if (Math.abs(dx) > chickenBaseSize(c) * 0.12) {
-        var followSpeed = Math.min(82, c.walkSpeed * 2.2 + 14);
-        c.x += Math.sign(dx) * Math.min(Math.abs(dx), followSpeed * dt);
-        c.dir = dx > 0 ? 1 : -1;
-        c.legPhase += dt * (followSpeed * 0.08 + 0.2);
-        c.state = 'walk';
-        c.stateTimer = 0.3;
-      } else {
-        if (c.stateTimer <= 0) {
-          c.state = Math.random() < 0.36 ? 'peck' : 'idle';
-          c.stateTimer = rand(0.5, 1.8);
-        }
-        c.legPhase += dt * 0.18;
-      }
+    if (d.leaving) {
+      d.x += d.dir * d.runSpeed * dt;
+      d.legPhase += dt * (d.runSpeed * 0.018 + 0.5);
+      d.tailPhase += dt * 6;
       return;
     }
-    if (c.stateTimer <= 0) {
-      c.state = Math.random() < 0.62 ? 'walk' : 'peck';
-      c.stateTimer = rand(0.7, 2.2);
-      if (Math.random() < 0.3) c.dir *= -1;
-    }
-    if (c.state === 'walk') {
-      c.x += c.dir * (c.walkSpeed * 1.3) * dt;
-      c.legPhase += dt * (c.walkSpeed * 1.3 * 0.07 + 0.2);
+    if ((d.x < leftBound && d.dir < 0) || (d.x > rightBound && d.dir > 0)) d.dir *= -1;
+    d.stateTimer -= dt;
+    if (d.stateTimer <= 0) chooseDogBehavior(d);
+    if (d.state === 'walk') {
+      d.x += d.dir * d.walkSpeed * dt;
+      d.legPhase += dt * (d.walkSpeed * 0.045 + 0.25);
+      d.tailPhase += dt * 2.4;
+    } else if (d.state === 'zoom') {
+      d.x += d.dir * d.runSpeed * dt;
+      d.legPhase += dt * (d.runSpeed * 0.020 + 0.45);
+      d.tailPhase += dt * 5;
+      if (d.x < leftBound || d.x > rightBound) {
+        d.dir *= -1;
+        d.state = 'walk';
+        d.stateTimer = rand(0.8, 2.0);
+      }
+    } else if (d.state === 'sniff') {
+      d.legPhase += dt * 0.15;
+      d.tailPhase += dt * 1.8;
+    } else if (d.state === 'bark') {
+      d.legPhase += dt * 0.1;
+      d.tailPhase += dt * 8;
     } else {
-      c.legPhase += dt * 0.1;
+      d.legPhase += dt * 0.12;
+      d.tailPhase += dt * 3;
     }
   }
 
-  function updateAdult(c, dt, stage) {
-    if (c.layCooldown > 0) c.layCooldown -= dt;
-    if (c.crowCooldown > 0) c.crowCooldown -= dt;
-    var leftBound = camera.x - W * 0.10;
-    var rightBound = camera.x + W * 1.10;
-    if ((c.x < leftBound && c.dir < 0) || (c.x > rightBound && c.dir > 0)) c.dir *= -1;
-    c.stateTimer -= dt;
-    if (c.state !== 'nest' && c.state !== 'crow' && c.stateTimer <= 0) chooseBehavior(c, stage);
-    if (c.state === 'nest') {
-      if (c.stateTimer <= 0) {
-        layEgg(c, 0);
-        if (Math.random() < 0.16 && eggs.length < MAX_EGGS) layEgg(c, 1);
-        c.layCooldown = rand(10, 23);
-        c.state = 'idle';
-        c.stateTimer = rand(0.6, 1.6);
-      }
-    } else if (c.state === 'crow') {
-      if (c.stateTimer <= 0) {
-        c.crowCooldown = rand(20, 42);
-        c.state = 'idle';
-        c.stateTimer = rand(0.7, 1.8);
-      }
-    } else if (c.state === 'walk') {
-      c.x += c.dir * c.walkSpeed * dt;
-      c.legPhase += dt * (c.walkSpeed * 0.055 + 0.25);
-    } else {
-      c.legPhase += dt * 0.1;
-    }
+  function startLeaving(d) {
+    if (d.leaving) return;
+    d.leaving = true;
+    d.state = 'leave';
+    d.stateTimer = 0;
+    var center = camera.x + W / 2;
+    if (Math.abs(d.x - center) < W * 0.06) d.dir = Math.random() < 0.5 ? -1 : 1;
+    else d.dir = d.x < center ? -1 : 1;
+    d.runSpeed = rand(165, 225);
   }
 
-  function hatchEgg(egg) {
-    var chick = createChicken({
-      x: egg.x,
-      by: egg.by,
-      age: 0,
-      sex: Math.random() < 0.52 ? 'hen' : 'rooster',
-      breedIndex: egg.breedIndex,
-      motherId: egg.motherId,
-      dir: Math.random() < 0.5 ? -1 : 1
-    });
-    chick.layCooldown = rand(8, 18);
-    chick.crowCooldown = rand(12, 24);
-    chickens.push(chick);
-  }
-
-  function updateEggs(dt) {
-    for (var i = eggs.length - 1; i >= 0; i--) {
-      var egg = eggs[i];
-      egg.hatchTimer -= dt;
-      if (egg.x < camera.x - W * 2.4 || egg.x > camera.x + W * 3.4) {
-        eggs.splice(i, 1);
-        continue;
-      }
-      if (egg.hatchTimer <= 0) {
-        if (chickens.length < flockLimit() + 8) {
-          hatchEgg(egg);
-          eggs.splice(i, 1);
-        } else {
-          egg.hatchTimer = 1.5;
-        }
+  function updateDogs(dt) {
+    for (var i = dogs.length - 1; i >= 0; i--) {
+      var d = dogs[i];
+      updateDog(d, dt);
+      if (d.leaving) {
+        if (d.x < camera.x - 180 || d.x > camera.x + W + 180) dogs.splice(i, 1);
+      } else if (d.x < camera.x - W * 2.4 || d.x > camera.x + W * 3.4) {
+        dogs.splice(i, 1);
       }
     }
   }
 
-  function updateFlock(dt) {
-    for (var i = chickens.length - 1; i >= 0; i--) {
-      var c = chickens[i];
-      c.age += dt;
-      var stage = chickenStage(c);
-      if (c.leaving) {
-        c.x += c.dir * c.runSpeed * dt;
-        c.legPhase += dt * (c.runSpeed * 0.016);
-      } else if (stage === 'chick') {
-        updateChick(c, dt);
-      } else {
-        updateAdult(c, dt, stage);
-      }
-      if (c.leaving) {
-        if (c.x < camera.x - 140 || c.x > camera.x + W + 140) chickens.splice(i, 1);
-      } else if (c.x < camera.x - W * 2.4 || c.x > camera.x + W * 3.4) {
-        chickens.splice(i, 1);
-      }
-    }
-  }
-
-  function settledVisibleCount() {
+  function settledVisibleDogs() {
     var count = 0;
-    for (var i = 0; i < chickens.length; i++) {
-      var c = chickens[i];
-      if (!c.leaving && c.x > camera.x - W * 0.04 && c.x < camera.x + W * 1.04) count++;
+    for (var i = 0; i < dogs.length; i++) {
+      var d = dogs[i];
+      if (!d.leaving && d.x > camera.x - W * 0.04 && d.x < camera.x + W * 1.04) count++;
     }
     return count;
   }
 
-  function manageFlock() {
-    var visible = settledVisibleCount();
-    var limit = flockLimit();
+  function manageDogs() {
+    var visible = settledVisibleDogs();
+    var limit = dogLimit();
     if (visible > limit) {
       var candidates = [];
-      for (var i = 0; i < chickens.length; i++) {
-        var c = chickens[i];
-        if (!c.leaving && c.x > camera.x - W * 0.04 && c.x < camera.x + W * 1.04 && c.age >= CHICK_STAGE_AGE) candidates.push(c);
-      }
-      if (!candidates.length) {
-        for (var j = 0; j < chickens.length; j++) {
-          var c2 = chickens[j];
-          if (!c2.leaving && c2.x > camera.x - W * 0.04 && c2.x < camera.x + W * 1.04) candidates.push(c2);
-        }
+      for (var i = 0; i < dogs.length; i++) {
+        var d = dogs[i];
+        if (!d.leaving && d.x > camera.x - W * 0.04 && d.x < camera.x + W * 1.04) candidates.push(d);
       }
       var send = Math.min(2, visible - limit);
       for (var n = 0; n < send && candidates.length; n++) {
@@ -905,63 +762,47 @@
       }
       return;
     }
-    if (visible < 4 && sceneElapsed - lastIncomingAt > 4) {
+    if (sceneElapsed - lastIncomingAt > 7 && visible <= limit && Math.random() < 0.55) {
       lastIncomingAt = sceneElapsed;
       var fromLeft = Math.random() < 0.5;
-      var adult = createChicken({
-        age: rand(55, 180),
-        sex: Math.random() < 0.72 ? 'hen' : 'rooster',
-        x: fromLeft ? camera.x - 90 : camera.x + W + 90,
-        by: rand(0.80, 0.93),
+      var incoming = createDog({
+        x: fromLeft ? camera.x - 110 : camera.x + W + 110,
+        by: rand(0.78, 0.93),
         dir: fromLeft ? 1 : -1,
         state: 'walk',
-        stateTimer: rand(2, 4)
+        stateTimer: rand(2.5, 4.5)
       });
-      chickens.push(adult);
+      incoming.walkSpeed = rand(22, 36);
+      dogs.push(incoming);
+    } else if (visible < 2 && sceneElapsed - lastIncomingAt > 3) {
+      lastIncomingAt = sceneElapsed;
+      var fromLeft2 = Math.random() < 0.5;
+      var rescue = createDog({
+        x: fromLeft2 ? camera.x - 90 : camera.x + W + 90,
+        by: rand(0.79, 0.93),
+        dir: fromLeft2 ? 1 : -1,
+        state: 'walk',
+        stateTimer: rand(2.5, 4.0)
+      });
+      rescue.walkSpeed = rand(24, 38);
+      dogs.push(rescue);
     }
   }
 
   function seedScene() {
-    chickens = [];
-    eggs = [];
+    dogs = [];
     lastFlockCheck = sceneElapsed;
     lastIncomingAt = sceneElapsed;
-    var henCount = Math.max(3, Math.min(6, Math.round(W / 360)));
-    var roosterCount = Math.max(1, Math.min(2, Math.round(W / 1400)));
-    var initial = [];
-    for (var h = 0; h < henCount; h++) initial.push({ age: rand(70, 210), sex: 'hen' });
-    for (var r = 0; r < roosterCount; r++) initial.push({ age: rand(80, 220), sex: 'rooster' });
-    for (var ch = 0; ch < 2; ch++) initial.push({ age: rand(1, 10), sex: Math.random() < 0.52 ? 'hen' : 'rooster' });
-    for (var i = 0; i < initial.length; i++) {
-      var t = clamp((i + 0.8 + rand(-0.22, 0.22)) / initial.length, 0.02, 0.98);
-      var c = createChicken({
-        age: initial[i].age,
-        sex: initial[i].sex,
-        x: camera.x + W * (0.06 + 0.88 * t),
-        by: rand(0.795, 0.93),
-        layCooldown: rand(4, 16),
-        crowCooldown: rand(8, 24)
+    var initialCount = Math.max(4, Math.min(8, Math.round(W / 260)));
+    for (var i = 0; i < initialCount; i++) {
+      var t = clamp((i + 0.75 + rand(-0.24, 0.24)) / initialCount, 0.04, 0.96);
+      var d = createDog({
+        x: camera.x + W * (0.12 + 0.76 * t),
+        by: rand(0.775, 0.93),
+        state: Math.random() < 0.55 ? 'walk' : 'idle',
+        stateTimer: rand(0.8, 3.0)
       });
-      chickens.push(c);
-    }
-    var adultHens = [];
-    var young = [];
-    for (var k = 0; k < chickens.length; k++) {
-      if (chickenStage(chickens[k]) === 'hen') adultHens.push(chickens[k]);
-      else if (chickens[k].age < CHICK_STAGE_AGE) young.push(chickens[k]);
-    }
-    for (var y = 0; y < young.length && adultHens.length; y++) {
-      young[y].motherId = adultHens[y % adultHens.length].id;
-    }
-    var eggCount = 2 + (Math.random() < 0.4 ? 1 : 0);
-    for (var e = 0; e < eggCount && adultHens.length; e++) {
-      var hen = pick(adultHens);
-      var egg = createEgg(hen);
-      egg.x = hen.x + rand(-0.35, 0.35) * chickenBaseSize(hen);
-      egg.by = clamp(hen.by + rand(-0.01, 0.012), 0.79, 0.945);
-      egg.hatchTimer = rand(8, 18);
-      egg.hatchTotal = egg.hatchTimer;
-      eggs.push(egg);
+      dogs.push(d);
     }
   }
 
@@ -1094,7 +935,7 @@
     if (!sceneInitialized) {
       sceneInitialized = true;
       seedScene();
-    } else if (!chickens.length && !eggs.length) {
+    } else if (!dogs.length) {
       seedScene();
     }
   }
@@ -1102,11 +943,10 @@
   function updateScene(dt) {
     sceneElapsed += dt;
     camera.x += currentCameraSpeed() * dt;
-    updateFlock(dt);
-    updateEggs(dt);
-    if (sceneElapsed - lastFlockCheck >= 1.3) {
+    updateDogs(dt);
+    if (sceneElapsed - lastFlockCheck >= 1.4) {
       lastFlockCheck = sceneElapsed;
-      manageFlock();
+      manageDogs();
     }
   }
 
@@ -1115,424 +955,431 @@
     return x - Math.floor(x);
   }
 
-  function drawFeather(startX, startY, ctrlX, ctrlY, endX, endY, width, color, alpha) {
-    ctx.save();
+  function drawDogTail(breed, d) {
+    var len = d.tailVar;
+    ctx.lineCap = 'round';
+    if (breed.tail === 'plume') {
+      ctx.strokeStyle = breed.tailColor;
+      ctx.lineWidth = 0.17;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-0.17 * len, -0.25 * len, -0.38 * len, -0.42 * len);
+      ctx.stroke();
+      ctx.strokeStyle = breed.bodyLight;
+      ctx.lineWidth = 0.085;
+      ctx.beginPath();
+      ctx.moveTo(-0.03, -0.03);
+      ctx.quadraticCurveTo(-0.18 * len, -0.23 * len, -0.34 * len, -0.39 * len);
+      ctx.stroke();
+      ctx.strokeStyle = breed.dark;
+      ctx.lineWidth = 0.045;
+      ctx.beginPath();
+      ctx.moveTo(-0.03, -0.01);
+      ctx.quadraticCurveTo(-0.17 * len, -0.16 * len, -0.27 * len, -0.30 * len);
+      ctx.stroke();
+    } else if (breed.tail === 'otter') {
+      ctx.strokeStyle = breed.tailColor;
+      ctx.lineWidth = 0.125;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-0.16 * len, -0.12 * len, -0.36 * len, -0.19 * len);
+      ctx.stroke();
+      ctx.strokeStyle = breed.bodyLight;
+      ctx.lineWidth = 0.055;
+      ctx.beginPath();
+      ctx.moveTo(-0.04, -0.015);
+      ctx.quadraticCurveTo(-0.17 * len, -0.13 * len, -0.32 * len, -0.185 * len);
+      ctx.stroke();
+    } else if (breed.tail === 'thin') {
+      ctx.strokeStyle = breed.tailColor;
+      ctx.lineWidth = 0.058;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-0.16 * len, -0.15 * len, -0.38 * len, -0.24 * len);
+      ctx.stroke();
+      if (breed.coat === 'tricolor') {
+        ctx.strokeStyle = breed.patternColor;
+        ctx.lineWidth = 0.043;
+        ctx.beginPath();
+        ctx.moveTo(-0.28 * len, -0.195 * len);
+        ctx.lineTo(-0.385 * len, -0.243 * len);
+        ctx.stroke();
+      }
+      if (breed.coat === 'spots') {
+        ctx.fillStyle = breed.patternColor;
+        for (var s = 0; s < 3; s++) {
+          ctx.beginPath();
+          ctx.ellipse(-(0.12 + s * 0.10) * len, -(0.105 + s * 0.055) * len, 0.022, 0.015, s * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (breed.tail === 'sickle') {
+      ctx.strokeStyle = breed.tailColor;
+      ctx.lineWidth = 0.17;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-0.20 * len, -0.30 * len, 0.09 * len, -0.42 * len);
+      ctx.stroke();
+      ctx.strokeStyle = breed.bodyLight;
+      ctx.lineWidth = 0.09;
+      ctx.beginPath();
+      ctx.moveTo(0.01 * len, -0.03 * len);
+      ctx.quadraticCurveTo(-0.15 * len, -0.26 * len, 0.07 * len, -0.37 * len);
+      ctx.stroke();
+      ctx.strokeStyle = breed.patternColor;
+      ctx.lineWidth = 0.05;
+      ctx.beginPath();
+      ctx.moveTo(0.03 * len, -0.26 * len);
+      ctx.quadraticCurveTo(0.07 * len, -0.35 * len, 0.09 * len, -0.42 * len);
+      ctx.stroke();
+    } else if (breed.tail === 'curl') {
+      ctx.strokeStyle = breed.tailColor;
+      ctx.lineWidth = 0.135;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-0.18 * len, -0.15 * len, -0.16 * len, -0.28 * len);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-0.04 * len, -0.34 * len, 0.16 * len, Math.PI * 0.9, Math.PI * 2.05);
+      ctx.stroke();
+      ctx.strokeStyle = breed.bodyLight;
+      ctx.lineWidth = 0.055;
+      ctx.beginPath();
+      ctx.arc(-0.02 * len, -0.34 * len, 0.19 * len, Math.PI * 1.05, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.strokeStyle = breed.dark;
+      ctx.lineWidth = 0.04;
+      ctx.beginPath();
+      ctx.arc(-0.07 * len, -0.32 * len, 0.10 * len, Math.PI * 1.0, Math.PI * 1.85);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = breed.tailColor;
+      ctx.beginPath();
+      ctx.ellipse(-0.055, -0.035, 0.095, 0.075, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawDogLeg(hipX, hipY, pawX, pawY, color, pawColor, width) {
+    var footY = pawY - 0.015;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.lineCap = 'round';
-    ctx.globalAlpha = alpha == null ? 1 : alpha;
     ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+    ctx.moveTo(hipX, hipY);
+    ctx.quadraticCurveTo(hipX + (pawX - hipX) * 0.35, hipY + (pawY - hipY) * 0.55, pawX, footY);
     ctx.stroke();
-    ctx.restore();
+    ctx.fillStyle = pawColor;
+    ctx.beginPath();
+    ctx.ellipse(pawX + 0.032, footY + 0.004, 0.082, 0.038, 0.08, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  function drawEgg(egg, sx, groundY) {
-    var palette = BREEDS[egg.breedIndex] || BREEDS[0];
+  function drawDog(d, sx, groundY) {
+    var breed = DOG_BREEDS[d.breedIndex] || DOG_BREEDS[0];
+    var size = dogBaseSize(d);
+    if (size <= 0.1) return;
     var light = sceneLight();
-    var size = H * 0.031 * groundScale(egg.by) * viewScale;
-    if (size <= 0.5) return;
-    var wobble = 0;
-    if (egg.hatchTimer < 3.2) {
-      wobble = Math.sin(sceneElapsed * 22 + egg.wobblePhase) * 0.14 * (1 - Math.max(0, egg.hatchTimer) / 3.2);
-    }
-    ctx.save();
-    ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.17 + 0.12 * light).toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.ellipse(sx, groundY + size * 0.06, size * 0.38, size * 0.13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.translate(sx, groundY);
-    ctx.rotate(wobble);
-    var rx = size * 0.36;
-    var ry = size * 0.47;
-    var cy = -ry * 0.98;
-    ctx.beginPath();
-    ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fillStyle = palette.egg;
-    ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(70, 45, 22, 0.16)';
-    ctx.beginPath();
-    ctx.ellipse(rx * 0.38, cy + ry * 0.42, rx * 1.05, ry * 0.82, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.18 + 0.24 * light).toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.ellipse(-rx * 0.30, cy - ry * 0.36, rx * 0.20, ry * 0.28, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(110, 78, 42, 0.22)';
-    for (var i = 0; i < 5; i++) {
-      var px = (hash01(egg.id * 3.1 + i * 1.7) - 0.5) * rx * 0.9;
-      var py = cy + (hash01(egg.id * 7.3 + i * 4.1) - 0.6) * ry * 1.1;
-      ctx.beginPath();
-      ctx.ellipse(px, py, rx * 0.075, ry * 0.055, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    if (egg.hatchTimer < 2.2) {
-      ctx.strokeStyle = 'rgba(70, 50, 28, 0.55)';
-      ctx.lineWidth = Math.max(0.8, size * 0.035);
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-rx * 0.45, cy - ry * 0.2);
-      ctx.lineTo(-rx * 0.2, cy - ry * 0.05);
-      ctx.lineTo(-rx * 0.34, cy + ry * 0.1);
-      ctx.lineTo(-rx * 0.08, cy + ry * 0.26);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
+    var rx = 0.52 * breed.bodyLen;
+    var legFactor = clamp(breed.legLen * d.legVar, 0.38, 1.25);
+    var earSize = breed.earSize * d.earVar;
+    var state = d.leaving ? 'leave' : d.state;
+    var walking = state === 'walk' || state === 'zoom' || state === 'leave';
+    var running = state === 'zoom' || state === 'leave';
+    var sniff = state === 'sniff' ? 1 : 0;
+    var barking = state === 'bark' ? 1 : 0;
+    var sniffBob = sniff ? Math.sin(sceneElapsed * 5.5 + d.sniffPhase) * 0.035 : 0;
+    var phase = d.legPhase * Math.PI * 2;
+    var bob = walking ? Math.sin(phase * 2) * (running ? 0.028 : 0.013) : Math.sin(sceneElapsed * 1.8 + d.id) * 0.006;
+    var bodyY = -(0.29 + 0.27 * legFactor) + bob;
+    var swingAmp = (running ? 0.22 : 0.13) * (0.55 + 0.45 * legFactor);
+    var swingA = Math.sin(phase) * swingAmp;
+    var swingB = -swingA;
+    var liftAmp = running ? 0.065 : 0.035;
+    var liftA = walking ? Math.max(0, Math.sin(phase)) * liftAmp : 0;
+    var liftB = walking ? Math.max(0, Math.sin(phase + Math.PI)) * liftAmp : 0;
+    var hindX = -0.04 - rx * 0.58;
+    var frontX = -0.04 + rx * 0.56;
+    var hipY = bodyY + 0.16;
+    var pawY = -0.015;
+    var headX = -0.04 + rx + 0.05 + sniff * 0.16;
+    var headY = bodyY - 0.27 + sniff * 0.43 + sniffBob - barking * 0.09;
+    var headR = 0.185;
+    var tailX = -0.04 - rx + 0.11;
+    var tailY = bodyY - 0.10;
+    var whiteCoat = breed.coat === 'tuxedo' || breed.coat === 'tricolor';
+    var pawColor = whiteCoat ? breed.patternColor : breed.body;
+    var nearLegColor = whiteCoat ? breed.patternColor : breed.body;
+    var farLegColor = breed.dark;
 
-  function drawChickBody(c, p, size, sx, groundY) {
-    var walking = c.state === 'walk' || c.leaving;
-    var phase = c.legPhase * Math.PI * 2;
-    var bob = walking ? Math.sin(phase * 2) * 0.025 : Math.sin(sceneElapsed * 2.2 + c.id) * 0.008;
-    var peck = c.state === 'peck' ? (Math.sin(sceneElapsed * 8 + c.peckPhase) + 1) * 0.5 : 0;
-    var headX = 0.26 + peck * 0.13;
-    var headY = -0.56 + peck * 0.17 + bob;
-    var bodyY = -0.34 + bob;
     ctx.save();
-    ctx.translate(sx, groundY);
-    ctx.scale(c.dir * size, size);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = p.beak;
-    ctx.lineWidth = 0.028;
-    var swing = walking ? Math.sin(phase) * 0.04 : 0;
+    ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.16 + 0.14 * light).toFixed(3) + ')';
     ctx.beginPath();
-    ctx.moveTo(-0.08, -0.12 + bob * 0.4);
-    ctx.lineTo(-0.08 + swing, -0.01);
-    ctx.moveTo(0.08, -0.12 + bob * 0.4);
-    ctx.lineTo(0.08 - swing, -0.01);
-    ctx.stroke();
-    ctx.lineWidth = 0.02;
-    ctx.beginPath();
-    ctx.moveTo(-0.08 + swing, -0.01);
-    ctx.lineTo(-0.15 + swing, -0.004);
-    ctx.moveTo(-0.08 + swing, -0.01);
-    ctx.lineTo(-0.04 + swing, 0.004);
-    ctx.moveTo(0.08 - swing, -0.01);
-    ctx.lineTo(0.15 - swing, -0.004);
-    ctx.moveTo(0.08 - swing, -0.01);
-    ctx.lineTo(0.04 - swing, 0.004);
-    ctx.stroke();
-    ctx.fillStyle = p.down;
-    ctx.beginPath();
-    ctx.ellipse(-0.30, bodyY - 0.07, 0.09, 0.14, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(sx, groundY + size * 0.02, size * (rx * 0.96 + 0.13), size * 0.11, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(0, bodyY, 0.35, 0.29, -0.05, 0, Math.PI * 2);
-    ctx.fillStyle = p.down;
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.beginPath();
-    ctx.ellipse(0.09, bodyY - 0.035, 0.19, 0.15, -0.12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = p.bodyLight;
-    ctx.beginPath();
-    ctx.ellipse(0.03, bodyY - 0.03, 0.15, 0.105, 0.28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(90, 66, 34, 0.20)';
-    ctx.lineWidth = 0.02;
-    ctx.beginPath();
-    ctx.arc(-0.18, bodyY + 0.03, 0.12, 0.25, 1.15);
-    ctx.moveTo(0.01, bodyY + 0.01);
-    ctx.arc(-0.02, bodyY + 0.02, 0.13, 0.25, 1.15);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(headX, headY, 0.205, 0, Math.PI * 2);
-    ctx.fillStyle = p.down;
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.beginPath();
-    ctx.ellipse(headX + 0.02, headY - 0.055, 0.11, 0.09, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#181511';
-    ctx.beginPath();
-    ctx.arc(headX + 0.068, headY - 0.03, 0.034, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(headX + 0.078, headY - 0.043, 0.010, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = p.beak;
-    ctx.beginPath();
-    ctx.moveTo(headX + 0.16, headY - 0.005);
-    ctx.lineTo(headX + 0.32, headY + 0.035);
-    ctx.lineTo(headX + 0.16, headY + 0.085);
-    ctx.closePath();
-    ctx.fill();
-    if (peck > 0.15) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(headX - 0.02, headY - 0.09, 0.07, 0.08, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.restore();
-  }
-
-  function drawAdultChicken(c, p, stage, size, sx, groundY, light) {
-    var isRooster = c.sex === 'rooster';
-    var maturity = stage === 'juvenile' ? clamp((c.age - CHICK_STAGE_AGE) / (ADULT_AGE - CHICK_STAGE_AGE), 0, 1) : 1;
-    var roosterFactor = isRooster ? (0.45 + 0.55 * maturity) : 0;
-    var walking = c.state === 'walk' || c.state === 'leave';
-    var running = c.state === 'leave';
-    var phase = c.legPhase * Math.PI * 2;
-    var bob = walking ? Math.sin(phase * 2) * 0.022 : Math.sin(sceneElapsed * 1.6 + c.id) * 0.006;
-    var legSwing = walking ? Math.sin(phase) * (running ? 0.17 : 0.10) : 0;
-    var legLift = walking ? Math.max(0, Math.sin(phase)) * (running ? 0.065 : 0.04) : 0;
-    var nest = c.state === 'nest' ? 1 : 0;
-    var crow = c.state === 'crow' ? 1 : 0;
-    var peck = c.state === 'peck' ? (Math.sin(sceneElapsed * 8 + c.peckPhase) + 1) * 0.5 : 0;
-    var bodyDrop = nest * 0.09;
-    var bodyTilt = running ? 0.09 : peck * 0.06;
-    var headBaseX = 0.46;
-    var headBaseY = isRooster ? -0.80 - 0.15 * roosterFactor : -0.80;
-    var headX = headBaseX + peck * 0.23 + crow * 0.04;
-    var headY = headBaseY + peck * 0.22 - crow * 0.15;
 
     ctx.save();
     ctx.translate(sx, groundY);
-    ctx.scale(c.dir * size, size);
+    ctx.scale(d.dir * size, size);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    ctx.strokeStyle = p.legs;
-    ctx.lineWidth = 0.036;
-    var legs = [
-      { x: -0.08, swing: legSwing, lift: legLift },
-      { x: 0.10, swing: -legSwing, lift: walking ? Math.max(0, Math.sin(phase + Math.PI)) * (running ? 0.065 : 0.04) : 0 }
-    ];
-    for (var li = 0; li < legs.length; li++) {
-      var leg = legs[li];
-      var hipY = -0.27 + bodyDrop * 0.45;
-      var footX = leg.x + leg.swing;
-      var footY = -0.015 - leg.lift;
-      ctx.beginPath();
-      ctx.moveTo(leg.x, hipY);
-      ctx.lineTo(footX, footY);
-      ctx.stroke();
-      ctx.lineWidth = 0.023;
-      ctx.beginPath();
-      ctx.moveTo(footX, footY);
-      ctx.lineTo(footX + 0.08, footY + 0.004);
-      ctx.moveTo(footX, footY);
-      ctx.lineTo(footX - 0.045, footY + 0.01);
-      ctx.moveTo(footX, footY);
-      ctx.lineTo(footX + 0.015, footY + 0.033);
-      ctx.stroke();
-      ctx.lineWidth = 0.036;
-    }
-
-    var tailOff = bob + bodyDrop;
-    if (isRooster) {
-      var tailScale = (0.78 + 0.26 * roosterFactor) * c.tailVar;
-      drawFeather(-0.22, -0.62 + tailOff, -0.78, -1.06 + tailOff, -1.04 * tailScale, -0.43 + tailOff, 0.085, p.roosterTail);
-      drawFeather(-0.25, -0.59 + tailOff, -0.84, -0.98 + tailOff, -1.10 * tailScale, -0.34 + tailOff, 0.075, p.roosterTail);
-      drawFeather(-0.28, -0.56 + tailOff, -0.86, -0.86 + tailOff, -1.00 * tailScale, -0.25 + tailOff, 0.060, p.tail);
-      drawFeather(-0.32, -0.64 + tailOff, -0.76, -0.98 + tailOff, -0.92 * tailScale, -0.48 + tailOff, 0.022, p.sheen, 0.65);
-      drawFeather(-0.30, -0.58 + tailOff, -0.74, -0.84 + tailOff, -0.88 * tailScale, -0.36 + tailOff, 0.018, p.sheen, 0.45);
-    } else {
-      var henTail = (0.78 + 0.10 * maturity) * c.tailVar;
-      drawFeather(-0.20, -0.62 + tailOff, -0.54, -0.90 + tailOff, -0.74 * henTail, -0.53 + tailOff, 0.090, p.tail);
-      drawFeather(-0.22, -0.57 + tailOff, -0.60, -0.78 + tailOff, -0.80 * henTail, -0.43 + tailOff, 0.070, p.tail);
-      drawFeather(-0.22, -0.53 + tailOff, -0.58, -0.68 + tailOff, -0.70 * henTail, -0.33 + tailOff, 0.050, p.wing);
-      drawFeather(-0.18, -0.65 + tailOff, -0.46, -0.86 + tailOff, -0.59 * henTail, -0.56 + tailOff, 0.028, p.wingTip, 0.72);
-    }
+    var legWidth = 0.10 + 0.018 * legFactor;
+    drawDogLeg(hindX - 0.03, hipY, hindX - 0.03 + swingA, pawY - liftA, farLegColor, breed.dark, legWidth);
+    drawDogLeg(frontX - 0.045, hipY, frontX - 0.045 + swingB, pawY - liftB, farLegColor, breed.dark, legWidth);
 
     ctx.save();
-    ctx.translate(0, bob + bodyDrop);
-    ctx.rotate(bodyTilt);
+    ctx.translate(tailX, tailY);
+    var wagSpeed = state === 'bark' ? 9 : state === 'sniff' ? 2.2 : running ? 6 : 3.5;
+    var wagAmp = state === 'bark' ? 0.36 : state === 'sniff' ? 0.10 : 0.28;
+    ctx.rotate(Math.sin(sceneElapsed * wagSpeed * d.tailWag + d.tailPhase) * wagAmp);
+    drawDogTail(breed, d);
+    ctx.restore();
 
-    var bodyGrad = ctx.createLinearGradient(-0.28, -0.84, 0.28, -0.16);
-    bodyGrad.addColorStop(0, p.bodyLight);
-    bodyGrad.addColorStop(0.52, p.body);
-    bodyGrad.addColorStop(1, p.wing);
+    var bodyGrad = ctx.createLinearGradient(0, bodyY - 0.25, 0, bodyY + 0.24);
+    bodyGrad.addColorStop(0, breed.bodyLight);
+    bodyGrad.addColorStop(0.48, breed.body);
+    bodyGrad.addColorStop(1, breed.dark);
     ctx.beginPath();
-    ctx.ellipse(0, -0.50, 0.52, 0.32, -0.06, 0, Math.PI * 2);
+    ctx.ellipse(-0.04, bodyY, rx, 0.24, -0.03, 0, Math.PI * 2);
     ctx.fillStyle = bodyGrad;
     ctx.fill();
 
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, -0.50, 0.52, 0.32, -0.06, 0, Math.PI * 2);
+    ctx.ellipse(-0.04, bodyY, rx, 0.24, -0.03, 0, Math.PI * 2);
     ctx.clip();
-    if (p.pattern === 'speckle') {
-      ctx.fillStyle = p.patternColor;
-      ctx.globalAlpha = 0.40;
+    if (breed.coat === 'solid') {
+      ctx.fillStyle = breed.belly;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.ellipse(0.10, bodyY + 0.14, rx * 0.66, 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (whiteCoat) {
+      ctx.fillStyle = breed.patternColor;
+      ctx.beginPath();
+      ctx.ellipse(0.18, bodyY + 0.08, rx * 0.50, 0.18, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-0.18, bodyY + 0.15, rx * 0.48, 0.10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (breed.coat === 'tricolor') {
+        ctx.fillStyle = breed.dark;
+        ctx.beginPath();
+        ctx.ellipse(-0.10, bodyY - 0.16, rx * 0.72, 0.17, -0.04, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = breed.body;
+        ctx.beginPath();
+        ctx.ellipse(-0.42, bodyY - 0.06, 0.23, 0.19, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (breed.coat === 'saddle') {
+      ctx.fillStyle = breed.patternColor;
+      ctx.beginPath();
+      ctx.ellipse(-0.12, bodyY - 0.14, rx * 0.85, 0.23, -0.03, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = breed.belly;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.ellipse(0.12, bodyY + 0.15, rx * 0.62, 0.10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (breed.coat === 'mask') {
+      ctx.fillStyle = breed.patternColor;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(0.14, bodyY + 0.12, rx * 0.60, 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (breed.coat === 'spots') {
+      ctx.fillStyle = breed.patternColor;
       for (var sp = 0; sp < 18; sp++) {
-        var spx = (hash01(c.id * 13.7 + sp * 7.3) - 0.5) * 0.98;
-        var spy = -0.50 + (hash01(c.id * 5.1 + sp * 11.9) - 0.5) * 0.56;
+        var spx = -0.04 + (hash01(d.id * 9.3 + sp * 5.7) - 0.5) * rx * 1.75;
+        var spy = bodyY + (hash01(d.id * 4.1 + sp * 8.9) - 0.5) * 0.42;
+        var spr = 0.035 + hash01(d.id + sp * 3.3) * 0.045;
         ctx.beginPath();
-        ctx.ellipse(spx, spy, 0.023 + hash01(sp + c.id) * 0.018, 0.013, 0.4, 0, Math.PI * 2);
+        ctx.ellipse(spx, spy, spr, spr * 0.8, hash01(sp * 2.1) * 3.1, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
-    } else if (p.pattern === 'barred') {
-      ctx.strokeStyle = p.patternColor;
-      ctx.lineWidth = 0.050;
-      ctx.globalAlpha = 0.42;
-      for (var br = 0; br < 5; br++) {
-        var bx = -0.42 + br * 0.21;
+    } else if (breed.coat === 'curly') {
+      ctx.strokeStyle = breed.dark;
+      ctx.lineWidth = 0.022;
+      ctx.globalAlpha = 0.55;
+      for (var cu = 0; cu < 26; cu++) {
+        var cux = -0.04 + (hash01(d.id * 7.7 + cu * 3.9) - 0.5) * rx * 1.8;
+        var cuy = bodyY + (hash01(d.id * 3.3 + cu * 6.1) - 0.5) * 0.42;
+        var cur = 0.035 + hash01(cu * 4.7 + d.id) * 0.025;
         ctx.beginPath();
-        ctx.moveTo(bx - 0.07, -0.76);
-        ctx.quadraticCurveTo(bx + 0.11, -0.50, bx - 0.03, -0.22);
+        ctx.arc(cux, cuy, cur, 0.2, Math.PI * 1.25);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-    } else if (p.pattern === 'sheen') {
-      ctx.strokeStyle = p.patternColor;
-      ctx.lineWidth = 0.035;
-      ctx.globalAlpha = 0.36;
-      for (var sh = 0; sh < 4; sh++) {
-        var shx = -0.30 + sh * 0.17;
-        ctx.beginPath();
-        ctx.moveTo(shx, -0.74);
-        ctx.quadraticCurveTo(shx + 0.15, -0.52, shx - 0.02, -0.26);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
+      ctx.fillStyle = breed.patternColor;
+      ctx.beginPath();
+      ctx.ellipse(0.12, bodyY + 0.14, rx * 0.55, 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = 'rgba(20, 18, 12, 0.18)';
+    ctx.fillStyle = 'rgba(20, 18, 12, 0.14)';
     ctx.beginPath();
-    ctx.ellipse(0, -0.23, 0.46, 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(-0.04, bodyY + 0.20, rx * 0.96, 0.10, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
     ctx.beginPath();
-    ctx.ellipse(-0.20, -0.66, 0.26, 0.17, -0.18, 0, Math.PI * 2);
+    ctx.ellipse(-0.18, bodyY - 0.13, rx * 0.58, 0.09, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    var wingLift = (running ? 0.14 : nest ? 0.10 : crow ? 0.08 : 0) + (running ? Math.max(0, Math.sin(phase * 2)) * 0.08 : 0);
-    ctx.save();
-    ctx.translate(-0.08, -0.50);
-    ctx.rotate(0.10 - wingLift);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 0.31, 0.185, 0, 0, Math.PI * 2);
-    ctx.fillStyle = p.wing;
-    ctx.fill();
-    ctx.strokeStyle = p.wingTip;
-    ctx.lineWidth = 0.022;
-    ctx.globalAlpha = 0.62;
-    ctx.beginPath();
-    ctx.moveTo(0.18, -0.03);
-    ctx.quadraticCurveTo(-0.05, -0.10, -0.25, 0.02);
-    ctx.moveTo(0.15, 0.04);
-    ctx.quadraticCurveTo(-0.06, -0.01, -0.23, 0.10);
-    ctx.moveTo(0.08, 0.10);
-    ctx.quadraticCurveTo(-0.08, 0.08, -0.18, 0.16);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.restore();
+    drawDogLeg(hindX, hipY, hindX + swingB, pawY - liftB, nearLegColor, pawColor, legWidth);
+    drawDogLeg(frontX, hipY, frontX + swingA, pawY - liftA, nearLegColor, pawColor, legWidth);
 
-    var neckColor = isRooster ? p.roosterNeck : p.neck;
-    ctx.strokeStyle = neckColor;
-    ctx.lineWidth = isRooster ? 0.205 : 0.245;
+    ctx.strokeStyle = breed.body;
+    ctx.lineWidth = 0.25;
     ctx.beginPath();
-    ctx.moveTo(0.22, -0.60);
-    ctx.quadraticCurveTo(0.34, -0.72, headX - 0.05, headY + 0.07);
+    ctx.moveTo(0.26, bodyY - 0.05);
+    ctx.quadraticCurveTo((0.26 + headX) * 0.5, bodyY - 0.25, headX - 0.065, headY + 0.085);
     ctx.stroke();
-
-    if (isRooster) {
-      ctx.fillStyle = p.roosterNeck;
-      for (var hk = 0; hk < 4; hk++) {
-        var hx = 0.28 + hk * 0.045;
-        var hy = -0.66 - hk * 0.042;
-        ctx.beginPath();
-        ctx.moveTo(hx - 0.045, hy - 0.035);
-        ctx.quadraticCurveTo(hx + 0.015, hy + 0.015, hx + 0.022, hy + 0.12);
-        ctx.quadraticCurveTo(hx + 0.065, hy + 0.025, hx + 0.06, hy - 0.035);
-        ctx.closePath();
-        ctx.fill();
-      }
+    if (whiteCoat) {
+      ctx.strokeStyle = breed.patternColor;
+      ctx.lineWidth = 0.16;
+      ctx.beginPath();
+      ctx.moveTo(0.30, bodyY + 0.07);
+      ctx.quadraticCurveTo((0.30 + headX) * 0.5, bodyY - 0.10, headX - 0.12, headY + 0.16);
+      ctx.stroke();
     }
 
-    var headGrad = ctx.createLinearGradient(headX - 0.18, headY - 0.18, headX + 0.16, headY + 0.18);
-    headGrad.addColorStop(0, p.bodyLight);
-    headGrad.addColorStop(1, p.body);
+    var earFlap = walking ? Math.sin(phase * 2) * 0.03 : 0;
+    if (breed.ear === 'floppy') {
+      ctx.save();
+      ctx.translate(headX - 0.095 * earSize, headY + 0.035);
+      ctx.rotate(0.18 + earFlap - sniff * 0.15);
+      ctx.fillStyle = breed.earColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 0.082 * earSize, 0.17 * earSize, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(50, 30, 20, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0.022, 0.025, 0.042 * earSize, 0.105 * earSize, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      var earH = earSize * (breed.ear === 'semi' ? 0.66 : 1.0);
+      var earBase = headY - 0.085;
+      var earLean = (walking ? Math.sin(phase * 2) * 0.012 : 0) - (running ? 0.055 : 0) - sniff * 0.035;
+      ctx.fillStyle = breed.dark;
+      ctx.beginPath();
+      ctx.moveTo(headX - 0.125, earBase + 0.02);
+      ctx.lineTo(headX - 0.05, earBase + 0.02);
+      ctx.lineTo(headX - 0.10, earBase - 0.24 * earH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = breed.earColor;
+      ctx.beginPath();
+      ctx.moveTo(headX - 0.09, earBase + 0.015);
+      ctx.lineTo(headX + 0.02, earBase + 0.015);
+      ctx.lineTo(headX - 0.02 + earLean, earBase - 0.285 * earH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(232, 170, 150, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(headX - 0.06, earBase - 0.01);
+      ctx.lineTo(headX - 0.005, earBase - 0.01);
+      ctx.lineTo(headX - 0.025 + earLean, earBase - 0.20 * earH);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    var headGrad = ctx.createLinearGradient(headX - 0.16, headY - 0.18, headX + 0.16, headY + 0.18);
+    headGrad.addColorStop(0, breed.bodyLight);
+    headGrad.addColorStop(1, breed.body);
     ctx.beginPath();
-    ctx.arc(headX, headY, isRooster ? 0.165 : 0.175, 0, Math.PI * 2);
+    ctx.ellipse(headX, headY, headR, headR * 0.95, 0.06, 0, Math.PI * 2);
     ctx.fillStyle = headGrad;
     ctx.fill();
 
-    var combScale = (isRooster ? 0.72 + 0.5 * roosterFactor : 0.42 + 0.22 * maturity) * c.combVar;
-    ctx.fillStyle = p.comb;
-    var lobes = isRooster ? 5 : 3;
-    for (var cb = 0; cb < lobes; cb++) {
-      var ct = lobes === 1 ? 0.5 : cb / (lobes - 1);
-      var cx = headX - 0.085 + ct * 0.17;
-      var cy = headY - 0.15 - Math.sin(ct * Math.PI) * (isRooster ? 0.085 : 0.055) * combScale;
-      var cr = (isRooster ? 0.066 : 0.050) * combScale * (0.85 + 0.28 * Math.sin(ct * Math.PI));
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(headX, headY, headR, headR * 0.95, 0.06, 0, Math.PI * 2);
+    ctx.clip();
+    if (breed.coat === 'mask' || breed.coat === 'tuxedo' || breed.coat === 'tricolor') {
+      ctx.fillStyle = breed.patternColor;
       ctx.beginPath();
-      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.ellipse(headX + 0.055, headY + 0.075, 0.14, 0.10, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+      if (breed.coat === 'mask') {
+        ctx.beginPath();
+        ctx.ellipse(headX - 0.005, headY - 0.075, 0.030, 0.024, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(headX + 0.085, headY - 0.075, 0.030, 0.024, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (breed.name === 'border-collie') {
+        ctx.beginPath();
+        ctx.ellipse(headX + 0.005, headY - 0.035, 0.045, 0.15, 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (breed.coat === 'spots') {
+      ctx.fillStyle = breed.patternColor;
+      ctx.beginPath();
+      ctx.ellipse(headX - 0.04, headY - 0.07, 0.055, 0.04, 0.4, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+
+    var snout = breed.snout;
     ctx.beginPath();
-    ctx.ellipse(headX - 0.005, headY - 0.145, 0.115, 0.036, 0, 0, Math.PI * 2);
+    ctx.ellipse(headX + 0.135 * snout, headY + 0.045, 0.155 * snout, 0.105, 0.05, 0, Math.PI * 2);
+    ctx.fillStyle = breed.muzzle;
     ctx.fill();
 
-    ctx.beginPath();
-    ctx.arc(headX + 0.068, headY - 0.032, 0.029, 0, Math.PI * 2);
-    ctx.fillStyle = '#171410';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(headX + 0.077, headY - 0.043, 0.009, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-
-    ctx.fillStyle = p.beak;
-    if (crow > 0.35) {
+    var mouthOpen = barking * 1 + (running ? 0.45 : 0);
+    if (mouthOpen > 0.25) {
+      ctx.fillStyle = 'rgba(56, 26, 24, 0.85)';
       ctx.beginPath();
-      ctx.moveTo(headX + 0.13, headY - 0.02);
-      ctx.lineTo(headX + 0.30, headY - 0.06);
-      ctx.lineTo(headX + 0.13, headY + 0.012);
-      ctx.closePath();
+      ctx.ellipse(headX + 0.185 * snout, headY + 0.125, 0.075 * snout, 0.042 + 0.028 * mouthOpen, 0.15, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#e77f8b';
       ctx.beginPath();
-      ctx.moveTo(headX + 0.13, headY + 0.022);
-      ctx.lineTo(headX + 0.275, headY + 0.085);
-      ctx.lineTo(headX + 0.13, headY + 0.078);
-      ctx.closePath();
+      ctx.ellipse(headX + 0.205 * snout, headY + 0.155, 0.040 * snout, 0.052, 0.25, 0, Math.PI * 2);
       ctx.fill();
     } else {
+      ctx.strokeStyle = 'rgba(45, 28, 20, 0.55)';
+      ctx.lineWidth = 0.018;
       ctx.beginPath();
-      ctx.moveTo(headX + 0.14, headY - 0.005);
-      ctx.lineTo(headX + 0.30, headY + 0.042);
-      ctx.lineTo(headX + 0.14, headY + 0.088);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(headX + 0.265 * snout, headY + 0.072);
+      ctx.quadraticCurveTo(headX + 0.15 * snout, headY + 0.115, headX + 0.07 * snout, headY + 0.10);
+      ctx.stroke();
     }
 
-    ctx.fillStyle = p.wattle;
+    var noseX = headX + 0.265 * snout;
+    var noseY = headY + 0.015;
+    ctx.fillStyle = breed.nose;
     ctx.beginPath();
-    ctx.ellipse(headX + 0.055, headY + 0.135, isRooster ? 0.052 : 0.034, (isRooster ? 0.095 : 0.060) * (isRooster ? 0.65 + 0.35 * roosterFactor : 0.8 + 0.2 * maturity), 0.15, 0, Math.PI * 2);
+    ctx.ellipse(noseX, noseY, 0.046, 0.036, -0.15, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(headX + 0.015, headY + 0.125, 0.030, isRooster ? 0.055 : 0.038, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(noseX - 0.014, noseY - 0.013, 0.013, 0.009, -0.3, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.restore();
-    ctx.restore();
-  }
-
-  function drawChicken(c, sx, groundY) {
-    var stage = chickenStage(c);
-    var palette = BREEDS[c.breedIndex] || BREEDS[0];
-    var size = chickenBaseSize(c);
-    if (size <= 0.1) return;
-    var light = sceneLight();
-    var shadowW = size * (stage === 'chick' ? 0.27 : stage === 'rooster' ? 0.55 : 0.49);
-    ctx.save();
-    ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.16 + 0.14 * light).toFixed(3) + ')';
+    var eyeX = headX + 0.065;
+    var eyeY = headY - 0.045;
+    ctx.fillStyle = breed.eye;
     ctx.beginPath();
-    ctx.ellipse(sx, groundY + size * 0.02, shadowW, size * 0.105, 0, 0, Math.PI * 2);
+    ctx.arc(eyeX, eyeY, 0.031, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(eyeX + 0.010, eyeY - 0.012, 0.010, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30, 20, 12, 0.35)';
+    ctx.lineWidth = 0.018;
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 0.047, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+
     ctx.restore();
-    if (stage === 'chick') drawChickBody(c, palette, size, sx, groundY);
-    else drawAdultChicken(c, palette, stage, size, sx, groundY, light);
   }
 
   function drawHills() {
@@ -1673,20 +1520,15 @@
     drawMeadowDetails();
 
     var drawables = [];
-    for (var ei = 0; ei < eggs.length; ei++) {
-      drawables.push({ by: eggs[ei].by, kind: 'egg', item: eggs[ei] });
-    }
-    for (var ci = 0; ci < chickens.length; ci++) {
-      drawables.push({ by: chickens[ci].by, kind: 'chicken', item: chickens[ci] });
+    for (var ci = 0; ci < dogs.length; ci++) {
+      drawables.push({ by: dogs[ci].by, item: dogs[ci] });
     }
     drawables.sort(function (a, b) { return a.by - b.by || a.item.id - b.item.id; });
     for (var di = 0; di < drawables.length; di++) {
-      var drawable = drawables[di];
-      var item = drawable.item;
+      var item = drawables[di].item;
       var itemSx = item.x - camera.x;
-      if (itemSx < -260 || itemSx > W + 260) continue;
-      if (drawable.kind === 'egg') drawEgg(item, itemSx, H * item.by);
-      else drawChicken(item, itemSx, H * item.by);
+      if (itemSx < -360 || itemSx > W + 360) continue;
+      drawDog(item, itemSx, H * item.by);
     }
 
     drawForegroundGrass();
@@ -1707,16 +1549,18 @@
     previewBadge.textContent = 'Preview - test area';
     document.body.appendChild(previewBadge);
     window.tvScreensaverDebug = function () {
-      var stats = { total: chickens.length, hens: 0, roosters: 0, chicks: 0, juveniles: 0, eggs: eggs.length, leaving: 0, onScreen: 0, scale: viewScale };
-      for (var i = 0; i < chickens.length; i++) {
-        var c = chickens[i];
-        var stage = chickenStage(c);
-        if (stage === 'chick') stats.chicks++;
-        else if (stage === 'juvenile') stats.juveniles++;
-        else if (stage === 'rooster') stats.roosters++;
-        else stats.hens++;
-        if (c.leaving) stats.leaving++;
-        if (c.x > camera.x && c.x < camera.x + W) stats.onScreen++;
+      var stats = { total: dogs.length, onScreen: 0, leaving: 0, walking: 0, zooming: 0, sniffing: 0, barking: 0, idle: 0, scale: viewScale, breeds: {} };
+      for (var i = 0; i < dogs.length; i++) {
+        var d = dogs[i];
+        var breed = DOG_BREEDS[d.breedIndex] || DOG_BREEDS[0];
+        stats.breeds[breed.name] = (stats.breeds[breed.name] || 0) + 1;
+        if (d.leaving) stats.leaving++;
+        else if (d.state === 'walk') stats.walking++;
+        else if (d.state === 'zoom') stats.zooming++;
+        else if (d.state === 'sniff') stats.sniffing++;
+        else if (d.state === 'bark') stats.barking++;
+        else stats.idle++;
+        if (d.x > camera.x && d.x < camera.x + W) stats.onScreen++;
       }
       return stats;
     };
@@ -2036,10 +1880,8 @@
     camera.x = 0;
     camera.speed = 0;
     viewScale = Math.max(config.minScale, Math.min(config.maxScale, 1.0));
-    chickens = [];
-    eggs = [];
-    nextChickenId = 1;
-    nextEggId = 1;
+    dogs = [];
+    nextDogId = 1;
     lastFlockCheck = 0;
     lastIncomingAt = -10;
     sceneElapsed = 0;

@@ -220,21 +220,22 @@ is initial factor × height multiplier.
   `POST /api/admin/publish-test` (HTML/media + message/content) and/or
   `POST /api/admin/copy-settings` (settings only). Live TVs see content/settings
   changes via SSE immediately and new HTML on their next page load/restart.
-- **Current chicken variant (live and preview):**
+- **Current dog variant (live and preview):**
   `public/screensavers/christmas/index.html` and
   `public/screensavers/christmas-preview/index.html` currently serve a
-  chicken-themed variant instead of the winter tree scene. It draws a green
-  meadow with wildflowers (replacing snow/trees), realistic random-breed hens,
-  roosters, and chicks, walking/pecking/crowing, hens laying eggs, eggs hatching
-  into chicks, chicks growing into hens or roosters, and extra chickens running
-  off screen when the on-screen flock exceeds the limit (~18 at 1920-wide).
-  Content messages, reminders, SSE/admin APIs, and the `#birthdayPreview`
-  "HAPPY BIRTHDAY HONEY I LOVE YOU" overlay are retained (the preview page also
-  has its preview badge). Both pages ignore server `objectDefinitions` and the
-  old tree settings; Up/Down adjusts visual chicken scale (`viewScale`) and
-  Left/Right pans the camera. The earlier winter tree pages remain in git at
-  commit `a83a006`; restore them with
-  `git checkout a83a006 -- public/screensavers/christmas/index.html public/screensavers/christmas-preview/index.html`.
+  dog-themed variant instead of the winter tree scene. It draws a green meadow
+  with wildflowers (replacing snow/trees) and random-breed dogs (golden
+  retriever, chocolate/black lab, husky, German shepherd, corgi, dachshund,
+  poodle, dalmatian, beagle, shiba, border collie) that walk/trot, sniff, bark,
+  wag tails, do playful zoomies, and arrive from off-screen; extra dogs run off
+  when the on-screen pack exceeds the limit (~9 at 1920-wide). Content messages,
+  reminders, SSE/admin APIs, and the `#birthdayPreview` "HAPPY BIRTHDAY HONEY I
+  LOVE YOU" overlay are retained (the preview page also has its preview badge).
+  Both pages ignore server `objectDefinitions` and the old tree settings;
+  Up/Down adjusts visual dog scale (`viewScale`) and Left/Right pans the camera.
+  Earlier variants remain in git: chicken at commit `dbec60c` and winter tree
+  at `a83a006`. Restore page files with
+  `git checkout <commit> -- public/screensavers/christmas/index.html public/screensavers/christmas-preview/index.html`.
 - **Live data uses SSE:** `event: content` (headline/subtext/items/reminders) and
   `event: settings` (settings + reset flag + `settingsRevision`). SSE connects on
   page load and in the event of a drop the page falls back to `/api/content`
