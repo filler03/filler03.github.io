@@ -1060,6 +1060,22 @@
     }
   }
 
+  function drawDogNeck(baseX, baseY, baseHalf, tipX, tipY, tipHalf, fill) {
+    var dx = tipX - baseX;
+    var dy = tipY - baseY;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len;
+    var ny = dx / len;
+    ctx.beginPath();
+    ctx.moveTo(baseX + nx * baseHalf, baseY + ny * baseHalf);
+    ctx.quadraticCurveTo(baseX + dx * 0.55 + nx * baseHalf * 0.88, baseY + dy * 0.55 + ny * baseHalf * 0.88, tipX + nx * tipHalf, tipY + ny * tipHalf);
+    ctx.quadraticCurveTo(tipX + dx * 0.08, tipY + dy * 0.08, tipX - nx * tipHalf, tipY - ny * tipHalf);
+    ctx.quadraticCurveTo(baseX + dx * 0.55 - nx * baseHalf * 0.88, baseY + dy * 0.55 - ny * baseHalf * 0.88, baseX - nx * baseHalf, baseY - ny * baseHalf);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
   function drawDogLeg(hipX, hipY, pawX, pawY, color, pawColor, width) {
     var footY = pawY - 0.015;
     ctx.strokeStyle = color;
@@ -1088,10 +1104,10 @@
     var running = state === 'zoom' || state === 'leave';
     var sniff = state === 'sniff' ? 1 : 0;
     var barking = state === 'bark' ? 1 : 0;
-    var sniffBob = sniff ? Math.sin(sceneElapsed * 5.5 + d.sniffPhase) * 0.035 : 0;
+    var sniffBob = sniff ? Math.sin(sceneElapsed * 5.5 + d.sniffPhase) * 0.018 : 0;
     var phase = d.legPhase * Math.PI * 2;
     var bob = walking ? Math.sin(phase * 2) * (running ? 0.028 : 0.013) : Math.sin(sceneElapsed * 1.8 + d.id) * 0.006;
-    var bodyY = -(0.29 + 0.27 * legFactor) + bob;
+    var bodyY = -(0.29 + 0.27 * legFactor) + bob + sniff * 0.05;
     var swingAmp = (running ? 0.22 : 0.13) * (0.55 + 0.45 * legFactor);
     var swingA = Math.sin(phase) * swingAmp;
     var swingB = -swingA;
@@ -1102,9 +1118,13 @@
     var frontX = -0.04 + rx * 0.56;
     var hipY = bodyY + 0.16;
     var pawY = -0.015;
-    var headX = -0.04 + rx + 0.05 + sniff * 0.16;
-    var headY = bodyY - 0.27 + sniff * 0.43 + sniffBob - barking * 0.09;
+    var headX = -0.04 + rx + 0.05 + sniff * 0.11;
+    var headY = bodyY - 0.27 + sniff * 0.24 + sniffBob - barking * 0.09;
     var headR = 0.185;
+    var neckBaseX = -0.04 + rx - 0.21;
+    var neckBaseY = bodyY - 0.07;
+    var neckTipX = headX - headR * 0.55;
+    var neckTipY = headY + headR * 0.22;
     var tailX = -0.04 - rx + 0.11;
     var tailY = bodyY - 0.10;
     var whiteCoat = breed.coat === 'tuxedo' || breed.coat === 'tricolor';
@@ -1234,22 +1254,17 @@
     drawDogLeg(hindX, hipY, hindX + swingB, pawY - liftB, nearLegColor, pawColor, legWidth);
     drawDogLeg(frontX, hipY, frontX + swingA, pawY - liftA, nearLegColor, pawColor, legWidth);
 
-    ctx.strokeStyle = breed.body;
-    ctx.lineWidth = 0.25;
-    ctx.beginPath();
-    ctx.moveTo(0.26, bodyY - 0.05);
-    ctx.quadraticCurveTo((0.26 + headX) * 0.5, bodyY - 0.25, headX - 0.065, headY + 0.085);
-    ctx.stroke();
+    drawDogNeck(neckBaseX, neckBaseY, 0.21, neckTipX, neckTipY, 0.12, bodyGrad);
     if (whiteCoat) {
-      ctx.strokeStyle = breed.patternColor;
-      ctx.lineWidth = 0.16;
-      ctx.beginPath();
-      ctx.moveTo(0.30, bodyY + 0.07);
-      ctx.quadraticCurveTo((0.30 + headX) * 0.5, bodyY - 0.10, headX - 0.12, headY + 0.16);
-      ctx.stroke();
+      drawDogNeck(neckBaseX + 0.09, neckBaseY + 0.08, 0.135, neckTipX + 0.04, neckTipY + 0.055, 0.07, breed.patternColor);
     }
 
-    var earFlap = walking ? Math.sin(phase * 2) * 0.03 : 0;
+    ctx.save();
+    ctx.translate(headX, headY);
+    ctx.rotate(sniff * 0.30 - barking * 0.22 + running * 0.04);
+    ctx.translate(-headX, -headY);
+
+    var earFlap = walking ? Math.sin(phase * 2) * 0.02 : 0;
     if (breed.ear === 'floppy') {
       ctx.save();
       ctx.translate(headX - 0.095 * earSize, headY + 0.035);
@@ -1379,6 +1394,7 @@
     ctx.arc(eyeX, eyeY, 0.047, Math.PI * 1.05, Math.PI * 1.95);
     ctx.stroke();
 
+    ctx.restore();
     ctx.restore();
   }
 
