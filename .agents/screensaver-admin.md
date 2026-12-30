@@ -227,7 +227,7 @@ is initial factor × height multiplier.
   meadow with 12 dog breeds, 8 cat breeds, and 3 big cats (lion, tiger, white
   tiger) from 2× resolution sprite sheets in `media/` (dogs: idle/walk/sniff/
   bark/zoom; cats: sit/walk/groom/meow/pounce; big cats: sit/walk/roar/run/
-  prowl). Up to 7 dogs, 4 cats, and 3 big cats; the big cats spawn at a
+  lie). Up to 7 dogs, 4 cats, and 3 big cats; the big cats spawn at a
   further-back depth and render larger than the foreground pets. Content
   messages (`headline`/`subtext`), reminders, and SSE/admin APIs are retained. The `#birthdayPreview`
   decorative-letter overlay engine is also retained, but its `lines` array is

@@ -629,8 +629,8 @@
     { name: 'tiger', size: 0.52 },
     { name: 'white-tiger', size: 0.52 }
   ];
-  var BIG_CAT_SPRITE_VERSION = 1;
-  var BIG_CAT_POSE_FPS = [3.0, 8, 6.5, 14.5, 5.5];
+  var BIG_CAT_SPRITE_VERSION = 4;
+  var BIG_CAT_POSE_FPS = [4.0, 11, 8, 17, 3.5];
   var bigCatSpriteCache = {};
 
   function rand(min, max) {
@@ -1032,7 +1032,6 @@
       dir: opts.dir || (Math.random() < 0.5 ? -1 : 1),
       sizeVar: opts.sizeVar != null ? opts.sizeVar : rand(0.94, 1.06),
       walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(18, 28),
-      prowlSpeed: opts.prowlSpeed != null ? opts.prowlSpeed : rand(9, 15),
       runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(120, 170),
       state: opts.state || 'walk',
       stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(1.4, 3.2),
@@ -1041,6 +1040,7 @@
       prevSpriteRow: -1,
       prevSpriteFrame: 0,
       poseBlend: 1,
+      vx: 0,
       leaving: false
     };
     b.spriteRow = bigCatPoseRow(b);
@@ -1054,9 +1054,8 @@
       b.stateTimer = rand(1.6, 3.8);
       if (Math.random() < 0.15) b.dir *= -1;
     } else if (r < 0.58) {
-      b.state = 'prowl';
-      b.stateTimer = rand(1.4, 3.0);
-      if (Math.random() < 0.15) b.dir *= -1;
+      b.state = 'lie';
+      b.stateTimer = rand(2.2, 4.6);
     } else if (r < 0.78) {
       b.state = 'sit';
       b.stateTimer = rand(1.8, 4.0);
@@ -1080,27 +1079,29 @@
       b.spriteRow = row;
       b.poseBlend = 0;
     } else if (b.poseBlend < 1) {
-      b.poseBlend = Math.min(1, b.poseBlend + dt * 7);
+      b.poseBlend = Math.min(1, b.poseBlend + dt * 2.5);
     }
     if (b.leaving) {
       b.x += b.dir * b.runSpeed * dt;
       return;
     }
-    if ((b.x < leftBound && b.dir < 0) || (b.x > rightBound && b.dir > 0)) b.dir *= -1;
+    if ((b.x < leftBound && b.dir < 0) || (b.x > rightBound && b.dir > 0)) {
+      b.dir *= -1;
+      b.vx *= -0.35;
+    }
     b.stateTimer -= dt;
     if (b.stateTimer <= 0) chooseBigCatBehavior(b);
-    if (b.state === 'walk') {
-      b.x += b.dir * b.walkSpeed * dt;
-    } else if (b.state === 'prowl') {
-      b.x += b.dir * b.prowlSpeed * dt;
-    } else if (b.state === 'run') {
-      b.x += b.dir * b.runSpeed * dt;
-      if (b.x < leftBound || b.x > rightBound) {
-        b.dir *= -1;
-        b.state = 'walk';
-        b.stateTimer = rand(1.2, 2.6);
-      }
+    if (b.state === 'run' && (b.x < leftBound || b.x > rightBound)) {
+      b.dir *= -1;
+      b.vx *= -0.35;
+      b.state = 'walk';
+      b.stateTimer = rand(1.2, 2.6);
     }
+    var targetVx = b.state === 'walk' ? b.dir * b.walkSpeed : (b.state === 'run' ? b.dir * b.runSpeed : 0);
+    var accel = b.state === 'run' ? 4.5 : 3.0;
+    b.vx += (targetVx - b.vx) * Math.min(1, dt * accel);
+    if (Math.abs(b.vx) < 0.2) b.vx = 0;
+    b.x += b.vx * dt;
   }
 
   function updateBigCats(dt) {
@@ -1171,7 +1172,7 @@
     lastBigCatIncomingAt = sceneElapsed;
     var initialBigCats = Math.max(2, Math.min(3, Math.round(W / 720)));
     var breedOrder = [0, 1, 2];
-    var stateOrder = ['sit', 'walk', 'prowl'];
+    var stateOrder = ['sit', 'walk', 'lie'];
     var spread = initialBigCats >= 3 ? [0.18, 0.50, 0.82] : [0.30, 0.70];
     for (var i = 0; i < initialBigCats; i++) {
       var b = createBigCat({
@@ -1420,7 +1421,7 @@
     if (b.leaving || b.state === 'run' || b.state === 'leave') return 3;
     if (b.state === 'walk') return 1;
     if (b.state === 'roar') return 2;
-    if (b.state === 'prowl') return 4;
+    if (b.state === 'lie') return 4;
     return 0;
   }
 
@@ -1512,7 +1513,7 @@
     var k = unit / (DOG_FRAME_UNIT * breed.size);
     var bigSize = unit / breed.size;
     var row = b.spriteRow;
-    var widthFactor = row === 0 ? 0.26 : (row === 4 ? 0.30 : 0.31);
+    var widthFactor = row === 0 || row === 4 ? 0.26 : 0.31;
     if (PIXEL_ART_STYLE) {
       drawPixelDogShadow(sx, groundY, bigSize * widthFactor, light);
     } else {
@@ -1525,8 +1526,11 @@
     }
     var curFrame = bigCatSpriteFrame(b, b.spriteRow);
     if (b.prevSpriteRow >= 0 && b.poseBlend < 1) {
-      drawDogSpriteFrame(sprite, b.prevSpriteRow, b.prevSpriteFrame, k, sx, groundY, b.dir, 1 - b.poseBlend);
-      drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, b.poseBlend);
+      var blend = b.poseBlend;
+      var eased = blend * blend * (3 - 2 * blend);
+      var prevFrame = bigCatSpriteFrame(b, b.prevSpriteRow);
+      drawDogSpriteFrame(sprite, b.prevSpriteRow, prevFrame, k, sx, groundY, b.dir, 1 - eased);
+      drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, eased);
     } else {
       drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, 1);
     }
@@ -1983,7 +1987,7 @@
         if (c.x > camera.x && c.x < camera.x + W) stats.cats.onScreen++;
       }
       stats.bigCatsTotal = bigCats.length;
-      stats.bigCats = { total: bigCats.length, onScreen: 0, leaving: 0, walking: 0, prowling: 0, roaring: 0, running: 0, sitting: 0, breeds: {}, depth: [] };
+      stats.bigCats = { total: bigCats.length, onScreen: 0, leaving: 0, walking: 0, lying: 0, roaring: 0, running: 0, sitting: 0, breeds: {}, depth: [] };
       for (var k = 0; k < bigCats.length; k++) {
         var b = bigCats[k];
         var bbreed = BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
@@ -1991,7 +1995,7 @@
         stats.bigCats.depth.push(Math.round(b.by * 1000) / 1000);
         if (b.leaving) stats.bigCats.leaving++;
         else if (b.state === 'walk') stats.bigCats.walking++;
-        else if (b.state === 'prowl') stats.bigCats.prowling++;
+        else if (b.state === 'lie') stats.bigCats.lying++;
         else if (b.state === 'roar') stats.bigCats.roaring++;
         else if (b.state === 'run') stats.bigCats.running++;
         else stats.bigCats.sitting++;
