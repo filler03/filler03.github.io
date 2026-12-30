@@ -1139,15 +1139,13 @@
   function chooseBigCatBehavior(b) {
     var r = Math.random();
     var target;
-    if (r < 0.30) target = 'walk';
-    else if (r < 0.54) target = 'lie';
-    else if (r < 0.76) target = 'sit';
-    else if (r < 0.88) target = 'roar';
+    if (r < 0.34) target = 'walk';
+    else if (r < 0.62) target = 'lie';
+    else if (r < 0.82) target = 'roar';
     else target = 'run';
     if (target === b.state) {
-      if (target === 'lie') target = 'sit';
-      else if (target === 'sit') target = 'lie';
-      else if (target === 'roar') target = 'walk';
+      if (target === 'lie') target = 'walk';
+      else target = 'lie';
     }
     if ((target === 'walk' || target === 'run') && Math.random() < 0.18) b.dir *= -1;
     startBigCatTransition(b, target);
@@ -1266,7 +1264,7 @@
     lastBigCatIncomingAt = sceneElapsed;
     var initialBigCats = Math.max(2, Math.min(3, Math.round(W / 720)));
     var breedOrder = [0, 1, 2];
-    var stateOrder = ['sit', 'walk', 'lie'];
+    var stateOrder = ['lie', 'walk', 'lie'];
     var spread = initialBigCats >= 3 ? [0.18, 0.50, 0.82] : [0.30, 0.70];
     for (var i = 0; i < initialBigCats; i++) {
       var b = createBigCat({
