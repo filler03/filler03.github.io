@@ -328,7 +328,7 @@
   </div>
   <div id="hud" aria-hidden="true"></div>
 </div>
-<div id="birthdayPreview" role="img" aria-label="HAPPY BIRTHDAY HONEY I LOVE YOU"></div>
+<div id="birthdayPreview" aria-hidden="true"></div>
 <script>
 (function () {
   'use strict';
@@ -2120,11 +2120,8 @@
   var root = document.getElementById('birthdayPreview');
   if (!root) return;
 
-  var lines = [
-    { className: '', words: ['HAPPY', 'BIRTHDAY'] },
-    { className: 'honey', words: ['HONEY'] },
-    { className: 'love', words: ['I', 'LOVE', 'YOU'] }
-  ];
+  var lines = [];
+  if (!lines.length) return;
   var hues = [354, 28, 48, 130, 168, 198, 224, 268, 304];
   var letterIndex = 0;
 

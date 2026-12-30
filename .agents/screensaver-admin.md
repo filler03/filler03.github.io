@@ -220,19 +220,20 @@ is initial factor × height multiplier.
   `POST /api/admin/publish-test` (HTML/media + message/content) and/or
   `POST /api/admin/copy-settings` (settings only). Live TVs see content/settings
   changes via SSE immediately and new HTML on their next page load/restart.
-- **Current dog variant (live and preview):**
+- **Current pixel-art pets variant (live and preview):**
   `public/screensavers/christmas/index.html` and
-  `public/screensavers/christmas-preview/index.html` currently serve a
-  dog-themed variant instead of the winter tree scene. It draws a green meadow
-  with wildflowers (replacing snow/trees) and random-breed dogs (golden
-  retriever, chocolate/black lab, husky, German shepherd, corgi, dachshund,
-  poodle, dalmatian, beagle, shiba, border collie) that walk/trot, sniff, bark,
-  wag tails, do playful zoomies, and arrive from off-screen; extra dogs run off
-  when the on-screen pack exceeds the limit (~9 at 1920-wide). Content messages,
-  reminders, SSE/admin APIs, and the `#birthdayPreview` "HAPPY BIRTHDAY HONEY I
-  LOVE YOU" overlay are retained (the preview page also has its preview badge).
+  `public/screensavers/christmas-preview/index.html` currently serve the
+  pixel-art pets variant instead of the winter tree scene. It draws a pixel-art
+  meadow with 12 dog breeds and 8 cat breeds (2× resolution sprite sheets added
+  to `media/`) that walk, sniff/bark/groom/meow, pounce, and arrive/leave when
+  crowded (up to 7 dogs and 4 cats). Content messages (`headline`/`subtext`),
+  reminders, and SSE/admin APIs are retained. The `#birthdayPreview`
+  decorative-letter overlay engine is also retained, but its `lines` array is
+  currently empty, so no celebration message is displayed; add future messages
+  as `{ className, words: [...] }` entries in that array in **both** the live
+  and preview pages (the preview page also has its preview badge).
   Both pages ignore server `objectDefinitions` and the old tree settings;
-  Up/Down adjusts visual dog scale (`viewScale`) and Left/Right pans the camera.
+  Up/Down adjusts pet visual scale (`viewScale`) and Left/Right pans the camera.
   Earlier variants remain in git: chicken at commit `dbec60c` and winter tree
   at `a83a006`. Restore page files with
   `git checkout <commit> -- public/screensavers/christmas/index.html public/screensavers/christmas-preview/index.html`.
