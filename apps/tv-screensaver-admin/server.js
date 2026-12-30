@@ -23,7 +23,7 @@ const HEARTBEAT_MS = 15000;
 const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items', 'objectDefinitions'];
 const OBJECT_KINDS = ['tree', 'sprite'];
 const ADMIN_MESSAGE_MAX = 300;
-const EPHEMERAL_TYPES = ['ding'];
+const EPHEMERAL_TYPES = ['ding', 'reload'];
 const EPHEMERAL_CHANNELS = ['live', 'preview'];
 
 const LIMITS = {
@@ -1300,9 +1300,28 @@ async function handle(req, res) {
     sendJson(res, 200, Object.assign({ ok: true }, publishStatusSnapshot()));
     return;
   }
+  if (req.method === 'POST' && pathname === '/api/admin/reload') {
+    let input;
+    try { input = await readBody(req); }
+    catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
+    for (const key of Object.keys(input)) {
+      if (key !== 'channel') { sendJson(res, 400, { ok: false, error: 'Unknown reload field: ' + key }); return; }
+    }
+    const channel = input.channel == null ? 'live' : input.channel;
+    const result = emitEphemeralEvent({ type: 'reload', channel: channel });
+    if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
+    sendJson(res, 200, { ok: true, event: result.event, sseDeliveries: result.sseDeliveries });
+    return;
+  }
   if (req.method === 'POST' && pathname === '/api/admin/publish-test') {
     const result = publishTestPage();
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
+    if (/^(1|true|yes)$/i.test(String(url.searchParams.get('reload') || ''))) {
+      const reloadResult = emitEphemeralEvent({ type: 'reload', channel: 'live' });
+      result.reload = reloadResult.error
+        ? { error: reloadResult.error }
+        : { event: reloadResult.event, sseDeliveries: reloadResult.sseDeliveries };
+    }
     sendJson(res, 200, result);
     return;
   }
@@ -1398,7 +1417,7 @@ async function handle(req, res) {
     res.end();
     return;
   }
-  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/status' || pathname === '/api/admin/publish-test' || pathname === '/api/admin/copy-settings' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
+  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/status' || pathname === '/api/admin/publish-test' || pathname === '/api/admin/reload' || pathname === '/api/admin/copy-settings' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
     return;
   }

@@ -492,6 +492,7 @@
       </div>
       <div class="clients-actions">
         <span id="clientsSummary" class="clients-summary">Loading...</span>
+        <button type="button" id="reloadScreensBtn" title="Send a full page reload to connected preview screens">Reload screens</button>
         <button type="button" id="clientsRefreshBtn">Refresh</button>
       </div>
     </div>
@@ -607,6 +608,8 @@
   var clientsListEl = document.getElementById('clientsList');
   var clientsStatusEl = document.getElementById('clientsStatus');
   var clientsRefreshBtn = document.getElementById('clientsRefreshBtn');
+  var reloadScreensBtn = document.getElementById('reloadScreensBtn');
+  var reloadingScreens = false;
   var editMode = 'preview';
   var API_ROOT = window.location.pathname.indexOf('/screensaver-admin/') === 0 ? '/screensaver-admin/' : '/';
   var MESSAGE_MAX = 300;
@@ -1071,6 +1074,32 @@
     submitMessage('', '', true);
   });
 
+  async function reloadScreens() {
+    if (reloadingScreens) return;
+    if (!window.confirm('Send a full page reload to all connected PREVIEW screens?')) return;
+    reloadingScreens = true;
+    reloadScreensBtn.disabled = true;
+    try {
+      var data = await api('api/admin/reload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: 'preview' })
+      });
+      var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
+      clientsStatusEl.textContent = deliveries.length
+        ? 'Reload command sent to ' + deliveries.length + ' preview connection' + (deliveries.length === 1 ? '' : 's') + '.'
+        : 'Reload command sent, but no preview screens are connected right now.';
+      clientsStatusEl.className = 'clients-status';
+    } catch (e) {
+      clientsStatusEl.textContent = 'Could not send reload command: ' + e.message;
+      clientsStatusEl.className = 'clients-status error';
+    } finally {
+      reloadingScreens = false;
+      reloadScreensBtn.disabled = false;
+    }
+  }
+
+  reloadScreensBtn.addEventListener('click', reloadScreens);
   resetEl.addEventListener('change', function () {
     markDirty();
   });

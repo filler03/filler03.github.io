@@ -89,9 +89,10 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `POST` / `PUT` | `/api/settings` | none | Validate/update settings + `resetLocalStorage`; `?mode=preview` edits preview draft; returns settings snapshot + `sseDeliveries` |
 | `GET` | `/api/content` | none | Current content snapshot: content fields, `revision`, `updatedAt`, `serverTime`, active `reminders`; `?mode=preview` returns draft snapshot (reminders empty) |
 | `POST` / `PUT` | `/api/content` | Bearer content token | Partial content update (`headline`, `subtext`, `mode`, `itemSeconds`, `items`, `objectDefinitions`); `?mode=preview` edits draft; live bumps revision, mirrors base fields to `state.json`, broadcasts SSE |
-| `POST` | `/api/ephemeral` | Bearer content token | One-shot live-only event (`{type:"ding", channel?:"live"|"preview"}`, default live); broadcasts `event: ephemeral` with `{id,type,channel,sentAt}` only to active SSE connections on that channel and returns `{ok,event,sseDeliveries}`. **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected. Not in admin UI yet |
+| `POST` | `/api/ephemeral` | Bearer content token | One-shot event (`{type:"ding"|"reload", channel?:"live"|"preview"}`, default live); broadcasts `event: ephemeral` with `{id,type,channel,sentAt}` only to active SSE connections on that channel and returns `{ok,event,sseDeliveries}`. `ding` plays the chime; `reload` makes each client fetch and load its page fresh (adds a cache-busting `_r` query and replaces the URL; falls back to `window.location.reload()`). **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected |
+| `POST` | `/api/admin/reload` | none (admin UI/API route; same trust as settings) | Send `type:"reload"` ephemeral event to one channel (`{channel:"live"|"preview"}`, default live). Returns `{ok,event,sseDeliveries}`; **no persistence/replay**. Used by the **Reload screens** button in both admin panels (Live Admin sends live, Test Admin sends preview) |
 | `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); `?mode=preview` edits draft only; live mirrors `state.json` and broadcasts `content` SSE; returns snapshot + `sseDeliveries` |
-| `POST` | `/api/admin/publish-test` | none (API-only; invoked by assistant/script) | Publish test page: copy preview HTML + preview `media/*` to live and preview **content/message** to live (bumps live content revision, writes `state.json`, broadcasts live `content` SSE); **does not copy settings**; returns `{ok,publishedAt,html,content,sseDeliveries}` |
+| `POST` | `/api/admin/publish-test` | none (API-only; invoked by assistant/script) | Publish test page: copy preview HTML + preview `media/*` to live and preview **content/message** to live (bumps live content revision, writes `state.json`, broadcasts live `content` SSE); **does not copy settings**; returns `{ok,publishedAt,html,content,sseDeliveries}`. Add `?reload=1` to also broadcast a live `reload` ephemeral after publishing (default off) |
 | `POST` | `/api/admin/copy-settings` | none (API-only; invoked by assistant/script) | Copy preview admin settings to live only: sets live settings + `settingsUpdatedAt`, bumps live `settingsRevision`, writes `state.json`, broadcasts live `settings` SSE; returns `{ok,settings,sseDeliveries}` |
 | `GET` | `/api/admin/status` | none (API-only) | Compare preview vs live: `status` = `in-sync`/`test-ahead`/`live-ahead`/`diverged`, `hasDifferences`, `hasUnpublishedChanges` (test-newer truthy), `changed:{settings,content,html,media,mediaFiles}`, `directions:{settings,content,html,media}` (`test`/`live`/`mixed`/null), plus preview/live revisions, settings/content update timestamps, and HTML hash/bytes/modifiedAt |
 | `GET` | `/api/preview/content` | none | Preview draft content snapshot (reminders empty) |
@@ -167,11 +168,15 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
   reminders; `settings` applies config/meta/reset through `settingsRevision`
   ordering (stale revisions ignored; reset at a given revision runs once;
   version updates only refresh diagnostics/pageVersion, never reload HTML);
-  `ephemeral` is live-only and currently handles `type:"ding"` by playing the
+  `ephemeral` is channel-scoped and handles `type:"ding"` by playing the
   preloaded `screensavers/christmas/media/ding.wav` (HTMLAudioElement, relative
-  volume 0.65; WebView media autoplay is allowed by the DreamService setting).
-  Ephemeral events are never replayed on reconnect/startup. Heartbeat responses
-  also apply the latest `content` + `settings` snapshots.
+  volume 0.65; WebView media autoplay is allowed by the DreamService setting),
+  and `type:"reload"` by loading the page fresh (a cache-busting `_r` query
+  with `location.replace`, falling back to `window.location.reload()`). Ephemeral reloads come from the admin **Reload screens** button
+  (`POST /api/admin/reload`) or `publish-test?reload=1`; they are optional and
+  off by default. Ephemeral events are never replayed on reconnect/startup, so
+  a screen that is offline/asleep when sent will not reload later. Heartbeat
+  responses also apply the latest `content` + `settings` snapshots.
 - Reminder overlay (`#reminders`) renders active reminders targeted to this
   device (or untargeted), marks `reminder_shown` once per ID via `/api/device/ack`,
   hides at `expiresAt` using the server-time offset, and is re-synced by SSE/poll.
@@ -209,7 +214,11 @@ is initial factor × height multiplier.
 - **Page code updates at screensaver restart:** the TV WebView loads fresh HTML/JS
   when the dream starts. The current page has **no periodic `state.json` poll and
   no version-triggered reload**; bumping `version` is diagnostic only (still
-  carried in state/settings/heartbeat/SSE for compatibility).
+  carried in state/settings/heartbeat/SSE for compatibility). The optional
+  `reload` ephemeral event (admin **Reload screens** button, `POST
+  /api/admin/reload`, or `publish-test?reload=1`) forces a full page reload on
+  active SSE clients without waiting for a restart; it is not sent on every
+  publish and does not replay to disconnected screens.
 - **Preview workflow:** the main site "Screen Savers" section links the live
   screensaver/admin and the separate test screensaver
   (`/screensavers/christmas-preview/`) and Test Admin
@@ -217,9 +226,12 @@ is initial factor × height multiplier.
   preview HTML/CSS/JS in `public/screensavers/christmas-preview/index.html`; Test
   Admin and the preview page use preview APIs/SSE only. Live Admin is separate and
   live-only. When the owner asks the assistant to publish, the assistant calls
-  `POST /api/admin/publish-test` (HTML/media + message/content) and/or
-  `POST /api/admin/copy-settings` (settings only). Live TVs see content/settings
-  changes via SSE immediately and new HTML on their next page load/restart.
+  `POST /api/admin/publish-test` (HTML/media + message/content; optionally
+  `?reload=1` to also force a live client reload) and/or
+  `POST /api/admin/copy-settings` (settings only). Live TVs see
+  content/settings changes via SSE immediately and new HTML on their next page
+  load/restart, or immediately via the optional reload event. Existing pages
+  must already contain the `reload` handler to respond.
 - **Current pixel-art pets variant (live and preview):**
   `public/screensavers/christmas/index.html` and
   `public/screensavers/christmas-preview/index.html` currently serve the

@@ -2358,7 +2358,19 @@
     eventSource.addEventListener('ephemeral', function (event) {
       try {
         var payload = JSON.parse(event.data);
-        if (payload && payload.type === 'ding') playDingSound();
+        if (!payload) return;
+        if (payload.type === 'ding') playDingSound();
+        else if (payload.type === 'reload') {
+          window.setTimeout(function () {
+            try {
+              var u = new URL(window.location.href);
+              u.searchParams.set('_r', Date.now().toString(36));
+              window.location.replace(u.toString());
+            } catch (e) {
+              window.location.reload();
+            }
+          }, 80);
+        }
       } catch (e) {}
     });
     eventSource.onopen = function () { stopContentFallback(); };
