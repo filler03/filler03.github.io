@@ -629,8 +629,25 @@
     { name: 'tiger', size: 0.52 },
     { name: 'white-tiger', size: 0.52 }
   ];
-  var BIG_CAT_SPRITE_VERSION = 4;
-  var BIG_CAT_POSE_FPS = [4.0, 11, 8, 17, 3.5];
+  var BIG_CAT_SPRITE_VERSION = 7;
+  var BIG_CAT_SHEET_COLS = 8;
+  var BIG_CAT_CLIPS = {
+    walk: { startRow: 0, frames: 16, loop: true, fps: 16 },
+    run: { startRow: 2, frames: 16, loop: true, fps: 22 },
+    sit: { startRow: 4, frames: 8, loop: true, fps: 4 },
+    lie: { startRow: 5, frames: 8, loop: true, fps: 3.5 },
+    roar: { startRow: 6, frames: 8, loop: true, fps: 10 },
+    sit_lie: { startRow: 7, frames: 16, loop: false, fps: 18 },
+    sit_stand: { startRow: 9, frames: 16, loop: false, fps: 18 },
+    lie_stand: { startRow: 11, frames: 16, loop: false, fps: 18 }
+  };
+  var BIG_CAT_DWELL = {
+    sit: [4.2, 7.5],
+    lie: [4.8, 8.5],
+    walk: [3.5, 6.5],
+    roar: [1.8, 2.8],
+    run: [1.6, 2.6]
+  };
   var bigCatSpriteCache = {};
 
   function rand(min, max) {
@@ -1020,10 +1037,19 @@
     }
   }
 
+  function bigCatClip(name) {
+    return BIG_CAT_CLIPS[name] || BIG_CAT_CLIPS.sit;
+  }
+
+  function bigCatIsSide(name) {
+    return name === 'walk' || name === 'run' || name === 'roar';
+  }
+
   function createBigCat(opts) {
     opts = opts || {};
     var by = opts.by != null ? opts.by : rand(0.695, 0.752);
-    var b = {
+    var initialState = opts.state || 'walk';
+    return {
       id: nextBigCatId++,
       isBigCat: true,
       breedIndex: opts.breedIndex != null ? opts.breedIndex : randInt(0, BIG_CAT_BREEDS.length - 1),
@@ -1033,55 +1059,114 @@
       sizeVar: opts.sizeVar != null ? opts.sizeVar : rand(0.94, 1.06),
       walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(18, 28),
       runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(120, 170),
-      state: opts.state || 'walk',
-      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(1.4, 3.2),
-      animPhase: Math.random() * DOG_FRAME_COLS,
-      spriteRow: 0,
-      prevSpriteRow: -1,
-      prevSpriteFrame: 0,
-      poseBlend: 1,
+      state: initialState,
+      pose: initialState,
+      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(3.0, 6.0),
+      animPhase: Math.random() * 16,
+      trans: null,
+      fade: null,
       vx: 0,
       leaving: false
     };
-    b.spriteRow = bigCatPoseRow(b);
-    return b;
+  }
+
+  function bigCatLoopFrame(b, name) {
+    var c = bigCatClip(name);
+    var f = Math.floor(sceneElapsed * c.fps + b.animPhase) % c.frames;
+    if (f < 0) f += c.frames;
+    return f;
+  }
+
+  function bigCatTransFrame(b) {
+    var c = bigCatClip(b.trans.clip);
+    var f = Math.floor(b.trans.elapsed * c.fps);
+    if (f < 0) f = 0;
+    if (f >= c.frames) f = c.frames - 1;
+    return b.trans.reverse ? c.frames - 1 - f : f;
+  }
+
+  function bigCatAnimSnapshot(b) {
+    if (b.trans) return { clip: b.trans.clip, frame: bigCatTransFrame(b) };
+    return { clip: b.pose, frame: bigCatLoopFrame(b, b.pose) };
+  }
+
+  function beginBigCatFade(b) {
+    b.fade = { anim: bigCatAnimSnapshot(b), age: 0, dur: 0.24 };
+  }
+
+  function startBigCatTransition(b, target) {
+    if (!target) return;
+    if (!b.trans && b.pose === target) {
+      b.state = target;
+      b.stateTimer = rand(3.0, 6.0);
+      return;
+    }
+    beginBigCatFade(b);
+    var from = b.pose;
+    b.state = target;
+    var r;
+    if (from === 'sit' && target === 'lie') {
+      b.trans = { clip: 'sit_lie', reverse: false, elapsed: 0, target: target };
+    } else if (from === 'lie' && target === 'sit') {
+      b.trans = { clip: 'sit_lie', reverse: true, elapsed: 0, target: target };
+    } else if (from === 'sit' && bigCatIsSide(target)) {
+      b.trans = { clip: 'sit_stand', reverse: false, elapsed: 0, target: target };
+    } else if (bigCatIsSide(from) && target === 'sit') {
+      b.trans = { clip: 'sit_stand', reverse: true, elapsed: 0, target: target };
+    } else if (from === 'lie' && bigCatIsSide(target)) {
+      b.trans = { clip: 'lie_stand', reverse: false, elapsed: 0, target: target };
+    } else if (bigCatIsSide(from) && target === 'lie') {
+      b.trans = { clip: 'lie_stand', reverse: true, elapsed: 0, target: target };
+    } else {
+      b.trans = null;
+      b.pose = target;
+      b.state = target;
+      r = BIG_CAT_DWELL[target] || [3.5, 6.0];
+      b.stateTimer = rand(r[0], r[1]);
+    }
+  }
+
+  function finishBigCatTransition(b) {
+    var target = b.trans.target;
+    beginBigCatFade(b);
+    b.trans = null;
+    b.pose = target;
+    b.state = target;
+    var r = BIG_CAT_DWELL[target] || [3.5, 6.0];
+    b.stateTimer = rand(r[0], r[1]);
   }
 
   function chooseBigCatBehavior(b) {
     var r = Math.random();
-    if (r < 0.34) {
-      b.state = 'walk';
-      b.stateTimer = rand(1.6, 3.8);
-      if (Math.random() < 0.15) b.dir *= -1;
-    } else if (r < 0.58) {
-      b.state = 'lie';
-      b.stateTimer = rand(2.2, 4.6);
-    } else if (r < 0.78) {
-      b.state = 'sit';
-      b.stateTimer = rand(1.8, 4.0);
-    } else if (r < 0.90) {
-      b.state = 'roar';
-      b.stateTimer = rand(0.9, 1.6);
-    } else {
-      b.state = 'run';
-      b.stateTimer = rand(0.9, 1.5);
-      if (Math.random() < 0.3) b.dir *= -1;
+    var target;
+    if (r < 0.30) target = 'walk';
+    else if (r < 0.54) target = 'lie';
+    else if (r < 0.76) target = 'sit';
+    else if (r < 0.88) target = 'roar';
+    else target = 'run';
+    if (target === b.state) {
+      if (target === 'lie') target = 'sit';
+      else if (target === 'sit') target = 'lie';
+      else if (target === 'roar') target = 'walk';
     }
+    if ((target === 'walk' || target === 'run') && Math.random() < 0.18) b.dir *= -1;
+    startBigCatTransition(b, target);
   }
 
   function updateBigCat(b, dt) {
+    if (b.fade) {
+      b.fade.age += dt;
+      if (b.fade.age >= b.fade.dur) b.fade = null;
+    }
     var leftBound = camera.x - W * 0.08;
     var rightBound = camera.x + W * 1.08;
-    var row = bigCatPoseRow(b);
-    if (b.spriteRow !== row) {
-      b.prevSpriteRow = b.spriteRow;
-      b.prevSpriteFrame = bigCatSpriteFrame(b, b.spriteRow);
-      b.spriteRow = row;
-      b.poseBlend = 0;
-    } else if (b.poseBlend < 1) {
-      b.poseBlend = Math.min(1, b.poseBlend + dt * 2.5);
-    }
     if (b.leaving) {
+      if (b.pose !== 'run' || b.trans) {
+        beginBigCatFade(b);
+        b.trans = null;
+        b.pose = 'run';
+        b.state = 'leave';
+      }
       b.x += b.dir * b.runSpeed * dt;
       return;
     }
@@ -1089,16 +1174,25 @@
       b.dir *= -1;
       b.vx *= -0.35;
     }
-    b.stateTimer -= dt;
-    if (b.stateTimer <= 0) chooseBigCatBehavior(b);
-    if (b.state === 'run' && (b.x < leftBound || b.x > rightBound)) {
+    if (b.trans) {
+      b.trans.elapsed += dt;
+      var c = bigCatClip(b.trans.clip);
+      if (b.trans.elapsed >= c.frames / c.fps) finishBigCatTransition(b);
+    } else {
+      b.stateTimer -= dt;
+      if (b.stateTimer <= 0) chooseBigCatBehavior(b);
+    }
+    if (!b.trans && b.pose === 'run' && (b.x < leftBound || b.x > rightBound)) {
       b.dir *= -1;
       b.vx *= -0.35;
-      b.state = 'walk';
-      b.stateTimer = rand(1.2, 2.6);
+      startBigCatTransition(b, 'walk');
     }
-    var targetVx = b.state === 'walk' ? b.dir * b.walkSpeed : (b.state === 'run' ? b.dir * b.runSpeed : 0);
-    var accel = b.state === 'run' ? 4.5 : 3.0;
+    var targetVx = 0;
+    if (!b.trans) {
+      if (b.pose === 'walk') targetVx = b.dir * b.walkSpeed;
+      else if (b.pose === 'run') targetVx = b.dir * b.runSpeed;
+    }
+    var accel = (!b.trans && b.pose === 'run') ? 4.5 : 3.0;
     b.vx += (targetVx - b.vx) * Math.min(1, dt * accel);
     if (Math.abs(b.vx) < 0.2) b.vx = 0;
     b.x += b.vx * dt;
@@ -1417,21 +1511,6 @@
     return f;
   }
 
-  function bigCatPoseRow(b) {
-    if (b.leaving || b.state === 'run' || b.state === 'leave') return 3;
-    if (b.state === 'walk') return 1;
-    if (b.state === 'roar') return 2;
-    if (b.state === 'lie') return 4;
-    return 0;
-  }
-
-  function bigCatSpriteFrame(b, row) {
-    var fps = BIG_CAT_POSE_FPS[row] || 6;
-    var f = Math.floor(sceneElapsed * fps + b.animPhase) % DOG_FRAME_COLS;
-    if (f < 0) f += DOG_FRAME_COLS;
-    return f;
-  }
-
   function drawDogSpriteFrame(sprite, row, frame, k, sx, groundY, dir, alpha) {
     if (!sprite || !sprite.loaded || alpha <= 0.001) return;
     ctx.save();
@@ -1504,6 +1583,25 @@
     }
   }
 
+  function drawBigCatClipFrame(sprite, clipName, frame, k, sx, groundY, dir, alpha) {
+    if (!sprite || !sprite.loaded || alpha <= 0.001) return;
+    var c = bigCatClip(clipName);
+    var f = Math.max(0, Math.min(c.frames - 1, frame | 0));
+    var row = c.startRow + Math.floor(f / BIG_CAT_SHEET_COLS);
+    var col = f % BIG_CAT_SHEET_COLS;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(sx, groundY);
+    ctx.scale(dir, 1);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite.img,
+      col * DOG_FRAME_W, row * DOG_FRAME_H, DOG_FRAME_W, DOG_FRAME_H,
+      -DOG_FRAME_CX * k, -DOG_FRAME_GROUND * k, DOG_FRAME_W * k, DOG_FRAME_H * k
+    );
+    ctx.restore();
+  }
+
   function drawBigCat(b, sx, groundY) {
     var breed = BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
     var sprite = preloadBigCatSprite(b.breedIndex);
@@ -1512,8 +1610,8 @@
     var unit = H * 0.135 * dogGroundScale(b.by) * b.sizeVar * viewScale;
     var k = unit / (DOG_FRAME_UNIT * breed.size);
     var bigSize = unit / breed.size;
-    var row = b.spriteRow;
-    var widthFactor = row === 0 || row === 4 ? 0.26 : 0.31;
+    var basePose = b.trans ? b.trans.target : b.pose;
+    var widthFactor = (basePose === 'sit' || basePose === 'lie') ? 0.26 : 0.31;
     if (PIXEL_ART_STYLE) {
       drawPixelDogShadow(sx, groundY, bigSize * widthFactor, light);
     } else {
@@ -1524,15 +1622,14 @@
       ctx.fill();
       ctx.restore();
     }
-    var curFrame = bigCatSpriteFrame(b, b.spriteRow);
-    if (b.prevSpriteRow >= 0 && b.poseBlend < 1) {
-      var blend = b.poseBlend;
-      var eased = blend * blend * (3 - 2 * blend);
-      var prevFrame = bigCatSpriteFrame(b, b.prevSpriteRow);
-      drawDogSpriteFrame(sprite, b.prevSpriteRow, prevFrame, k, sx, groundY, b.dir, 1 - eased);
-      drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, eased);
+    var anim = bigCatAnimSnapshot(b);
+    if (b.fade) {
+      var eased = b.fade.age / b.fade.dur;
+      eased = eased * eased * (3 - 2 * eased);
+      drawBigCatClipFrame(sprite, b.fade.anim.clip, b.fade.anim.frame, k, sx, groundY, b.dir, 1 - eased);
+      drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, eased);
     } else {
-      drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, 1);
+      drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, 1);
     }
   }
 
@@ -1987,17 +2084,19 @@
         if (c.x > camera.x && c.x < camera.x + W) stats.cats.onScreen++;
       }
       stats.bigCatsTotal = bigCats.length;
-      stats.bigCats = { total: bigCats.length, onScreen: 0, leaving: 0, walking: 0, lying: 0, roaring: 0, running: 0, sitting: 0, breeds: {}, depth: [] };
+      stats.bigCats = { total: bigCats.length, onScreen: 0, leaving: 0, walking: 0, lying: 0, roaring: 0, running: 0, sitting: 0, transitioning: 0, fading: 0, breeds: {}, depth: [] };
       for (var k = 0; k < bigCats.length; k++) {
         var b = bigCats[k];
         var bbreed = BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
         stats.bigCats.breeds[bbreed.name] = (stats.bigCats.breeds[bbreed.name] || 0) + 1;
         stats.bigCats.depth.push(Math.round(b.by * 1000) / 1000);
+        if (b.trans) stats.bigCats.transitioning++;
+        if (b.fade) stats.bigCats.fading++;
         if (b.leaving) stats.bigCats.leaving++;
-        else if (b.state === 'walk') stats.bigCats.walking++;
-        else if (b.state === 'lie') stats.bigCats.lying++;
-        else if (b.state === 'roar') stats.bigCats.roaring++;
-        else if (b.state === 'run') stats.bigCats.running++;
+        else if (b.pose === 'walk') stats.bigCats.walking++;
+        else if (b.pose === 'lie') stats.bigCats.lying++;
+        else if (b.pose === 'roar') stats.bigCats.roaring++;
+        else if (b.pose === 'run') stats.bigCats.running++;
         else stats.bigCats.sitting++;
         if (b.x > camera.x && b.x < camera.x + W) stats.bigCats.onScreen++;
       }
