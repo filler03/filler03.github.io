@@ -379,6 +379,8 @@
   var nextDogId = 1;
   var cats = [];
   var nextCatId = 1;
+  var bigCats = [];
+  var nextBigCatId = 1;
   var stars = [];
   var hasBackgroundItems = false;
   var SKY_KEYS = [
@@ -398,6 +400,7 @@
   var lastFlockCheck = 0;
   var lastIncomingAt = -10;
   var lastCatIncomingAt = -10;
+  var lastBigCatIncomingAt = -10;
   var sceneElapsed = 0;
   var lastSceneTime = 0;
   var hudTimer = null;
@@ -500,7 +503,7 @@
     var cameraText = 'still';
     if (camera.speed > 0) cameraText = 'right ' + Math.round(speed) + ' px/s';
     else if (camera.speed < 0) cameraText = 'left ' + Math.round(-speed) + ' px/s';
-    el.hud.textContent = 'Camera: ' + cameraText + ' | Size: ' + viewScale.toFixed(2) + 'x | Dogs: ' + dogs.length + ' | Cats: ' + cats.length;
+    el.hud.textContent = 'Camera: ' + cameraText + ' | Size: ' + viewScale.toFixed(2) + 'x | Dogs: ' + dogs.length + ' | Cats: ' + cats.length + ' | Big cats: ' + bigCats.length;
     el.hud.classList.add('show');
     if (hudTimer) clearTimeout(hudTimer);
     hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, 2400);
@@ -621,6 +624,14 @@
   var CAT_SPRITE_VERSION = 4;
   var CAT_POSE_FPS = [3.4, 9, 5.5, 7.5, 15];
   var catSpriteCache = {};
+  var BIG_CAT_BREEDS = [
+    { name: 'lion', size: 0.56 },
+    { name: 'tiger', size: 0.52 },
+    { name: 'white-tiger', size: 0.52 }
+  ];
+  var BIG_CAT_SPRITE_VERSION = 1;
+  var BIG_CAT_POSE_FPS = [3.0, 8, 6.5, 14.5, 5.5];
+  var bigCatSpriteCache = {};
 
   function rand(min, max) {
     return min + Math.random() * (max - min);
@@ -652,6 +663,10 @@
 
   function catLimit() {
     return Math.max(2, Math.min(4, Math.round(W / 480)));
+  }
+
+  function bigCatLimit() {
+    return Math.max(2, Math.min(3, Math.round(W / 720)));
   }
 
   function createDog(opts) {
@@ -841,6 +856,7 @@
       dogs.push(d);
     }
     seedCats();
+    seedBigCats();
   }
 
   function createCat(opts) {
@@ -1004,6 +1020,171 @@
     }
   }
 
+  function createBigCat(opts) {
+    opts = opts || {};
+    var by = opts.by != null ? opts.by : rand(0.695, 0.752);
+    var b = {
+      id: nextBigCatId++,
+      isBigCat: true,
+      breedIndex: opts.breedIndex != null ? opts.breedIndex : randInt(0, BIG_CAT_BREEDS.length - 1),
+      x: opts.x != null ? opts.x : 0,
+      by: by,
+      dir: opts.dir || (Math.random() < 0.5 ? -1 : 1),
+      sizeVar: opts.sizeVar != null ? opts.sizeVar : rand(0.94, 1.06),
+      walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(18, 28),
+      prowlSpeed: opts.prowlSpeed != null ? opts.prowlSpeed : rand(9, 15),
+      runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(120, 170),
+      state: opts.state || 'walk',
+      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(1.4, 3.2),
+      animPhase: Math.random() * DOG_FRAME_COLS,
+      spriteRow: 0,
+      prevSpriteRow: -1,
+      prevSpriteFrame: 0,
+      poseBlend: 1,
+      leaving: false
+    };
+    b.spriteRow = bigCatPoseRow(b);
+    return b;
+  }
+
+  function chooseBigCatBehavior(b) {
+    var r = Math.random();
+    if (r < 0.34) {
+      b.state = 'walk';
+      b.stateTimer = rand(1.6, 3.8);
+      if (Math.random() < 0.15) b.dir *= -1;
+    } else if (r < 0.58) {
+      b.state = 'prowl';
+      b.stateTimer = rand(1.4, 3.0);
+      if (Math.random() < 0.15) b.dir *= -1;
+    } else if (r < 0.78) {
+      b.state = 'sit';
+      b.stateTimer = rand(1.8, 4.0);
+    } else if (r < 0.90) {
+      b.state = 'roar';
+      b.stateTimer = rand(0.9, 1.6);
+    } else {
+      b.state = 'run';
+      b.stateTimer = rand(0.9, 1.5);
+      if (Math.random() < 0.3) b.dir *= -1;
+    }
+  }
+
+  function updateBigCat(b, dt) {
+    var leftBound = camera.x - W * 0.08;
+    var rightBound = camera.x + W * 1.08;
+    var row = bigCatPoseRow(b);
+    if (b.spriteRow !== row) {
+      b.prevSpriteRow = b.spriteRow;
+      b.prevSpriteFrame = bigCatSpriteFrame(b, b.spriteRow);
+      b.spriteRow = row;
+      b.poseBlend = 0;
+    } else if (b.poseBlend < 1) {
+      b.poseBlend = Math.min(1, b.poseBlend + dt * 7);
+    }
+    if (b.leaving) {
+      b.x += b.dir * b.runSpeed * dt;
+      return;
+    }
+    if ((b.x < leftBound && b.dir < 0) || (b.x > rightBound && b.dir > 0)) b.dir *= -1;
+    b.stateTimer -= dt;
+    if (b.stateTimer <= 0) chooseBigCatBehavior(b);
+    if (b.state === 'walk') {
+      b.x += b.dir * b.walkSpeed * dt;
+    } else if (b.state === 'prowl') {
+      b.x += b.dir * b.prowlSpeed * dt;
+    } else if (b.state === 'run') {
+      b.x += b.dir * b.runSpeed * dt;
+      if (b.x < leftBound || b.x > rightBound) {
+        b.dir *= -1;
+        b.state = 'walk';
+        b.stateTimer = rand(1.2, 2.6);
+      }
+    }
+  }
+
+  function updateBigCats(dt) {
+    for (var i = bigCats.length - 1; i >= 0; i--) {
+      var b = bigCats[i];
+      updateBigCat(b, dt);
+      if (b.leaving) {
+        if (b.x < camera.x - 220 || b.x > camera.x + W + 220) bigCats.splice(i, 1);
+      } else if (b.x < camera.x - W * 2.4 || b.x > camera.x + W * 3.4) {
+        bigCats.splice(i, 1);
+      }
+    }
+  }
+
+  function settledVisibleBigCats() {
+    var count = 0;
+    for (var i = 0; i < bigCats.length; i++) {
+      var b = bigCats[i];
+      if (!b.leaving && b.x > camera.x - W * 0.04 && b.x < camera.x + W * 1.04) count++;
+    }
+    return count;
+  }
+
+  function manageBigCats() {
+    var visible = settledVisibleBigCats();
+    var limit = bigCatLimit();
+    if (visible > limit) {
+      var candidates = [];
+      for (var i = 0; i < bigCats.length; i++) {
+        var b = bigCats[i];
+        if (!b.leaving && b.x > camera.x - W * 0.04 && b.x < camera.x + W * 1.04) candidates.push(b);
+      }
+      var send = Math.min(1, visible - limit);
+      for (var n = 0; n < send && candidates.length; n++) {
+        var idx = Math.floor(Math.random() * candidates.length);
+        startLeaving(candidates[idx]);
+        candidates.splice(idx, 1);
+      }
+      return;
+    }
+    if (sceneElapsed - lastBigCatIncomingAt > 12 && visible < limit && Math.random() < 0.35) {
+      lastBigCatIncomingAt = sceneElapsed;
+      var fromLeft = Math.random() < 0.5;
+      var incoming = createBigCat({
+        x: fromLeft ? camera.x - 160 : camera.x + W + 160,
+        by: rand(0.695, 0.752),
+        dir: fromLeft ? 1 : -1,
+        state: 'walk',
+        stateTimer: rand(3.0, 5.0)
+      });
+      bigCats.push(incoming);
+    } else if (visible < 2 && sceneElapsed - lastBigCatIncomingAt > 5) {
+      lastBigCatIncomingAt = sceneElapsed;
+      var fromLeft2 = Math.random() < 0.5;
+      var rescue = createBigCat({
+        x: fromLeft2 ? camera.x - 150 : camera.x + W + 150,
+        by: rand(0.695, 0.752),
+        dir: fromLeft2 ? 1 : -1,
+        state: 'walk',
+        stateTimer: rand(3.0, 4.5)
+      });
+      bigCats.push(rescue);
+    }
+  }
+
+  function seedBigCats() {
+    bigCats = [];
+    lastBigCatIncomingAt = sceneElapsed;
+    var initialBigCats = Math.max(2, Math.min(3, Math.round(W / 720)));
+    var breedOrder = [0, 1, 2];
+    var stateOrder = ['sit', 'walk', 'prowl'];
+    var spread = initialBigCats >= 3 ? [0.18, 0.50, 0.82] : [0.30, 0.70];
+    for (var i = 0; i < initialBigCats; i++) {
+      var b = createBigCat({
+        breedIndex: breedOrder[i % breedOrder.length],
+        x: camera.x + W * (spread[i] + rand(-0.04, 0.04)),
+        by: rand(0.695, 0.752),
+        state: stateOrder[i % stateOrder.length],
+        stateTimer: rand(1.5, 3.5)
+      });
+      bigCats.push(b);
+    }
+  }
+
   function makeStars() {
     stars = [];
     for (var i = 0; i < 90; i++) {
@@ -1143,10 +1324,12 @@
     camera.x += currentCameraSpeed() * dt;
     updateDogs(dt);
     updateCats(dt);
+    updateBigCats(dt);
     if (sceneElapsed - lastFlockCheck >= 1.4) {
       lastFlockCheck = sceneElapsed;
       manageDogs();
       manageCats();
+      manageBigCats();
     }
   }
 
@@ -1187,6 +1370,22 @@
     for (var i = 0; i < CAT_BREEDS.length; i++) preloadCatSprite(i);
   }
 
+  function preloadBigCatSprite(breedIndex) {
+    var idx = Math.max(0, Math.min(BIG_CAT_BREEDS.length - 1, breedIndex | 0));
+    if (bigCatSpriteCache[idx]) return bigCatSpriteCache[idx];
+    var breed = BIG_CAT_BREEDS[idx];
+    var entry = { img: new Image(), loaded: false, failed: false };
+    entry.img.onload = function () { entry.loaded = true; };
+    entry.img.onerror = function () { entry.failed = true; };
+    entry.img.src = 'media/bigcat-' + breed.name + '.png?v=' + BIG_CAT_SPRITE_VERSION;
+    bigCatSpriteCache[idx] = entry;
+    return entry;
+  }
+
+  function preloadBigCatSprites() {
+    for (var i = 0; i < BIG_CAT_BREEDS.length; i++) preloadBigCatSprite(i);
+  }
+
   function dogPoseRow(d) {
     if (d.leaving || d.state === 'zoom' || d.state === 'leave') return 4;
     if (d.state === 'walk') return 1;
@@ -1213,6 +1412,21 @@
   function catSpriteFrame(c, row) {
     var fps = CAT_POSE_FPS[row] || 6;
     var f = Math.floor(sceneElapsed * fps + c.animPhase) % DOG_FRAME_COLS;
+    if (f < 0) f += DOG_FRAME_COLS;
+    return f;
+  }
+
+  function bigCatPoseRow(b) {
+    if (b.leaving || b.state === 'run' || b.state === 'leave') return 3;
+    if (b.state === 'walk') return 1;
+    if (b.state === 'roar') return 2;
+    if (b.state === 'prowl') return 4;
+    return 0;
+  }
+
+  function bigCatSpriteFrame(b, row) {
+    var fps = BIG_CAT_POSE_FPS[row] || 6;
+    var f = Math.floor(sceneElapsed * fps + b.animPhase) % DOG_FRAME_COLS;
     if (f < 0) f += DOG_FRAME_COLS;
     return f;
   }
@@ -1286,6 +1500,35 @@
       drawDogSpriteFrame(sprite, c.spriteRow, curFrame, k, sx, groundY, c.dir, c.poseBlend);
     } else {
       drawDogSpriteFrame(sprite, c.spriteRow, curFrame, k, sx, groundY, c.dir, 1);
+    }
+  }
+
+  function drawBigCat(b, sx, groundY) {
+    var breed = BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
+    var sprite = preloadBigCatSprite(b.breedIndex);
+    if (!sprite || !sprite.loaded) return;
+    var light = sceneLight();
+    var unit = H * 0.135 * dogGroundScale(b.by) * b.sizeVar * viewScale;
+    var k = unit / (DOG_FRAME_UNIT * breed.size);
+    var bigSize = unit / breed.size;
+    var row = b.spriteRow;
+    var widthFactor = row === 0 ? 0.26 : (row === 4 ? 0.30 : 0.31);
+    if (PIXEL_ART_STYLE) {
+      drawPixelDogShadow(sx, groundY, bigSize * widthFactor, light);
+    } else {
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.16 + 0.14 * light).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(sx, groundY + bigSize * 0.02, bigSize * widthFactor, bigSize * 0.06, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    var curFrame = bigCatSpriteFrame(b, b.spriteRow);
+    if (b.prevSpriteRow >= 0 && b.poseBlend < 1) {
+      drawDogSpriteFrame(sprite, b.prevSpriteRow, b.prevSpriteFrame, k, sx, groundY, b.dir, 1 - b.poseBlend);
+      drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, b.poseBlend);
+    } else {
+      drawDogSpriteFrame(sprite, b.spriteRow, curFrame, k, sx, groundY, b.dir, 1);
     }
   }
 
@@ -1680,12 +1923,16 @@
     for (var cc = 0; cc < cats.length; cc++) {
       drawables.push({ by: cats[cc].by, item: cats[cc] });
     }
+    for (var bc = 0; bc < bigCats.length; bc++) {
+      drawables.push({ by: bigCats[bc].by, item: bigCats[bc] });
+    }
     drawables.sort(function (a, b) { return a.by - b.by || a.item.id - b.item.id; });
     for (var di = 0; di < drawables.length; di++) {
       var item = drawables[di].item;
       var itemSx = item.x - camera.x;
-      if (itemSx < -360 || itemSx > W + 360) continue;
-      if (item.isCat) drawCat(item, itemSx, H * item.by);
+      if (itemSx < -480 || itemSx > W + 480) continue;
+      if (item.isBigCat) drawBigCat(item, itemSx, H * item.by);
+      else if (item.isCat) drawCat(item, itemSx, H * item.by);
       else drawDog(item, itemSx, H * item.by);
     }
 
@@ -1735,11 +1982,27 @@
         else stats.cats.sitting++;
         if (c.x > camera.x && c.x < camera.x + W) stats.cats.onScreen++;
       }
+      stats.bigCatsTotal = bigCats.length;
+      stats.bigCats = { total: bigCats.length, onScreen: 0, leaving: 0, walking: 0, prowling: 0, roaring: 0, running: 0, sitting: 0, breeds: {}, depth: [] };
+      for (var k = 0; k < bigCats.length; k++) {
+        var b = bigCats[k];
+        var bbreed = BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
+        stats.bigCats.breeds[bbreed.name] = (stats.bigCats.breeds[bbreed.name] || 0) + 1;
+        stats.bigCats.depth.push(Math.round(b.by * 1000) / 1000);
+        if (b.leaving) stats.bigCats.leaving++;
+        else if (b.state === 'walk') stats.bigCats.walking++;
+        else if (b.state === 'prowl') stats.bigCats.prowling++;
+        else if (b.state === 'roar') stats.bigCats.roaring++;
+        else if (b.state === 'run') stats.bigCats.running++;
+        else stats.bigCats.sitting++;
+        if (b.x > camera.x && b.x < camera.x + W) stats.bigCats.onScreen++;
+      }
       return stats;
     };
   }
   preloadDogSprites();
   preloadCatSprites();
+  preloadBigCatSprites();
   resizeScene();
   window.addEventListener('resize', resizeScene);
   lastSceneTime = performance.now();
@@ -2059,9 +2322,12 @@
     nextDogId = 1;
     cats = [];
     nextCatId = 1;
+    bigCats = [];
+    nextBigCatId = 1;
     lastFlockCheck = 0;
     lastIncomingAt = -10;
     lastCatIncomingAt = -10;
+    lastBigCatIncomingAt = -10;
     sceneElapsed = 0;
     if (W > 0 && H > 0) seedScene();
     sendDeviceAck('reset', '');

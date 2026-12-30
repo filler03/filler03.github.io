@@ -224,10 +224,12 @@ is initial factor × height multiplier.
   `public/screensavers/christmas/index.html` and
   `public/screensavers/christmas-preview/index.html` currently serve the
   pixel-art pets variant instead of the winter tree scene. It draws a pixel-art
-  meadow with 12 dog breeds and 8 cat breeds (2× resolution sprite sheets added
-  to `media/`) that walk, sniff/bark/groom/meow, pounce, and arrive/leave when
-  crowded (up to 7 dogs and 4 cats). Content messages (`headline`/`subtext`),
-  reminders, and SSE/admin APIs are retained. The `#birthdayPreview`
+  meadow with 12 dog breeds, 8 cat breeds, and 3 big cats (lion, tiger, white
+  tiger) from 2× resolution sprite sheets in `media/` (dogs: idle/walk/sniff/
+  bark/zoom; cats: sit/walk/groom/meow/pounce; big cats: sit/walk/roar/run/
+  prowl). Up to 7 dogs, 4 cats, and 3 big cats; the big cats spawn at a
+  further-back depth and render larger than the foreground pets. Content
+  messages (`headline`/`subtext`), reminders, and SSE/admin APIs are retained. The `#birthdayPreview`
   decorative-letter overlay engine is also retained, but its `lines` array is
   currently empty, so no celebration message is displayed; add future messages
   as `{ className, words: [...] }` entries in that array in **both** the live
