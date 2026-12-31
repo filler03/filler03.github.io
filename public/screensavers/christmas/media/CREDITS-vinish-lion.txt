@@ -1,0 +1,12 @@
+Source: https://vinish.dev/free-3d-models/wildlife (Lion GLB: https://models.vinish.dev/wildlife/lion.glb)
+Rendered: 2026-12-31 for the screensaver preview test scene
+
+Credit (CC BY 4.0 - required):
+"Lion" by vinish.dev (https://vinish.dev/free-3d-models/wildlife), CC BY 4.0
+
+License: Creative Commons Attribution 4.0 - https://creativecommons.org/licenses/by/4.0/
+Modifications: the 3D GLB (Idle, Walk and Run clips) was rendered from its left side into a
+6-row sprite sheet (media/bigcat-vinish-lion.png): 12x6 cells of 432x272 px, ground line y=260.
+Rows: 0 idle (12), 1 walk (8), 2 trot (walk frames played faster; no separate 3D clip),
+3 run (8), 4 sit/lie (idle frames; no lie clip in the source), 5 roar (idle base with a
+synthetic head-lift loop; no jaw/roar clip in the source).

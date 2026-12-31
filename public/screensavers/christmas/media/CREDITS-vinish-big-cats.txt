@@ -1,0 +1,13 @@
+Source: https://vinish.dev/free-2d-game-assets/big-cats
+Downloaded: 2026-12-30 for local review / integration
+
+Credit (CC BY 4.0 - required):
+"Tiger" and "White Tiger" by vinish.dev (https://vinish.dev/free-2d-game-assets), CC BY 4.0
+
+License: Creative Commons Attribution 4.0 - https://creativecommons.org/licenses/by/4.0/
+If modified, note the modification after the credit (e.g. "cropped, rescaled").
+Included: tiger and white-tiger PNG sheets, JSON frame maps, Godot .tres, and 6 per-animation strip PNGs each.
+
+Sheet layout (verified from JSON): 5184 x 1152 px, 432 x 192 px cells, 12 columns x 6 rows, 58 frames.
+Animations: idle (12), walk (8), trot (8), run (8), sit (12), roar (10), faces right.
+No lion and no lying clip in this pack.

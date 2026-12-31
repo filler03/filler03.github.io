@@ -315,6 +315,78 @@
     50% { transform: translate3d(-0.012em, 0.025em, 0) rotate(var(--r2, -2deg)); }
     75% { transform: translate3d(0.014em, -0.03em, 0) rotate(var(--r1, 3deg)); }
   }
+
+  #newyearPreview {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9vmin 3vmin;
+    box-sizing: border-box;
+    pointer-events: none;
+    text-align: center;
+    overflow: hidden;
+    font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    font-size: clamp(15px, 3.4vw, 66px);
+    perspective: 1000px;
+    perspective-origin: 50% 45%;
+  }
+  .newyear-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    width: 100%;
+    white-space: nowrap;
+    transform-style: preserve-3d;
+  }
+  .newyear-word {
+    display: inline-flex;
+    align-items: baseline;
+    transform-style: preserve-3d;
+  }
+  .newyear-word + .newyear-word { margin-left: 0.7em; }
+  .newyear-letter {
+    display: inline-block;
+    color: hsl(var(--hue, 48) 94% 64%);
+    opacity: 0.5;
+    transform-origin: 50% 60%;
+    transform-style: preserve-3d;
+    animation: newyearFlow var(--dur, 9s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+    will-change: transform;
+    text-shadow:
+      0.012em 0.012em 0 hsl(var(--hue, 48) 84% 42%),
+      0.024em 0.024em 0 hsl(var(--hue, 48) 82% 38%),
+      0.036em 0.036em 0 hsl(var(--hue, 48) 80% 34%),
+      0.048em 0.048em 0 hsl(var(--hue, 48) 78% 31%),
+      0.060em 0.060em 0 hsl(var(--hue, 48) 76% 28%),
+      0.072em 0.072em 0 hsl(var(--hue, 48) 74% 25%),
+      0.084em 0.084em 0 hsl(var(--hue, 48) 72% 22%),
+      0.096em 0.096em 0 hsl(var(--hue, 48) 70% 19%),
+      0.130em 0.150em 0.220em rgba(0, 0, 0, 0.60);
+  }
+  @keyframes newyearFlow {
+    0%, 100% {
+      transform: translate3d(0, 0.10em, -16px) rotateX(6deg) rotateY(var(--r0, 0deg)) rotateZ(var(--r0, 0deg));
+    }
+    20% {
+      transform: translate3d(0, -0.04em, 10px) rotateX(-4deg) rotateY(calc(var(--r0, 0deg) + 12deg)) rotateZ(calc(var(--r0, 0deg) + 2deg));
+    }
+    40% {
+      transform: translate3d(0, -0.14em, 24px) rotateX(-7deg) rotateY(calc(var(--r0, 0deg) + 4deg)) rotateZ(var(--r0, 0deg));
+    }
+    60% {
+      transform: translate3d(0, -0.05em, 8px) rotateX(-2deg) rotateY(calc(var(--r0, 0deg) - 10deg)) rotateZ(calc(var(--r0, 0deg) - 2deg));
+    }
+    80% {
+      transform: translate3d(0, 0.04em, -10px) rotateX(3deg) rotateY(calc(var(--r0, 0deg) - 4deg)) rotateZ(var(--r0, 0deg));
+    }
+  }
 </style>
 </head>
 <body data-mode="ambient">
@@ -347,6 +419,7 @@
   <div id="hud" aria-hidden="true"></div>
 </div>
 <div id="birthdayPreview" aria-hidden="true"></div>
+<div id="newyearPreview" role="img" aria-label="HAPPY NEWYEARS EVE"></div>
 <script>
 (function () {
   'use strict';
@@ -622,7 +695,7 @@
   var DOG_FRAME_GROUND = 264;
   var DOG_FRAME_UNIT = 208;
   var DOG_SPRITE_VERSION = 3;
-  var PIXEL_ART_STYLE = true;
+  var PIXEL_ART_STYLE = false;
   var DOG_POSE_FPS = [4.2, 10, 7.5, 11, 16];
   var DOG_VINISH_SHEET = { cols: 12, frameW: 352, frameH: 272, cx: 176, ground: 260 };
   var DOG_VINISH_SPRITE_VERSION = 1;
@@ -641,13 +714,15 @@
   var catSpriteCache = {};
   var BIG_CAT_BREEDS = [
     { name: 'tiger', size: 0.52, sheet: 'vinish', sprite: 'media/bigcat-vinish-tiger.png' },
-    { name: 'white-tiger', size: 0.52, sheet: 'vinish', sprite: 'media/bigcat-vinish-white-tiger.png' }
+    { name: 'white-tiger', size: 0.52, sheet: 'vinish', sprite: 'media/bigcat-vinish-white-tiger.png' },
+    { name: 'lion', size: 0.62, sheet: 'lion', sprite: 'media/bigcat-vinish-lion.png' }
   ];
   var BIG_CAT_SPRITE_VERSION = 7;
   var BIG_CAT_VINISH_SPRITE_VERSION = 1;
   var BIG_CAT_SHEETS = {
     pixel: { cols: 8, frameW: DOG_FRAME_W, frameH: DOG_FRAME_H, cx: DOG_FRAME_CX, ground: DOG_FRAME_GROUND, smooth: false },
-    vinish: { cols: 12, frameW: 432, frameH: 192, cx: 216, ground: 180, smooth: true }
+    vinish: { cols: 12, frameW: 432, frameH: 192, cx: 216, ground: 180, smooth: true },
+    lion: { cols: 12, frameW: 432, frameH: 272, cx: 216, ground: 260, smooth: true }
   };
   var BIG_CAT_CLIPS = {
     walk: { startRow: 0, frames: 16, loop: true, fps: 16 },
@@ -660,6 +735,15 @@
     lie_stand: { startRow: 11, frames: 16, loop: false, fps: 18 }
   };
   var BIG_CAT_VINISH_CLIPS = {
+    idle: { startRow: 0, frames: 12, loop: true, fps: 6 },
+    walk: { startRow: 1, frames: 8, loop: true, fps: 8 },
+    trot: { startRow: 2, frames: 8, loop: true, fps: 12 },
+    run: { startRow: 3, frames: 8, loop: true, fps: 14 },
+    sit: { startRow: 4, frames: 12, loop: true, fps: 6 },
+    lie: { startRow: 4, frames: 12, loop: true, fps: 6 },
+    roar: { startRow: 5, frames: 10, loop: true, fps: 10 }
+  };
+  var BIG_CAT_LION_CLIPS = {
     idle: { startRow: 0, frames: 12, loop: true, fps: 6 },
     walk: { startRow: 1, frames: 8, loop: true, fps: 8 },
     trot: { startRow: 2, frames: 8, loop: true, fps: 12 },
@@ -1083,7 +1167,8 @@
   }
 
   function bigCatSheetName(b) {
-    return bigCatBreed(b).sheet === 'vinish' ? 'vinish' : 'pixel';
+    var sheet = bigCatBreed(b).sheet;
+    return sheet && BIG_CAT_SHEETS[sheet] ? sheet : 'pixel';
   }
 
   function bigCatSheetConfig(sheet) {
@@ -1092,6 +1177,7 @@
 
   function bigCatClip(name, sheet) {
     if (sheet === 'vinish') return BIG_CAT_VINISH_CLIPS[name] || BIG_CAT_VINISH_CLIPS.sit;
+    if (sheet === 'lion') return BIG_CAT_LION_CLIPS[name] || BIG_CAT_LION_CLIPS.sit;
     return BIG_CAT_CLIPS[name] || BIG_CAT_CLIPS.sit;
   }
 
@@ -1156,7 +1242,7 @@
       return;
     }
     beginBigCatFade(b);
-    if (bigCatSheetName(b) === 'vinish') {
+    if (bigCatSheetName(b) !== 'pixel') {
       b.trans = null;
       b.pose = target;
       b.state = target;
@@ -1325,8 +1411,8 @@
     bigCats = [];
     lastBigCatIncomingAt = sceneElapsed;
     var initialBigCats = Math.max(3, Math.min(4, Math.round(W / 480)));
-    var breedOrder = [0, 1, 0, 1];
-    var stateOrder = ['lie', 'walk', 'lie', 'walk'];
+    var breedOrder = [2, 0, 1, 2];
+    var stateOrder = ['walk', 'walk', 'lie', 'walk'];
     var spread = initialBigCats >= 4 ? [0.12, 0.37, 0.63, 0.88] : [0.18, 0.50, 0.82];
     for (var i = 0; i < initialBigCats; i++) {
       var b = createBigCat({
@@ -2142,10 +2228,10 @@
     document.body.appendChild(previewBadge);
     var previewCredit = document.createElement('a');
     previewCredit.className = 'preview-credit';
-    previewCredit.href = 'https://vinish.dev/free-2d-game-assets';
+    previewCredit.href = 'https://vinish.dev/';
     previewCredit.target = '_blank';
     previewCredit.rel = 'noopener noreferrer';
-    previewCredit.textContent = 'Dogs, Tigers and White Tigers by vinish.dev (https://vinish.dev/free-2d-game-assets), CC BY 4.0';
+    previewCredit.textContent = 'Dogs, Lions, Tigers and White Tigers by vinish.dev (https://vinish.dev), CC BY 4.0';
     document.body.appendChild(previewCredit);
     window.tvScreensaverDebug = function () {
       var stats = { total: dogs.length, onScreen: 0, leaving: 0, walking: 0, trotting: 0, zooming: 0, sitting: 0, barking: 0, idle: 0, scale: viewScale, breeds: {} };
@@ -2627,6 +2713,37 @@
     });
     root.appendChild(line);
   });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var root = document.getElementById('newyearPreview');
+  if (!root) return;
+  var words = ['HAPPY', 'NEWYEARS', 'EVE'];
+  var hues = [354, 28, 48, 130, 168, 198, 224, 268, 304];
+  var idx = 0;
+  var line = document.createElement('div');
+  line.className = 'newyear-line';
+  words.forEach(function (word) {
+    var wordEl = document.createElement('span');
+    wordEl.className = 'newyear-word';
+    Array.from(word).forEach(function (ch) {
+      var letter = document.createElement('span');
+      letter.className = 'newyear-letter';
+      letter.textContent = ch;
+      var hue = hues[idx % hues.length];
+      letter.style.setProperty('--hue', String(hue));
+      letter.style.setProperty('--r0', (((idx % 5) - 2) * 0.9).toFixed(2) + 'deg');
+      letter.style.setProperty('--dur', (8.4 + ((idx * 7) % 9) * 0.16).toFixed(2) + 's');
+      letter.style.setProperty('--delay', (-(idx * 0.42)).toFixed(2) + 's');
+      wordEl.appendChild(letter);
+      idx++;
+    });
+    line.appendChild(wordEl);
+  });
+  root.appendChild(line);
 })();
 </script>
 </body>

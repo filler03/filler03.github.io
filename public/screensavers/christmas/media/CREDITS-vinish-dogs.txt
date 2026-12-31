@@ -1,0 +1,11 @@
+Source: https://vinish.dev/free-2d-game-assets/dogs
+Downloaded: 2026-12-31 for local evaluation / preview integration
+
+Credit (CC BY 4.0 - required):
+Dogs (Golden Retriever, German Shepherd, Siberian Husky, Dalmatian, Beagle, Corgi, Dachshund, Pug) by vinish.dev (https://vinish.dev/free-2d-game-assets), CC BY 4.0
+
+License: Creative Commons Attribution 4.0 - https://creativecommons.org/licenses/by/4.0/
+If modified, note the modification after the credit (e.g. "cropped, rescaled").
+Included: 8 dog PNG sheets used in christmas-preview.
+Sheet layout (from pack metadata): 4224 x 1632 px, 352 x 272 px cells, 12 columns x 6 rows.
+Animations by row: idle (12), walk (8), trot (8), run (8), sit (12), bark (10), faces right, ground line y=260.
