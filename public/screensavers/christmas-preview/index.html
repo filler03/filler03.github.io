@@ -463,7 +463,9 @@
     maxScrollSpeed: 140,
     scaleChangeSensitivity: 0.15,
     minScale: 0.65,
-    maxScale: 1.65
+    maxScale: 1.65,
+    minAnimals: 2,
+    maxAnimals: 4
   };
   var viewScale = 1.0;
   var dogs = [];
@@ -785,8 +787,48 @@
     return 0.68 + clamp((by - 0.74) / 0.21, 0, 1) * 0.42;
   }
 
+  function animalCount() {
+    return dogs.length + cats.length + bigCats.length;
+  }
+
+  function reconcileAnimalRange() {
+    function trim(list, limit) {
+      var active = [];
+      for (var i = 0; i < list.length; i++) if (!list[i].leaving) active.push(list[i]);
+      while (active.length > limit) {
+        var idx = Math.floor(Math.random() * active.length);
+        startLeaving(active[idx]);
+        active.splice(idx, 1);
+      }
+    }
+    trim(dogs, dogLimit());
+    trim(cats, catLimit());
+    trim(bigCats, bigCatLimit());
+    var activeAll = [];
+    for (var d = 0; d < dogs.length; d++) if (!dogs[d].leaving) activeAll.push(dogs[d]);
+    for (var c = 0; c < cats.length; c++) if (!cats[c].leaving) activeAll.push(cats[c]);
+    for (var b = 0; b < bigCats.length; b++) if (!bigCats[b].leaving) activeAll.push(bigCats[b]);
+    while (activeAll.length > maxAnimalCount()) {
+      var ai = Math.floor(Math.random() * activeAll.length);
+      startLeaving(activeAll[ai]);
+      activeAll.splice(ai, 1);
+    }
+  }
+
+  function maxAnimalCount() {
+    var n = Math.round(Number(config.maxAnimals));
+    if (!isFinite(n)) n = 4;
+    return Math.max(1, Math.min(20, n));
+  }
+
+  function minAnimalCount() {
+    var n = Math.round(Number(config.minAnimals));
+    if (!isFinite(n)) n = 2;
+    return Math.max(0, Math.min(maxAnimalCount(), n));
+  }
+
   function dogLimit() {
-    return Math.max(8, Math.min(10, Math.round(W / 210)));
+    return Math.max(0, maxAnimalCount() - bigCatLimit());
   }
 
   function catLimit() {
@@ -794,7 +836,9 @@
   }
 
   function bigCatLimit() {
-    return Math.max(3, Math.min(4, Math.round(W / 480)));
+    var max = maxAnimalCount();
+    if (max <= 1) return 0;
+    return Math.min(2, Math.max(1, Math.floor(max / 2)));
   }
 
   function createDog(opts) {
@@ -950,6 +994,9 @@
   function manageDogs() {
     var visible = settledVisibleDogs();
     var limit = dogLimit();
+    var total = animalCount();
+    var maxA = maxAnimalCount();
+    var minA = minAnimalCount();
     if (visible > limit) {
       var candidates = [];
       for (var i = 0; i < dogs.length; i++) {
@@ -964,7 +1011,7 @@
       }
       return;
     }
-    if (sceneElapsed - lastIncomingAt > 7 && visible <= limit && Math.random() < 0.55) {
+    if (sceneElapsed - lastIncomingAt > 7 && visible < limit && total < maxA && (Math.random() < 0.55 || total < minA)) {
       lastIncomingAt = sceneElapsed;
       var fromLeft = Math.random() < 0.5;
       var incoming = createDog({
@@ -976,7 +1023,7 @@
       });
       incoming.walkSpeed = rand(24, 36);
       dogs.push(incoming);
-    } else if (visible < 2 && sceneElapsed - lastIncomingAt > 3) {
+    } else if (visible < limit && total < maxA && (visible < 2 || total < minA) && sceneElapsed - lastIncomingAt > 3) {
       lastIncomingAt = sceneElapsed;
       var fromLeft2 = Math.random() < 0.5;
       var rescue = createDog({
@@ -995,11 +1042,24 @@
     dogs = [];
     lastFlockCheck = sceneElapsed;
     lastIncomingAt = sceneElapsed;
-    var initialStates = ['walk', 'idle', 'walk', 'sit', 'walk', 'bark', 'trot', 'walk'];
-    for (var i = 0; i < DOG_BREEDS.length; i++) {
-      var t = clamp((i + 0.75 + rand(-0.12, 0.12)) / DOG_BREEDS.length, 0.04, 0.96);
+    var initialStates = ['walk', 'idle', 'walk', 'sit'];
+    var breedPool = [];
+    for (var b = 0; b < DOG_BREEDS.length; b++) breedPool.push(b);
+    for (var b = breedPool.length - 1; b > 0; b--) {
+      var j = Math.floor(Math.random() * (b + 1));
+      var tmp = breedPool[b];
+      breedPool[b] = breedPool[j];
+      breedPool[j] = tmp;
+    }
+    var minA = minAnimalCount();
+    var maxA = maxAnimalCount();
+    var seedTotal = Math.min(maxA, randInt(minA, maxA));
+    var seedCount = Math.min(dogLimit(), breedPool.length, seedTotal);
+    var seedBigCatCount = Math.min(bigCatLimit(), Math.max(0, seedTotal - seedCount));
+    for (var i = 0; i < seedCount; i++) {
+      var t = clamp((i + 0.75 + rand(-0.12, 0.12)) / Math.max(1, seedCount), 0.04, 0.96);
       var d = createDog({
-        breedIndex: i,
+        breedIndex: breedPool[i],
         x: camera.x + W * (0.06 + 0.88 * t),
         by: rand(0.775, 0.93),
         dir: i % 2 === 0 ? 1 : -1,
@@ -1009,7 +1069,7 @@
       dogs.push(d);
     }
     seedCats();
-    seedBigCats();
+    seedBigCats(seedBigCatCount);
   }
 
   function createCat(opts) {
@@ -1368,6 +1428,9 @@
   function manageBigCats() {
     var visible = settledVisibleBigCats();
     var limit = bigCatLimit();
+    var total = animalCount();
+    var maxA = maxAnimalCount();
+    var minA = minAnimalCount();
     if (visible > limit) {
       var candidates = [];
       for (var i = 0; i < bigCats.length; i++) {
@@ -1382,7 +1445,7 @@
       }
       return;
     }
-    if (sceneElapsed - lastBigCatIncomingAt > 12 && visible < limit && Math.random() < 0.35) {
+    if (sceneElapsed - lastBigCatIncomingAt > 12 && visible < limit && total < maxA && (Math.random() < 0.35 || total < minA)) {
       lastBigCatIncomingAt = sceneElapsed;
       var fromLeft = Math.random() < 0.5;
       var incoming = createBigCat({
@@ -1393,7 +1456,7 @@
         stateTimer: rand(3.0, 5.0)
       });
       bigCats.push(incoming);
-    } else if (visible < 2 && sceneElapsed - lastBigCatIncomingAt > 5) {
+    } else if (visible < limit && total < maxA && (visible < 2 || total < minA) && sceneElapsed - lastBigCatIncomingAt > 5) {
       lastBigCatIncomingAt = sceneElapsed;
       var fromLeft2 = Math.random() < 0.5;
       var rescue = createBigCat({
@@ -1407,13 +1470,13 @@
     }
   }
 
-  function seedBigCats() {
+  function seedBigCats(count) {
     bigCats = [];
     lastBigCatIncomingAt = sceneElapsed;
-    var initialBigCats = Math.max(3, Math.min(4, Math.round(W / 480)));
+    var initialBigCats = count != null ? Math.max(0, Math.min(bigCatLimit(), count)) : bigCatLimit();
     var breedOrder = [2, 0, 1, 2];
     var stateOrder = ['walk', 'walk', 'lie', 'walk'];
-    var spread = initialBigCats >= 4 ? [0.12, 0.37, 0.63, 0.88] : [0.18, 0.50, 0.82];
+    var spread = initialBigCats >= 4 ? [0.12, 0.37, 0.63, 0.88] : (initialBigCats === 3 ? [0.18, 0.50, 0.82] : (initialBigCats === 2 ? [0.26, 0.74] : [0.5]));
     for (var i = 0; i < initialBigCats; i++) {
       var b = createBigCat({
         breedIndex: breedOrder[i % breedOrder.length],
@@ -2587,16 +2650,28 @@
   }
 
   function applyConfigFromState(data) {
+    var prevMinAnimals = config.minAnimals;
+    var prevMaxAnimals = config.maxAnimals;
     configNumber(data, 'scrollSpeedSensitivity', 1, 200, false);
     configNumber(data, 'maxScrollSpeed', 10, 600, false);
     configNumber(data, 'scaleChangeSensitivity', 0.05, 1, false);
     configNumber(data, 'minScale', 0.2, 2, false);
     configNumber(data, 'maxScale', 0.3, 4, false);
+    configNumber(data, 'minAnimals', 0, 20, true);
+    configNumber(data, 'maxAnimals', 1, 20, true);
+    if (config.minAnimals > config.maxAnimals) config.minAnimals = config.maxAnimals;
     if (config.minScale > config.maxScale) {
       var lowScale = Math.min(config.minScale, config.maxScale);
       var highScale = Math.max(config.minScale, config.maxScale);
       config.minScale = lowScale;
       config.maxScale = highScale;
+    }
+    if (config.maxAnimals !== prevMaxAnimals || config.minAnimals !== prevMinAnimals) {
+      reconcileAnimalRange();
+      if (config.maxAnimals > prevMaxAnimals || config.minAnimals > prevMinAnimals) {
+        lastIncomingAt = -10;
+        lastBigCatIncomingAt = -10;
+      }
     }
     viewScale = Math.max(config.minScale, Math.min(config.maxScale, viewScale));
     camera.speed = Math.max(-config.maxScrollSpeed, Math.min(config.maxScrollSpeed, camera.speed));

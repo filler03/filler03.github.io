@@ -452,6 +452,15 @@
     padding: 1px 5px;
     border-radius: 5px;
   }
+
+  .history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 360px; overflow-y: auto; }
+  .history-item { border: 1px solid var(--panel-border); border-radius: 10px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); }
+  .history-item-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+  .history-message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; }
+  .history-subtext { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+  .history-previous { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.07); color: var(--muted); font-size: 12px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .history-cleared { color: var(--muted); font-style: italic; }
+  .history-empty { color: var(--muted); font-size: 13px; }
   @media (max-width: 760px) {
     .grid { grid-template-columns: 1fr; }
     .shell { padding-top: 20px; }
@@ -487,8 +496,8 @@
   <section class="card clients-card" aria-labelledby="clientsTitle">
     <div class="clients-head">
       <div>
-        <h2 class="clients-title" id="clientsTitle">Connected screens</h2>
-        <p class="help">Live and preview SSE connections, waiting for content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
+        <h2 class="clients-title" id="clientsTitle">Connected preview screens</h2>
+        <p class="help">Preview SSE connections from the preview screensaver, waiting for content, messages, settings, and reminders. Device count is unique IDs; connections counts open tabs.</p>
       </div>
       <div class="clients-actions">
         <span id="clientsSummary" class="clients-summary">Loading...</span>
@@ -527,6 +536,18 @@
     </div>
   </section>
 
+  <section class="card history-card" aria-labelledby="historyTitle">
+    <div class="message-head">
+      <div>
+        <h2 class="message-title" id="historyTitle">Message history</h2>
+        <p class="help">Most recent changes to the preview draft headline and detail line. All saved edits are kept in newest-first order.</p>
+      </div>
+      <div id="historyMeta" class="message-meta">Loading history...</div>
+    </div>
+    <ul id="historyList" class="history-list"></ul>
+    <p id="historyStatus" class="message-status" role="status" aria-live="polite"></p>
+  </section>
+
   <form id="settingsForm" novalidate>
     <div id="fields" class="grid"></div>
 
@@ -554,20 +575,10 @@
       help: 'How much each left/right press adds to or subtracts from the scroll speed.' },
     { key: 'maxScrollSpeed', label: 'Max scroll speed', unit: 'px/s', min: 10, max: 600, step: 5,
       help: 'Caps the scroll speed in either direction (actual CSS pixels per second).' },
-    { key: 'treeHeightChangeSensitivity', label: 'Tree height change sensitivity', unit: 'x per press', min: 0.05, max: 1, step: 0.05,
-      help: 'How much each up/down press changes the tree height multiplier.' },
-    { key: 'minTreeMultiplier', label: 'Min tree multiplier', unit: 'x', min: 0.05, max: 2, step: 0.05,
-      help: 'Lowest tree height multiplier the up/down controls can reach.' },
-    { key: 'maxTreeMultiplier', label: 'Max tree multiplier', unit: 'x', min: 0.1, max: 4, step: 0.05,
-      help: 'Highest tree height multiplier the up/down controls can reach.' },
-    { key: 'minTreeStartingSizeFactor', label: 'Min tree starting size factor', unit: 'of height', min: 0.05, max: 1, step: 0.01,
-      help: 'Smallest initial tree size value. Its full height is this value times the tree multiplier.' },
-    { key: 'maxTreeStartingSizeFactor', label: 'Max tree starting size factor', unit: 'of height', min: 0.05, max: 1, step: 0.01,
-      help: 'Largest initial tree size value. Its full height is this value times the tree multiplier.' },
-    { key: 'treeDensity', label: 'Tree density', unit: 'trees / area', min: 1, max: 12, step: 1,
-      help: 'Once this many trees are within ±8% of screen width, no new trees grow in that area.' },
-    { key: 'offscreenTreeMargin', label: 'Offscreen tree margin', unit: 'screen widths', min: 0, max: 2, step: 0.05,
-      help: 'How far past the screen edge a tree can go before it disappears.' },
+    { key: 'minAnimals', label: 'Min animals', unit: 'animals', min: 0, max: 20, step: 1,
+      help: 'Smallest total number of animals (dogs + big cats) kept in the scene.' },
+    { key: 'maxAnimals', label: 'Max animals', unit: 'animals', min: 1, max: 20, step: 1,
+      help: 'Largest total number of animals shown at once. Must be at least Min animals.' },
     { key: 'pollSeconds', label: 'Legacy poll frequency', unit: 'seconds', min: 5, max: 3600, step: 5,
       help: 'Only used by the old pre-SSE TV page. The current page gets live settings/content over SSE + heartbeat and loads fresh HTML when the screensaver restarts.' }
   ];
@@ -575,13 +586,8 @@
   var DEFAULTS = {
     scrollSpeedSensitivity: 30,
     maxScrollSpeed: 140,
-    treeHeightChangeSensitivity: 0.25,
-    minTreeMultiplier: 0.25,
-    maxTreeMultiplier: 1.5,
-    minTreeStartingSizeFactor: 0.12,
-    maxTreeStartingSizeFactor: 0.28,
-    treeDensity: 4,
-    offscreenTreeMargin: 0.45,
+    minAnimals: 2,
+    maxAnimals: 4,
     pollSeconds: 600
   };
 
@@ -604,6 +610,9 @@
   var messageStatusEl = document.getElementById('messageStatus');
   var messageSaveBtn = document.getElementById('messageSaveBtn');
   var messageClearBtn = document.getElementById('messageClearBtn');
+  var historyMetaEl = document.getElementById('historyMeta');
+  var historyListEl = document.getElementById('historyList');
+  var historyStatusEl = document.getElementById('historyStatus');
   var clientsSummaryEl = document.getElementById('clientsSummary');
   var clientsListEl = document.getElementById('clientsList');
   var clientsStatusEl = document.getElementById('clientsStatus');
@@ -844,6 +853,10 @@
       }
       payload[field.key] = n;
     }
+    if (payload.minAnimals > payload.maxAnimals) {
+      setStatus('Min animals cannot be greater than max animals.', 'error');
+      return;
+    }
     payload.resetLocalStorage = resetEl.checked;
     saving = true;
     saveBtn.disabled = true;
@@ -906,19 +919,21 @@
   }
 
   function renderClients(data) {
-    var clients = data && Array.isArray(data.clients) ? data.clients : [];
+    var allClients = data && Array.isArray(data.clients) ? data.clients : [];
+    var clients = allClients.filter(function (client) { return client.channel === 'preview'; });
     var channels = data && data.channels;
-    if (channels && typeof channels === 'object') {
-      clientsSummaryEl.textContent = channelSummary('Live', channels.live) + ' | ' + channelSummary('Preview', channels.preview);
+    if (channels && typeof channels === 'object' && channels.preview) {
+      clientsSummaryEl.textContent = channelSummary('Preview', channels.preview);
     } else {
-      var devices = Number(data && data.devices);
-      var connections = Number(data && data.connections);
-      var unidentified = Number(data && data.unidentifiedConnections);
-      if (!Number.isFinite(connections)) connections = clients.length;
-      if (!Number.isFinite(devices)) devices = 0;
-      if (!Number.isFinite(unidentified)) unidentified = 0;
+      var ids = {};
+      var unidentified = 0;
+      clients.forEach(function (client) {
+        if (client.deviceId) ids[client.deviceId] = true;
+        else unidentified++;
+      });
+      var devices = Object.keys(ids).length;
       clientsSummaryEl.textContent = devices + ' device' + (devices === 1 ? '' : 's') + ' · ' +
-        connections + ' SSE connection' + (connections === 1 ? '' : 's') +
+        clients.length + ' SSE connection' + (clients.length === 1 ? '' : 's') +
         (unidentified > 0 ? ' · ' + unidentified + ' unidentified' : '');
     }
 
@@ -926,7 +941,7 @@
     if (!clients.length) {
       var empty = document.createElement('li');
       empty.className = 'clients-empty';
-      empty.textContent = 'No screens are connected to SSE right now.';
+      empty.textContent = 'No preview screens are connected to SSE right now.';
       clientsListEl.appendChild(empty);
       return;
     }
@@ -1021,6 +1036,70 @@
     }
   }
 
+  function renderMessageHistory(data) {
+    while (historyListEl.firstChild) historyListEl.removeChild(historyListEl.firstChild);
+    var entries = data && Array.isArray(data.entries) ? data.entries : [];
+    var total = data && Number.isFinite(Number(data.total)) ? Number(data.total) : entries.length;
+    historyMetaEl.textContent = total ? total + ' saved change' + (total === 1 ? '' : 's') : 'No changes yet';
+    if (!entries.length) {
+      var empty = document.createElement('li');
+      empty.className = 'history-empty';
+      empty.textContent = 'No message changes have been saved yet.';
+      historyListEl.appendChild(empty);
+      return;
+    }
+    entries.forEach(function (entry) {
+      var item = document.createElement('li');
+      item.className = 'history-item';
+      var head = document.createElement('div');
+      head.className = 'history-item-head';
+      var time = document.createElement('span');
+      time.textContent = new Date(entry.createdAt).toLocaleString();
+      var source = document.createElement('span');
+      source.textContent = entry.source === 'admin' ? 'admin panel' : (entry.source === 'content-api' ? 'content API' : String(entry.source || 'update'));
+      head.appendChild(time);
+      head.appendChild(source);
+      item.appendChild(head);
+      var message = document.createElement('div');
+      message.className = 'history-message';
+      var headline = document.createElement('div');
+      headline.textContent = entry.headline || '(headline empty)';
+      if (!entry.headline) headline.className = 'history-cleared';
+      var subtext = document.createElement('div');
+      subtext.className = 'history-subtext';
+      subtext.textContent = entry.subtext || '(detail line empty)';
+      if (!entry.subtext) subtext.className += ' history-cleared';
+      message.appendChild(headline);
+      message.appendChild(subtext);
+      item.appendChild(message);
+      if (entry.previousHeadline !== entry.headline || entry.previousSubtext !== entry.subtext) {
+        var previous = document.createElement('div');
+        previous.className = 'history-previous';
+        var label = document.createElement('strong');
+        label.textContent = 'Previous: ';
+        var prevText = document.createElement('span');
+        prevText.textContent = (entry.previousHeadline || '(headline empty)') + ' / ' + (entry.previousSubtext || '(detail line empty)');
+        previous.appendChild(label);
+        previous.appendChild(prevText);
+        item.appendChild(previous);
+      }
+      historyListEl.appendChild(item);
+    });
+  }
+
+  async function loadMessageHistory() {
+    historyStatusEl.textContent = '';
+    historyStatusEl.className = 'message-status';
+    try {
+      var data = await api('api/admin/message-history' + modeQuery());
+      renderMessageHistory(data);
+    } catch (e) {
+      historyMetaEl.textContent = 'Unavailable';
+      historyStatusEl.textContent = 'Could not load message history: ' + e.message;
+      historyStatusEl.className = 'message-status error';
+    }
+  }
+
   async function submitMessage(headline, subtext, cleared) {
     if (messageSaving) return;
     messageSaving = true;
@@ -1035,6 +1114,7 @@
         body: JSON.stringify({ headline: headline, subtext: subtext })
       });
       applyMessageContent(data);
+      loadMessageHistory();
       showSseReport(data.sseDeliveries, 'message');
       var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
       var deliveryText = deliveries.length
@@ -1118,6 +1198,7 @@
     if ((dirty || messageDirty) && !window.confirm('Discard unsaved changes and reload values from the server?')) return;
     loadState();
     loadMessage();
+    loadMessageHistory();
     loadClients();
   });
   clientsRefreshBtn.addEventListener('click', loadClients);
@@ -1129,6 +1210,7 @@
   applyModeUi();
   loadState();
   loadMessage();
+  loadMessageHistory();
   loadClients();
   setInterval(function () {
     if (document.visibilityState !== 'hidden') loadClients();

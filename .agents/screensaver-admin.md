@@ -13,6 +13,9 @@ is a legacy-compatibility mirror for old loaded TV pages.
   the live headline/subtext (Update live / Clear message, broadcasts live content
   SSE), and Connected screens. Its toolbar links to Test Admin (`Test Admin`);
   it has **no publish/copy buttons and no version indicator**.
+- **Connected screens per panel:** Live Admin's Connected screens card lists
+  only live-channel SSE connections; Test Admin's lists only preview-channel
+  connections. `/api/clients` still returns both channels for API callers.
 - **Test admin URL:** `https://filler03.duckdns.org/screensaver-admin/test/` —
   separate preview-draft panel (linked from the main site) with settings
   (Reload / Reset to defaults / Save test settings), screen message card, and
@@ -28,19 +31,21 @@ is a legacy-compatibility mirror for old loaded TV pages.
   expose no publish/copy controls. After publishing to live, commit and push the
   resulting changes automatically (owner standing instruction).
   - **Publish test page to live (`POST /api/admin/publish-test`):** copies preview
-    `index.html` (+ preview `media/*` files) into live and publishes preview
-    **message/content** only (`headline`, `subtext`, `mode`, `itemSeconds`,
-    `items`, `objectDefinitions`): bumps live content revision, rewrites
-    `state.json`, and broadcasts live `content` SSE. It does **not** touch live
-    admin settings. Live TVs pick up new HTML on their next page load/screensaver
-    restart; active SSE screens get content immediately.
+    `index.html` (+ preview `media/*` files) into live and publishes the preview
+    publishable content fields (`mode`, `itemSeconds`, `items`,
+    `objectDefinitions`): bumps live content revision, rewrites `state.json`, and
+    broadcasts live `content` SSE. It **preserves the live-admin screen message**
+    (`headline`, `subtext`) and does **not** touch live admin settings
+    (`settings`, `resetLocalStorage`). Live TVs pick up new HTML on their next
+    page load/screensaver restart; active SSE screens get content immediately.
   - **Copy test settings to live (`POST /api/admin/copy-settings`):** copies
     preview admin settings only (tree scroll/height/density/margin/poll fields),
     updates live settings timestamp and settings revision, rewrites `state.json`,
     and broadcasts live `settings` SSE. It does not touch live HTML or
     message/content.
 - **Version comparison — Not in UI (API only):** `GET /api/admin/status` compares
-  settings, content/message, HTML bytes, and preview media files, returning
+  settings, publishable content (excluding live-admin `headline`/`subtext`), HTML
+  bytes, and preview media files, returning
   `status` (`in-sync`/`test-ahead`/`live-ahead`/`diverged`), changed parts, and
   directions (`test`/`live`/`mixed`/null). Direction uses settings/content update
   timestamps and file mtimes; data equality uses normalized settings/content
@@ -62,6 +67,14 @@ is a legacy-compatibility mirror for old loaded TV pages.
   static TV client: it is imported into SQLite on first boot, and rewritten on
   live settings/content saves (version preserved) but **not** on reminder or
   preview-draft changes.
+- **Message history:** SQLite table `message_history` records every live/preview
+  change to `headline` or `subtext` (previous + new values, `source`
+  `admin`/`content-api`, `created_at`). No-op content updates that leave the
+  message unchanged add no row. History is kept without a row cap (append-only;
+  no automatic pruning); the append is tiny and read only when the admin panel
+  loads or after a message save. The deploy bot polls this endpoint every 2s and
+  posts each new Live/Test edit to its `#deploy-bot` channel with the new
+  headline/detail-line content (see `deploy-bot-jf/lib/filler-notify.js`).
 - **Preview draft store:** separate `kv` keys `preview:settings`,
   `preview:content`, `preview:reset`, `preview:settingsRevision`; initialized once
   by cloning current live settings/content (preview content revision starts at 1).
@@ -92,7 +105,8 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `POST` | `/api/ephemeral` | Bearer content token | One-shot event (`{type:"ding"|"reload", channel?:"live"|"preview"}`, default live); broadcasts `event: ephemeral` with `{id,type,channel,sentAt}` only to active SSE connections on that channel and returns `{ok,event,sseDeliveries}`. `ding` plays the chime; `reload` makes each client fetch and load its page fresh (adds a cache-busting `_r` query and replaces the URL; falls back to `window.location.reload()`). **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected |
 | `POST` | `/api/admin/reload` | none (admin UI/API route; same trust as settings) | Send `type:"reload"` ephemeral event to one channel (`{channel:"live"|"preview"}`, default live). Returns `{ok,event,sseDeliveries}`; **no persistence/replay**. Used by the **Reload screens** button in both admin panels (Live Admin sends live, Test Admin sends preview) |
 | `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); `?mode=preview` edits draft only; live mirrors `state.json` and broadcasts `content` SSE; returns snapshot + `sseDeliveries` |
-| `POST` | `/api/admin/publish-test` | none (API-only; invoked by assistant/script) | Publish test page: copy preview HTML + preview `media/*` to live and preview **content/message** to live (bumps live content revision, writes `state.json`, broadcasts live `content` SSE); **does not copy settings**; returns `{ok,publishedAt,html,content,sseDeliveries}`. Add `?reload=1` to also broadcast a live `reload` ephemeral after publishing (default off) |
+| `GET` | `/api/admin/message-history` | none (API-only; also used by both admin panels) | Message edits for one scope (`?mode=preview` for preview, default live), newest first. No row cap; optional `limit=<n>` returns only the newest n (omit or `limit=all` for all): `{ok, scope, total, entries:[{id, scope, source, headline, subtext, previousHeadline, previousSubtext, createdAt}]}` |
+| `POST` | `/api/admin/publish-test` | none (API-only; invoked by assistant/script) | Publish test page: copy preview HTML + preview `media/*` to live and preview publishable content (`mode`, `itemSeconds`, `items`, `objectDefinitions`) to live (bumps live content revision, writes `state.json`, broadcasts live `content` SSE); preserves live-admin `headline`/`subtext` and **does not copy settings**; returns `{ok,publishedAt,html,content,sseDeliveries}`. Add `?reload=1` to also broadcast a live `reload` ephemeral after publishing (default off) |
 | `POST` | `/api/admin/copy-settings` | none (API-only; invoked by assistant/script) | Copy preview admin settings to live only: sets live settings + `settingsUpdatedAt`, bumps live `settingsRevision`, writes `state.json`, broadcasts live `settings` SSE; returns `{ok,settings,sseDeliveries}` |
 | `GET` | `/api/admin/status` | none (API-only) | Compare preview vs live: `status` = `in-sync`/`test-ahead`/`live-ahead`/`diverged`, `hasDifferences`, `hasUnpublishedChanges` (test-newer truthy), `changed:{settings,content,html,media,mediaFiles}`, `directions:{settings,content,html,media}` (`test`/`live`/`mixed`/null), plus preview/live revisions, settings/content update timestamps, and HTML hash/bytes/modifiedAt |
 | `GET` | `/api/preview/content` | none | Preview draft content snapshot (reminders empty) |
@@ -193,21 +207,16 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
 |---|---|---|---|
 | `scrollSpeedSensitivity` | `30` | 1–200 | Camera px/s added/subtracted per left/right press |
 | `maxScrollSpeed` | `140` | 10–600 | Actual CSS px/s cap on signed camera speed in either direction (no viewport scaling) |
-| `treeHeightChangeSensitivity` | `0.25` | 0.05–1 | Tree height multiplier change per up/down press |
-| `minTreeMultiplier` | `0.25` | 0.05–2 | Minimum tree height multiplier (must be ≤ max) |
-| `maxTreeMultiplier` | `1.5` | 0.1–4 | Maximum tree height multiplier |
-| `minTreeStartingSizeFactor` | `0.12` | 0.05–1 | Smallest per-tree initial size factor; full height = factor × multiplier |
-| `maxTreeStartingSizeFactor` | `0.28` | 0.05–1 | Largest per-tree initial size factor |
-| `treeDensity` | `4` | 1–12 | Max trees allowed within ±8% of screen width before new trees are rejected there |
-| `offscreenTreeMargin` | `0.45` | 0–2 | Screen widths beyond the edge before a tree is culled |
+| `minAnimals` | `2` | 0–20 | Minimum total animals (dogs + big cats); seed picks between min and max, arrivals/rescues honor it |
+| `maxAnimals` | `4` | 1–20 | Maximum total animals shown at once (must be ≥ min); lowering it sends excess animals off-screen |
 | `pollSeconds` | `600` | 5–3600 | Legacy poll interval for the old pre-SSE TV page only |
 | `resetLocalStorage` | `false` | boolean | One-shot TV local-storage reset request |
 
 Camera speed is signed: left/right move one sensitivity step toward negative/positive,
-passing through `0` (still) rather than immediately reversing direction. Existing
-trees never shrink when the height multiplier is lowered; they resume growing if it
-is raised again. Starting-size factors only affect newly created trees; full height
-is initial factor × height multiplier.
+passing through `0` (still) rather than immediately reversing direction. Tree
+settings were removed from the admin panels; legacy tree values stored on old
+installs are ignored. `minAnimals`/`maxAnimals` replace them and are validated
+server-side (`minAnimals <= maxAnimals`).
 
 ## Page updates, SSE, and polling
 
@@ -225,10 +234,11 @@ is initial factor × height multiplier.
   (`/screensaver-admin/test/`). Edit settings/messages in Test Admin or edit
   preview HTML/CSS/JS in `public/screensavers/christmas-preview/index.html`; Test
   Admin and the preview page use preview APIs/SSE only. Live Admin is separate and
-  live-only. When the owner asks the assistant to publish, the assistant calls
-  `POST /api/admin/publish-test` (HTML/media + message/content; optionally
-  `?reload=1` to also force a live client reload) and/or
-  `POST /api/admin/copy-settings` (settings only). Live TVs see
+  live-only. When the owner asks the assistant to publish test to live, the
+  assistant calls `POST /api/admin/publish-test` (HTML/media + publishable
+  content; preserves live-admin message/settings; optionally `?reload=1` to also
+  force a live client reload) and/or `POST /api/admin/copy-settings` (settings
+  only, explicitly requested). Live TVs see
   content/settings changes via SSE immediately and new HTML on their next page
   load/restart, or immediately via the optional reload event. Existing pages
   must already contain the `reload` handler to respond.
@@ -239,17 +249,23 @@ is initial factor × height multiplier.
   keys. All dogs are the 8 **Vinish dogs** (`DOG_BREEDS`: golden-retriever,
   german-shepherd, siberian-husky, dalmatian, beagle, corgi, dachshund, pug;
   `media/dog-vinish-*.png`, 12×6 atlas of 352×272 cells, ground line y=260).
-  One of each breed is seeded, dog limit 8–10; animations are
-  idle/walk/trot/run/sit/bark (6/8/12/14/6/10 fps). States walk/trot/zoom move
+  Two distinct breeds are randomly seeded per load; species caps derive from the
+  admin `maxAnimals` setting (about half dogs, up to 2 big cats, rest dogs);
+  animations are idle/walk/trot/run/sit/bark (6/8/12/14/6/10 fps). States walk/trot/zoom move
   at 24–36 / 52–72 / 100–145 px/s; leaving runs off; clip changes use a ~60ms
   crossfade and eased velocity (`vx`). The German shepherd sit row is shifted
   63 px down (clipped to its cell) because its source pose sits too high. All
-  cats are disabled (`CAT_BREEDS = []`, `catLimit() = 0`). The 3–4 big cats are
-  Vinish tigers, white tigers, and **lions** (`media/bigcat-vinish-lion.png`,
-  rendered from the Vinish wildlife lion GLB; `media/bigcat-vinish-tiger.png`
-  and `bigcat-vinish-white-tiger.png`). Seed order `[lion, tiger, white-tiger,
-  lion]` gives 2 lions at 1920. `lie`/`sit` use idle frames; the lion roar row
-  is idle with a synthetic head-lift, and trot replays walk frames faster.
+  cats are disabled (`CAT_BREEDS = []`, `catLimit() = 0`). Big cats are Vinish
+  tigers, white tigers, and **lions** (`media/bigcat-vinish-lion.png`, rendered
+  from the Vinish wildlife lion GLB; `media/bigcat-vinish-tiger.png` and
+  `bigcat-vinish-white-tiger.png`). `bigCatLimit()` is at most 2, derived from
+  `maxAnimals`; seed order `[lion, tiger, white-tiger, lion]` gives lion +
+  tiger at the default max 4. `lie`/`sit` use idle frames; the lion roar row is
+  idle with a synthetic head-lift, and trot replays walk frames faster.
+  `minAnimals` (default 2, 0–20) and `maxAnimals` (default 4, 1–20) control the
+  total `dogs + cats + bigCats` range: seeding picks between them, arrivals and
+  rescues gate on that range, and `reconcileAnimalRange()` immediately sends
+  excess animals off-screen when the max is lowered.
   No pixel dog/cat/lion sheets are preloaded or drawn. Both pages set
   `PIXEL_ART_STYLE = false`, so the sky, sun/moon, hills, meadow, and foreground
   grass use the smooth gradient/vector renderers (`drawSky`, `drawHills`,

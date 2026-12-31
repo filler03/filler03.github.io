@@ -21,6 +21,8 @@ const CONTENT_TOKEN_FILE = process.env.CONTENT_TOKEN_FILE || path.join(DATA_DIR,
 const MAX_BODY = 256 * 1024;
 const HEARTBEAT_MS = 15000;
 const CONTENT_FIELDS = ['headline', 'subtext', 'mode', 'itemSeconds', 'items', 'objectDefinitions'];
+// Live-admin-owned message fields: preview publishing never overwrites these.
+const PUBLISH_PRESERVED_CONTENT_FIELDS = ['headline', 'subtext'];
 const OBJECT_KINDS = ['tree', 'sprite'];
 const ADMIN_MESSAGE_MAX = 300;
 const EPHEMERAL_TYPES = ['ding', 'reload'];
@@ -29,13 +31,8 @@ const EPHEMERAL_CHANNELS = ['live', 'preview'];
 const LIMITS = {
   scrollSpeedSensitivity: { min: 1, max: 200, integer: false },
   maxScrollSpeed: { min: 10, max: 600, integer: false },
-  treeHeightChangeSensitivity: { min: 0.05, max: 1, integer: false },
-  minTreeMultiplier: { min: 0.05, max: 2, integer: false },
-  maxTreeMultiplier: { min: 0.1, max: 4, integer: false },
-  minTreeStartingSizeFactor: { min: 0.05, max: 1, integer: false },
-  maxTreeStartingSizeFactor: { min: 0.05, max: 1, integer: false },
-  treeDensity: { min: 1, max: 12, integer: true },
-  offscreenTreeMargin: { min: 0, max: 2, integer: false },
+  minAnimals: { min: 0, max: 20, integer: true },
+  maxAnimals: { min: 1, max: 20, integer: true },
   pollSeconds: { min: 5, max: 3600, integer: true },
 };
 
@@ -43,26 +40,16 @@ const DEFAULTS = {
   pollSeconds: 600,
   scrollSpeedSensitivity: 30,
   maxScrollSpeed: 140,
-  treeHeightChangeSensitivity: 0.25,
-  minTreeMultiplier: 0.25,
-  maxTreeMultiplier: 1.5,
-  minTreeStartingSizeFactor: 0.12,
-  maxTreeStartingSizeFactor: 0.28,
-  treeDensity: 4,
-  offscreenTreeMargin: 0.45,
+  minAnimals: 2,
+  maxAnimals: 4,
 };
 
 const SETTINGS_ORDER = [
   'pollSeconds',
   'scrollSpeedSensitivity',
   'maxScrollSpeed',
-  'treeHeightChangeSensitivity',
-  'minTreeMultiplier',
-  'maxTreeMultiplier',
-  'minTreeStartingSizeFactor',
-  'maxTreeStartingSizeFactor',
-  'treeDensity',
-  'offscreenTreeMargin',
+  'minAnimals',
+  'maxAnimals',
 ];
 
 const META_ORDER = ['version', 'updateMode', 'reloadNonce'];
@@ -109,6 +96,17 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_acks_device_time ON acks(device_id, at);
   CREATE INDEX IF NOT EXISTS idx_reminders_window ON reminders(cancelled, start_at, expires_at);
+  CREATE TABLE IF NOT EXISTS message_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope TEXT NOT NULL DEFAULT 'live',
+    source TEXT NOT NULL DEFAULT 'admin',
+    previous_headline TEXT NOT NULL DEFAULT '',
+    previous_subtext TEXT NOT NULL DEFAULT '',
+    headline TEXT NOT NULL DEFAULT '',
+    subtext TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_message_history_scope_time ON message_history(scope, id DESC);
 `);
 
 function kvGet(key, fallback) {
@@ -415,11 +413,8 @@ function validateSettingsInput(input, scope) {
     reset = input.resetLocalStorage;
     resetProvided = true;
   }
-  if (settings.minTreeMultiplier > settings.maxTreeMultiplier) {
-    return { error: 'Min tree multiplier cannot be greater than max tree multiplier' };
-  }
-  if (settings.minTreeStartingSizeFactor > settings.maxTreeStartingSizeFactor) {
-    return { error: 'Min tree starting size factor cannot be greater than max tree starting size factor' };
+  if (settings.minAnimals > settings.maxAnimals) {
+    return { error: 'Min animals cannot be greater than max animals' };
   }
   return { settings, reset, resetProvided };
 }
@@ -598,14 +593,60 @@ function buildContentSnapshot(scope) {
   return snapshot;
 }
 
-function updateContent(input, scope) {
+function messageFields(content) {
+  return {
+    headline: content && typeof content.headline === 'string' ? content.headline : '',
+    subtext: content && typeof content.subtext === 'string' ? content.subtext : '',
+  };
+}
+
+function recordMessageHistory(scope, previous, next, source) {
+  const before = messageFields(previous);
+  const after = messageFields(next);
+  if (before.headline === after.headline && before.subtext === after.subtext) return false;
+  const scopeName = normalizeScope(scope);
+  const sourceName = String(source || 'content-api').slice(0, 32) || 'content-api';
+  db.prepare('INSERT INTO message_history (scope, source, previous_headline, previous_subtext, headline, subtext, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(scopeName, sourceName, before.headline, before.subtext, after.headline, after.subtext, Date.now());
+  return true;
+}
+
+function listMessageHistory(scope, limit) {
+  const scopeName = normalizeScope(scope);
+  const rawLimit = String(limit == null ? '' : limit).trim().toLowerCase();
+  const numericLimit = rawLimit && rawLimit !== 'all' ? Number(rawLimit) : NaN;
+  const rows = Number.isFinite(numericLimit) && numericLimit > 0
+    ? db.prepare('SELECT id, scope, source, previous_headline, previous_subtext, headline, subtext, created_at FROM message_history WHERE scope = ? ORDER BY id DESC LIMIT ?')
+      .all(scopeName, Math.floor(numericLimit))
+    : db.prepare('SELECT id, scope, source, previous_headline, previous_subtext, headline, subtext, created_at FROM message_history WHERE scope = ? ORDER BY id DESC')
+      .all(scopeName);
+  const totalRow = db.prepare('SELECT COUNT(*) AS n FROM message_history WHERE scope = ?').get(scopeName);
+  return {
+    scope: scopeName,
+    total: totalRow ? Number(totalRow.n) : 0,
+    entries: rows.map((row) => ({
+      id: row.id,
+      scope: row.scope,
+      source: row.source,
+      headline: row.headline,
+      subtext: row.subtext,
+      previousHeadline: row.previous_headline,
+      previousSubtext: row.previous_subtext,
+      createdAt: row.created_at,
+    })),
+  };
+}
+
+function updateContent(input, scope, source) {
   scope = normalizeScope(scope);
+  const previous = getContent(scope);
   const result = validateContentInput(input, scope);
   if (result.error) return result;
   const content = result.content;
   content.revision = (Number.isInteger(content.revision) && content.revision > 0 ? content.revision : 1) + 1;
   content.updatedAt = Date.now();
   kvSet(scopeKey(scope, 'content'), content);
+  recordMessageHistory(scope, previous, content, source || 'content-api');
   if (scope === 'live') writeCompatibilityState();
   const sseDeliveries = broadcastContent(scope);
   return { content, sseDeliveries };
@@ -648,7 +689,7 @@ function updateAdminMessage(input, scope) {
     if (text.length > ADMIN_MESSAGE_MAX) return { error: key + ' must be up to ' + ADMIN_MESSAGE_MAX + ' characters' };
     patch[key] = text;
   }
-  const result = updateContent(patch, scope);
+  const result = updateContent(patch, scope, 'admin');
   if (result.error) return result;
   return { content: buildContentSnapshot(scope), sseDeliveries: result.sseDeliveries };
 }
@@ -671,6 +712,10 @@ function publishPreviewContent() {
   const liveContent = getContent('live');
   const nextContent = {};
   for (const key of CONTENT_FIELDS) {
+    if (PUBLISH_PRESERVED_CONTENT_FIELDS.includes(key)) {
+      nextContent[key] = typeof liveContent[key] === 'string' ? liveContent[key] : '';
+      continue;
+    }
     if (Object.prototype.hasOwnProperty.call(draftContent, key)) nextContent[key] = draftContent[key];
   }
   if (!('headline' in nextContent)) nextContent.headline = '';
@@ -722,6 +767,7 @@ function contentComparable(scope) {
   delete snapshot.updatedAt;
   delete snapshot.serverTime;
   delete snapshot.reminders;
+  for (const key of PUBLISH_PRESERVED_CONTENT_FIELDS) delete snapshot[key];
   return snapshot;
 }
 
@@ -1268,7 +1314,7 @@ async function handle(req, res) {
     let input;
     try { input = await readBody(req); }
     catch (e) { sendJson(res, 400, { ok: false, error: e.message }); return; }
-    const result = updateContent(input, scope);
+    const result = updateContent(input, scope, 'content-api');
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
     sendJson(res, 200, buildContentSnapshot(scope));
     return;
@@ -1294,6 +1340,12 @@ async function handle(req, res) {
     const result = updateAdminMessage(input, scope);
     if (result.error) { sendJson(res, 400, { ok: false, error: result.error }); return; }
     sendJson(res, 200, Object.assign({ ok: true }, result.content, { sseDeliveries: result.sseDeliveries }));
+    return;
+  }
+  if (req.method === 'GET' && pathname === '/api/admin/message-history') {
+    const scope = requestScope(url);
+    const limit = url.searchParams.get('limit');
+    sendJson(res, 200, Object.assign({ ok: true }, listMessageHistory(scope, limit)));
     return;
   }
   if (req.method === 'GET' && pathname === '/api/admin/status') {
@@ -1417,7 +1469,7 @@ async function handle(req, res) {
     res.end();
     return;
   }
-  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/status' || pathname === '/api/admin/publish-test' || pathname === '/api/admin/reload' || pathname === '/api/admin/copy-settings' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
+  if (pathname === '/api/state' || pathname === '/api/settings' || pathname === '/api/content' || pathname === '/api/clients' || pathname === '/api/events' || pathname === '/api/reminders' || pathname === '/api/device/heartbeat' || pathname === '/api/device/ack' || pathname === '/api/ack-reset' || pathname === '/api/admin/message' || pathname === '/api/admin/message-history' || pathname === '/api/admin/status' || pathname === '/api/admin/publish-test' || pathname === '/api/admin/reload' || pathname === '/api/admin/copy-settings' || pathname === '/api/ephemeral' || pathname === '/api/preview/content' || pathname === '/api/preview/settings' || pathname === '/api/preview/events' || pathname === '/api/preview/device/heartbeat' || pathname === '/api/preview/device/ack' || pathname === '/api/preview/ack-reset' || pathname === '/health') {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
     return;
   }
