@@ -291,7 +291,7 @@
     font: inherit;
     font-size: 14px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: left;
   }
   .field-value input[type="number"]:focus,
   input[type="range"]:focus {
@@ -401,14 +401,6 @@
   #resetWait { margin-top: 8px; color: var(--warn); font-size: 12.5px; }
   #resetWait[hidden] { display: none; }
 
-  .history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 360px; overflow-y: auto; }
-  .history-item { border: 1px solid var(--panel-border); border-radius: 10px; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); }
-  .history-item-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
-  .history-message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; }
-  .history-subtext { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
-  .history-previous { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.07); color: var(--muted); font-size: 12px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .history-cleared { color: var(--muted); font-style: italic; }
-  .history-empty { color: var(--muted); font-size: 13px; }
   @media (max-width: 760px) {
     .grid { grid-template-columns: 1fr; }
     .toolbar { padding: 10px 18px; gap: 8px; }
@@ -466,18 +458,6 @@
     </div>
   </section>
 
-  <section class="card history-card" aria-labelledby="historyTitle">
-    <div class="message-head">
-      <div>
-        <h2 class="message-title" id="historyTitle">Message history</h2>
-        <p class="help">Most recent changes to the live headline and detail line. All saved edits are kept in newest-first order.</p>
-      </div>
-      <div id="historyMeta" class="message-meta">Loading history...</div>
-    </div>
-    <ul id="historyList" class="history-list"></ul>
-    <p id="historyStatus" class="message-status" role="status" aria-live="polite"></p>
-  </section>
-
   <form id="settingsForm" novalidate>
     <div id="fields" class="grid"></div>
 
@@ -521,9 +501,9 @@
     { key: 'maxScrollSpeed', label: 'Max scroll speed', unit: 'px/s', min: 10, max: 600, step: 5,
       help: 'Caps the scroll speed in either direction (actual CSS pixels per second).' },
     { key: 'minAnimals', label: 'Min animals', unit: 'animals', min: 0, max: 20, step: 1,
-      help: 'Smallest total number of animals (dogs + big cats) kept in the scene.' },
+      help: 'Smallest total number of animals (dogs + big cats) kept in the scene. If set above Max animals, Max updates to match.' },
     { key: 'maxAnimals', label: 'Max animals', unit: 'animals', min: 1, max: 20, step: 1,
-      help: 'Largest total number of animals shown at once. Must be at least Min animals.' },
+      help: 'Largest total number of animals shown at once. Lowering it below Min animals updates Min to match.' },
     { key: 'pollSeconds', label: 'Legacy poll frequency', unit: 'seconds', min: 5, max: 3600, step: 5,
       help: 'Only used by the old pre-SSE TV page. The current page gets live settings/content over SSE + heartbeat and loads fresh HTML when the screensaver restarts.' }
   ];
@@ -561,9 +541,6 @@
   var messageStatusEl = document.getElementById('messageStatus');
   var messageSaveBtn = document.getElementById('messageSaveBtn');
   var messageClearBtn = document.getElementById('messageClearBtn');
-  var historyMetaEl = document.getElementById('historyMeta');
-  var historyListEl = document.getElementById('historyList');
-  var historyStatusEl = document.getElementById('historyStatus');
   var MESSAGE_MAX = 300;
   var controls = {};
   var dirty = false;
@@ -627,6 +604,22 @@
     return String(Number(n.toFixed(decimals)));
   }
 
+  function syncAnimalBounds(changedKey) {
+    var minC = controls.minAnimals;
+    var maxC = controls.maxAnimals;
+    if (!minC || !maxC) return;
+    if (minC.number.value === '' || maxC.number.value === '') return;
+    var minVal = Number(minC.number.value);
+    var maxVal = Number(maxC.number.value);
+    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal) || minVal <= maxVal) return;
+    var target = changedKey === 'maxAnimals' ? minC : maxC;
+    var value = changedKey === 'maxAnimals' ? maxVal : minVal;
+    value = Math.max(target.field.min, Math.min(target.field.max, value));
+    target.number.value = displayValue(target.field, value);
+    target.range.value = String(value);
+    markDirty();
+  }
+
   function buildField(field) {
     var wrap = document.createElement('label');
     wrap.className = 'card field';
@@ -675,11 +668,22 @@
     range.addEventListener('input', function () {
       number.value = displayValue(field, range.value);
       markDirty();
+      if (field.key === 'minAnimals' || field.key === 'maxAnimals') syncAnimalBounds(field.key);
+    });
+    number.addEventListener('focus', function () {
+      window.setTimeout(function () { try { number.select(); } catch (e) {} }, 0);
+    });
+    number.addEventListener('click', function () {
+      try { number.select(); } catch (e) {}
     });
     number.addEventListener('input', function () {
       var n = Number(number.value);
       if (number.value !== '' && Number.isFinite(n)) range.value = String(n);
       markDirty();
+      if (field.key === 'minAnimals') syncAnimalBounds('minAnimals');
+    });
+    number.addEventListener('change', function () {
+      if (field.key === 'minAnimals' || field.key === 'maxAnimals') syncAnimalBounds(field.key);
     });
     number.addEventListener('blur', function () {
       var n = Number(number.value);
@@ -687,6 +691,7 @@
       var clamped = Math.max(field.min, Math.min(field.max, n));
       number.value = displayValue(field, clamped);
       range.value = String(clamped);
+      if (field.key === 'minAnimals' || field.key === 'maxAnimals') syncAnimalBounds(field.key);
     });
   }
 
@@ -789,70 +794,6 @@
     }
   }
 
-  function renderMessageHistory(data) {
-    while (historyListEl.firstChild) historyListEl.removeChild(historyListEl.firstChild);
-    var entries = data && Array.isArray(data.entries) ? data.entries : [];
-    var total = data && Number.isFinite(Number(data.total)) ? Number(data.total) : entries.length;
-    historyMetaEl.textContent = total ? total + ' saved change' + (total === 1 ? '' : 's') : 'No changes yet';
-    if (!entries.length) {
-      var empty = document.createElement('li');
-      empty.className = 'history-empty';
-      empty.textContent = 'No message changes have been saved yet.';
-      historyListEl.appendChild(empty);
-      return;
-    }
-    entries.forEach(function (entry) {
-      var item = document.createElement('li');
-      item.className = 'history-item';
-      var head = document.createElement('div');
-      head.className = 'history-item-head';
-      var time = document.createElement('span');
-      time.textContent = new Date(entry.createdAt).toLocaleString();
-      var source = document.createElement('span');
-      source.textContent = entry.source === 'admin' ? 'admin panel' : (entry.source === 'content-api' ? 'content API' : String(entry.source || 'update'));
-      head.appendChild(time);
-      head.appendChild(source);
-      item.appendChild(head);
-      var message = document.createElement('div');
-      message.className = 'history-message';
-      var headline = document.createElement('div');
-      headline.textContent = entry.headline || '(headline empty)';
-      if (!entry.headline) headline.className = 'history-cleared';
-      var subtext = document.createElement('div');
-      subtext.className = 'history-subtext';
-      subtext.textContent = entry.subtext || '(detail line empty)';
-      if (!entry.subtext) subtext.className += ' history-cleared';
-      message.appendChild(headline);
-      message.appendChild(subtext);
-      item.appendChild(message);
-      if (entry.previousHeadline !== entry.headline || entry.previousSubtext !== entry.subtext) {
-        var previous = document.createElement('div');
-        previous.className = 'history-previous';
-        var label = document.createElement('strong');
-        label.textContent = 'Previous: ';
-        var prevText = document.createElement('span');
-        prevText.textContent = (entry.previousHeadline || '(headline empty)') + ' / ' + (entry.previousSubtext || '(detail line empty)');
-        previous.appendChild(label);
-        previous.appendChild(prevText);
-        item.appendChild(previous);
-      }
-      historyListEl.appendChild(item);
-    });
-  }
-
-  async function loadMessageHistory() {
-    historyStatusEl.textContent = '';
-    historyStatusEl.className = 'message-status';
-    try {
-      var data = await api('api/admin/message-history');
-      renderMessageHistory(data);
-    } catch (e) {
-      historyMetaEl.textContent = 'Unavailable';
-      historyStatusEl.textContent = 'Could not load message history: ' + e.message;
-      historyStatusEl.className = 'message-status error';
-    }
-  }
-
   async function submitMessage(headline, subtext, cleared) {
     if (messageSaving) return;
     messageSaving = true;
@@ -866,7 +807,6 @@
         body: JSON.stringify({ headline: headline, subtext: subtext })
       });
       applyMessageContent(data);
-      loadMessageHistory();
       showSseReport(data.sseDeliveries, 'message');
       var deliveries = Array.isArray(data.sseDeliveries) ? data.sseDeliveries : [];
       var deliveryText = deliveries.length
@@ -1105,7 +1045,6 @@
     if ((dirty || messageDirty) && !window.confirm('Discard unsaved live changes and reload settings and message from the server?')) return;
     loadState();
     loadMessage();
-    loadMessageHistory();
     loadClients();
   });
   form.addEventListener('submit', function (event) {
@@ -1115,7 +1054,6 @@
 
   loadState();
   loadMessage();
-  loadMessageHistory();
   loadClients();
   setInterval(function () {
     if (document.visibilityState === 'hidden') return;

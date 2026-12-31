@@ -71,10 +71,12 @@ is a legacy-compatibility mirror for old loaded TV pages.
   change to `headline` or `subtext` (previous + new values, `source`
   `admin`/`content-api`, `created_at`). No-op content updates that leave the
   message unchanged add no row. History is kept without a row cap (append-only;
-  no automatic pruning); the append is tiny and read only when the admin panel
-  loads or after a message save. The deploy bot polls this endpoint every 2s and
-  posts each new Live/Test edit to its `#deploy-bot` channel with the new
-  headline/detail-line content (see `deploy-bot-jf/lib/filler-notify.js`).
+  no automatic pruning); the append is tiny and read only through the
+  loopback-only history API by the deploy bot (its Filler Site history viewers
+  and notification poller). Admin panels no longer show message history. The
+  deploy bot polls this endpoint every 2s and posts each new Live/Test edit to
+  its `#deploy-bot` channel with the new headline/detail-line content (see
+  `deploy-bot-jf/lib/filler-notify.js`).
 - **Preview draft store:** separate `kv` keys `preview:settings`,
   `preview:content`, `preview:reset`, `preview:settingsRevision`; initialized once
   by cloning current live settings/content (preview content revision starts at 1).
@@ -105,7 +107,7 @@ is a legacy-compatibility mirror for old loaded TV pages.
 | `POST` | `/api/ephemeral` | Bearer content token | One-shot event (`{type:"ding"|"reload", channel?:"live"|"preview"}`, default live); broadcasts `event: ephemeral` with `{id,type,channel,sentAt}` only to active SSE connections on that channel and returns `{ok,event,sseDeliveries}`. `ding` plays the chime; `reload` makes each client fetch and load its page fresh (adds a cache-busting `_r` query and replaces the URL; falls back to `window.location.reload()`). **No SQLite/content-revision/`state.json` write, no replay on reconnect**, no queue if no clients are connected |
 | `POST` | `/api/admin/reload` | none (admin UI/API route; same trust as settings) | Send `type:"reload"` ephemeral event to one channel (`{channel:"live"|"preview"}`, default live). Returns `{ok,event,sseDeliveries}`; **no persistence/replay**. Used by the **Reload screens** button in both admin panels (Live Admin sends live, Test Admin sends preview) |
 | `POST` / `PUT` | `/api/admin/message` | none (admin UI route; same trust as settings) | Update/clear persistent screen message (`headline` and/or `subtext`, trimmed, ≤300 chars each); `?mode=preview` edits draft only; live mirrors `state.json` and broadcasts `content` SSE; returns snapshot + `sseDeliveries` |
-| `GET` | `/api/admin/message-history` | none (API-only; also used by both admin panels) | Message edits for one scope (`?mode=preview` for preview, default live), newest first. No row cap; optional `limit=<n>` returns only the newest n (omit or `limit=all` for all): `{ok, scope, total, entries:[{id, scope, source, headline, subtext, previousHeadline, previousSubtext, createdAt}]}` |
+| `GET` | `/api/admin/message-history` | loopback-only (deploy bot) | Message edits for one scope (`?mode=preview` for preview, default live), newest first; public/nginx requests get 403. No row cap; optional `limit=<n>` returns only the newest n (omit or `limit=all` for all): `{ok, scope, total, entries:[{id, scope, source, headline, subtext, previousHeadline, previousSubtext, createdAt}]}` |
 | `POST` | `/api/admin/publish-test` | none (API-only; invoked by assistant/script) | Publish test page: copy preview HTML + preview `media/*` to live and preview publishable content (`mode`, `itemSeconds`, `items`, `objectDefinitions`) to live (bumps live content revision, writes `state.json`, broadcasts live `content` SSE); preserves live-admin `headline`/`subtext` and **does not copy settings**; returns `{ok,publishedAt,html,content,sseDeliveries}`. Add `?reload=1` to also broadcast a live `reload` ephemeral after publishing (default off) |
 | `POST` | `/api/admin/copy-settings` | none (API-only; invoked by assistant/script) | Copy preview admin settings to live only: sets live settings + `settingsUpdatedAt`, bumps live `settingsRevision`, writes `state.json`, broadcasts live `settings` SSE; returns `{ok,settings,sseDeliveries}` |
 | `GET` | `/api/admin/status` | none (API-only) | Compare preview vs live: `status` = `in-sync`/`test-ahead`/`live-ahead`/`diverged`, `hasDifferences`, `hasUnpublishedChanges` (test-newer truthy), `changed:{settings,content,html,media,mediaFiles}`, `directions:{settings,content,html,media}` (`test`/`live`/`mixed`/null), plus preview/live revisions, settings/content update timestamps, and HTML hash/bytes/modifiedAt |
@@ -216,7 +218,10 @@ Camera speed is signed: left/right move one sensitivity step toward negative/pos
 passing through `0` (still) rather than immediately reversing direction. Tree
 settings were removed from the admin panels; legacy tree values stored on old
 installs are ignored. `minAnimals`/`maxAnimals` replace them and are validated
-server-side (`minAnimals <= maxAnimals`).
+server-side (`minAnimals <= maxAnimals`). In both admin panels the fields are
+linked (lowering max below min updates min, and raising min above max updates
+max); number inputs are left-aligned and select-all on tap/click so mobile typing
+replaces the existing value instead of inserting at its left edge.
 
 ## Page updates, SSE, and polling
 
@@ -264,9 +269,14 @@ server-side (`minAnimals <= maxAnimals`).
   idle with a synthetic head-lift, and trot replays walk frames faster.
   `minAnimals` (default 2, 0–20) and `maxAnimals` (default 4, 1–20) control the
   total `dogs + cats + bigCats` range: seeding picks between them, arrivals and
-  rescues gate on that range, and `reconcileAnimalRange()` immediately sends
-  excess animals off-screen when the max is lowered.
-  No pixel dog/cat/lion sheets are preloaded or drawn. Both pages set
+  rescues gate on that range. Saving a changed `minAnimals`/`maxAnimals`
+  broadcasts a `settings` SSE event and the page immediately calls
+  `seedScene(maxAnimalCount())` so the new count appears at once.
+  No pixel dog/cat/lion sheets are preloaded or drawn. Vinish dog/big-cat
+  sheets are lazy-loaded per breed on first use (no bulk preload of all 11
+  sheets), and `pruneUnusedSprites()` releases unreferenced cached image
+  elements when animals leave or the scene reseeds; draw order uses a reused
+  `drawables` array instead of per-frame wrapper allocations. Both pages set
   `PIXEL_ART_STYLE = false`, so the sky, sun/moon, hills, meadow, and foreground
   grass use the smooth gradient/vector renderers (`drawSky`, `drawHills`,
   `drawMeadowDetails`, `drawForegroundGrass`). Smooth animals draw with image

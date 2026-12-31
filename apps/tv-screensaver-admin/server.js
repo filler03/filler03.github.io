@@ -1085,6 +1085,14 @@ function clientIp(req) {
   return (forwarded || req.socket.remoteAddress || '').replace(/^::ffff:/, '').slice(0, 64);
 }
 
+function isLoopbackRequest(req) {
+  if (String(req.headers['x-forwarded-for'] || '').trim()) return false;
+  if (String(req.headers['x-forwarded-proto'] || '').trim()) return false;
+  if (String(req.headers['x-forwarded-prefix'] || '').trim()) return false;
+  const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  return ip === '127.0.0.1' || ip === '::1';
+}
+
 function publicClientInfo(meta) {
   return {
     connectionId: meta.connectionId,
@@ -1343,6 +1351,10 @@ async function handle(req, res) {
     return;
   }
   if (req.method === 'GET' && pathname === '/api/admin/message-history') {
+    if (!isLoopbackRequest(req)) {
+      sendJson(res, 403, { ok: false, error: 'This endpoint is restricted to the local deploy bot.' });
+      return;
+    }
     const scope = requestScope(url);
     const limit = url.searchParams.get('limit');
     sendJson(res, 200, Object.assign({ ok: true }, listMessageHistory(scope, limit)));

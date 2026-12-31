@@ -468,6 +468,7 @@
     maxAnimals: 4
   };
   var viewScale = 1.0;
+  var drawables = [];
   var dogs = [];
   var nextDogId = 1;
   var cats = [];
@@ -476,19 +477,27 @@
   var nextBigCatId = 1;
   var stars = [];
   var hasBackgroundItems = false;
-  var SKY_KEYS = [
-    { h: 0, top: [5, 16, 34], bottom: [20, 35, 60], stars: 1, light: 0 },
-    { h: 4.5, top: [8, 18, 38], bottom: [37, 42, 68], stars: 0.92, light: 0.07 },
-    { h: 6, top: [42, 72, 121], bottom: [244, 156, 111], stars: 0.35, light: 0.34 },
-    { h: 7.5, top: [66, 142, 207], bottom: [190, 228, 245], stars: 0, light: 0.82 },
-    { h: 12, top: [45, 132, 211], bottom: [199, 234, 248], stars: 0, light: 1 },
-    { h: 16.5, top: [63, 122, 191], bottom: [230, 207, 166], stars: 0, light: 0.88 },
-    { h: 18, top: [55, 61, 115], bottom: [239, 133, 92], stars: 0.2, light: 0.42 },
-    { h: 19.2, top: [18, 32, 68], bottom: [80, 48, 82], stars: 0.72, light: 0.16 },
-    { h: 21, top: [5, 16, 34], bottom: [20, 35, 60], stars: 1, light: 0 },
-    { h: 24, top: [5, 16, 34], bottom: [20, 35, 60], stars: 1, light: 0 }
+  var SKY_GRADIENT_POSITIONS = [0, 0.18, 0.38, 0.58, 0.78];
+  var SUNSET_GLOW_STOPS = [
+    [44, 27, 112],
+    [108, 44, 162],
+    [196, 62, 166],
+    [246, 84, 118],
+    [255, 150, 72]
   ];
-  var sky = { top: [5, 16, 34], bottom: [20, 35, 60], stars: 1, light: 0, isDay: false, progress: 0.5, bodyX: 0, bodyY: 0, radius: 40 };
+  var SKY_KEYS = [
+    { h: 0, stops: [[5, 16, 34], [10, 24, 52], [21, 36, 68], [30, 46, 78], [22, 36, 60]], stars: 1, light: 0 },
+    { h: 4.5, stops: [[10, 22, 48], [28, 42, 82], [82, 68, 116], [142, 96, 120], [58, 52, 78]], stars: 0.92, light: 0.07 },
+    { h: 6, stops: [[42, 74, 132], [86, 104, 166], [188, 132, 166], [250, 158, 118], [252, 196, 140]], stars: 0.35, light: 0.34 },
+    { h: 7.5, stops: [[64, 138, 207], [104, 168, 224], [160, 205, 235], [220, 228, 222], [242, 226, 198]], stars: 0, light: 0.82 },
+    { h: 12, stops: [[45, 132, 211], [86, 165, 226], [140, 194, 235], [190, 224, 243], [215, 238, 248]], stars: 0, light: 1 },
+    { h: 16.5, stops: [[66, 119, 193], [116, 145, 206], [199, 154, 190], [246, 173, 140], [252, 189, 128]], stars: 0, light: 0.88 },
+    { h: 18, stops: [[48, 42, 112], [90, 62, 148], [160, 80, 152], [239, 112, 112], [255, 176, 110]], stars: 0.2, light: 0.42 },
+    { h: 19.2, stops: [[16, 26, 66], [34, 40, 92], [74, 52, 108], [118, 65, 108], [152, 82, 98]], stars: 0.72, light: 0.16 },
+    { h: 21, stops: [[5, 16, 34], [10, 24, 52], [21, 36, 68], [30, 46, 78], [22, 36, 60]], stars: 1, light: 0 },
+    { h: 24, stops: [[5, 16, 34], [10, 24, 52], [21, 36, 68], [30, 46, 78], [22, 36, 60]], stars: 1, light: 0 }
+  ];
+  var sky = { top: [5, 16, 34], bottom: [22, 36, 60], stops: [[5, 16, 34], [10, 24, 52], [21, 36, 68], [30, 46, 78], [22, 36, 60]], sunset: 0, stars: 1, light: 0, isDay: false, progress: 0.5, bodyX: 0, bodyY: 0, radius: 40 };
   var lastSkyUpdate = 0;
   var lastFlockCheck = 0;
   var lastIncomingAt = -10;
@@ -791,30 +800,6 @@
     return dogs.length + cats.length + bigCats.length;
   }
 
-  function reconcileAnimalRange() {
-    function trim(list, limit) {
-      var active = [];
-      for (var i = 0; i < list.length; i++) if (!list[i].leaving) active.push(list[i]);
-      while (active.length > limit) {
-        var idx = Math.floor(Math.random() * active.length);
-        startLeaving(active[idx]);
-        active.splice(idx, 1);
-      }
-    }
-    trim(dogs, dogLimit());
-    trim(cats, catLimit());
-    trim(bigCats, bigCatLimit());
-    var activeAll = [];
-    for (var d = 0; d < dogs.length; d++) if (!dogs[d].leaving) activeAll.push(dogs[d]);
-    for (var c = 0; c < cats.length; c++) if (!cats[c].leaving) activeAll.push(cats[c]);
-    for (var b = 0; b < bigCats.length; b++) if (!bigCats[b].leaving) activeAll.push(bigCats[b]);
-    while (activeAll.length > maxAnimalCount()) {
-      var ai = Math.floor(Math.random() * activeAll.length);
-      startLeaving(activeAll[ai]);
-      activeAll.splice(ai, 1);
-    }
-  }
-
   function maxAnimalCount() {
     var n = Math.round(Number(config.maxAnimals));
     if (!isFinite(n)) n = 4;
@@ -865,6 +850,7 @@
       leaving: false
     };
     d.spriteRow = vinishDogClipRow(d);
+    preloadDogSprite(d.breedIndex);
     return d;
   }
 
@@ -1038,7 +1024,7 @@
     }
   }
 
-  function seedScene() {
+  function seedScene(targetTotal) {
     dogs = [];
     lastFlockCheck = sceneElapsed;
     lastIncomingAt = sceneElapsed;
@@ -1053,7 +1039,9 @@
     }
     var minA = minAnimalCount();
     var maxA = maxAnimalCount();
-    var seedTotal = Math.min(maxA, randInt(minA, maxA));
+    var seedTotal = targetTotal != null
+      ? Math.max(minA, Math.min(maxA, Math.round(Number(targetTotal) || 0)))
+      : Math.min(maxA, randInt(minA, maxA));
     var seedCount = Math.min(dogLimit(), breedPool.length, seedTotal);
     var seedBigCatCount = Math.min(bigCatLimit(), Math.max(0, seedTotal - seedCount));
     for (var i = 0; i < seedCount; i++) {
@@ -1070,6 +1058,7 @@
     }
     seedCats();
     seedBigCats(seedBigCatCount);
+    pruneUnusedSprites();
   }
 
   function createCat(opts) {
@@ -1249,7 +1238,7 @@
     opts = opts || {};
     var by = opts.by != null ? opts.by : rand(0.695, 0.752);
     var initialState = opts.state || 'walk';
-    return {
+    var b = {
       id: nextBigCatId++,
       isBigCat: true,
       breedIndex: opts.breedIndex != null ? opts.breedIndex : randInt(0, BIG_CAT_BREEDS.length - 1),
@@ -1268,6 +1257,8 @@
       vx: 0,
       leaving: false
     };
+    preloadBigCatSprite(b.breedIndex);
+    return b;
   }
 
   function bigCatLoopFrame(b, name) {
@@ -1532,13 +1523,27 @@
     }
     var span = (upper.h - lower.h) || 1;
     var t = Math.max(0, Math.min(1, (hour - lower.h) / span));
-    sky.top = mixRgb(lower.top, upper.top, t);
-    sky.bottom = mixRgb(lower.bottom, upper.bottom, t);
+    sky.stops = [];
+    for (var si = 0; si < SKY_GRADIENT_POSITIONS.length; si++) {
+      sky.stops.push(mixRgb(lower.stops[si], upper.stops[si], t));
+    }
+    sky.top = sky.stops[0];
+    sky.bottom = sky.stops[sky.stops.length - 1];
     sky.stars = lower.stars + (upper.stars - lower.stars) * t;
     sky.light = lower.light + (upper.light - lower.light) * t;
     sky.isDay = hour >= 6 && hour < 18;
     var progress = sky.isDay ? (hour - 6) / 12 : (hour >= 18 ? hour - 18 : hour + 6) / 12;
     sky.progress = Math.max(0, Math.min(1, progress));
+    var sunHeight = Math.sin(sky.progress * Math.PI) * (sky.isDay ? 1 : -1);
+    var horizon = Math.max(0, Math.min(1, 1 - Math.abs(sunHeight)));
+    sky.sunset = horizon * horizon * (3 - 2 * horizon);
+    if (sky.sunset > 0.001) {
+      for (var wi = 0; wi < sky.stops.length; wi++) {
+        sky.stops[wi] = mixRgb(sky.stops[wi], SUNSET_GLOW_STOPS[wi], sky.sunset * 0.72);
+      }
+      sky.top = sky.stops[0];
+      sky.bottom = sky.stops[sky.stops.length - 1];
+    }
     sky.bodyX = W * (0.08 + sky.progress * 0.84);
     sky.bodyY = H * (0.71 - Math.sin(sky.progress * Math.PI) * 0.53);
     sky.radius = Math.max(18, Math.min(64, H * 0.055));
@@ -1550,8 +1555,9 @@
 
   function drawSky() {
     var grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, rgbCss(sky.top));
-    grad.addColorStop(1, rgbCss(sky.bottom));
+    for (var i = 0; i < SKY_GRADIENT_POSITIONS.length && i < sky.stops.length; i++) {
+      grad.addColorStop(SKY_GRADIENT_POSITIONS[i], rgbCss(sky.stops[i]));
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
   }
@@ -1634,6 +1640,7 @@
       manageDogs();
       manageCats();
       manageBigCats();
+      pruneUnusedSprites();
     }
   }
 
@@ -1692,6 +1699,45 @@
 
   function preloadBigCatSprites() {
     for (var i = 0; i < BIG_CAT_BREEDS.length; i++) preloadBigCatSprite(i);
+  }
+
+  function pruneUnusedSprites() {
+    var usedDogs = {};
+    for (var i = 0; i < dogs.length; i++) usedDogs[String(dogs[i].breedIndex)] = true;
+    for (var dk in dogSpriteCache) {
+      if (!Object.prototype.hasOwnProperty.call(dogSpriteCache, dk) || usedDogs[dk]) continue;
+      var de = dogSpriteCache[dk];
+      if (de && de.img) {
+        de.img.onload = null;
+        de.img.onerror = null;
+        de.img.src = '';
+      }
+      delete dogSpriteCache[dk];
+    }
+    var usedCats = {};
+    for (var c = 0; c < cats.length; c++) usedCats[String(cats[c].breedIndex)] = true;
+    for (var ck in catSpriteCache) {
+      if (!Object.prototype.hasOwnProperty.call(catSpriteCache, ck) || usedCats[ck]) continue;
+      var ce = catSpriteCache[ck];
+      if (ce && ce.img) {
+        ce.img.onload = null;
+        ce.img.onerror = null;
+        ce.img.src = '';
+      }
+      delete catSpriteCache[ck];
+    }
+    var usedBig = {};
+    for (var b = 0; b < bigCats.length; b++) usedBig[String(bigCats[b].breedIndex)] = true;
+    for (var bk in bigCatSpriteCache) {
+      if (!Object.prototype.hasOwnProperty.call(bigCatSpriteCache, bk) || usedBig[bk]) continue;
+      var be = bigCatSpriteCache[bk];
+      if (be && be.img) {
+        be.img.onload = null;
+        be.img.onerror = null;
+        be.img.src = '';
+      }
+      delete bigCatSpriteCache[bk];
+    }
   }
 
   function vinishDogFrameInfo(d) {
@@ -2251,19 +2297,13 @@
       drawMeadowDetails();
     }
 
-    var drawables = [];
-    for (var ci = 0; ci < dogs.length; ci++) {
-      drawables.push({ by: dogs[ci].by, item: dogs[ci] });
-    }
-    for (var cc = 0; cc < cats.length; cc++) {
-      drawables.push({ by: cats[cc].by, item: cats[cc] });
-    }
-    for (var bc = 0; bc < bigCats.length; bc++) {
-      drawables.push({ by: bigCats[bc].by, item: bigCats[bc] });
-    }
-    drawables.sort(function (a, b) { return a.by - b.by || a.item.id - b.item.id; });
+    drawables.length = 0;
+    for (var ci = 0; ci < dogs.length; ci++) drawables.push(dogs[ci]);
+    for (var cc = 0; cc < cats.length; cc++) drawables.push(cats[cc]);
+    for (var bc = 0; bc < bigCats.length; bc++) drawables.push(bigCats[bc]);
+    drawables.sort(function (a, b) { return a.by - b.by || a.id - b.id; });
     for (var di = 0; di < drawables.length; di++) {
-      var item = drawables[di].item;
+      var item = drawables[di];
       var itemSx = item.x - camera.x;
       if (itemSx < -480 || itemSx > W + 480) continue;
       if (item.isBigCat) drawBigCat(item, itemSx, H * item.by);
@@ -2345,9 +2385,7 @@
       return stats;
     };
   }
-  preloadDogSprites();
   preloadCatSprites();
-  preloadBigCatSprites();
   resizeScene();
   window.addEventListener('resize', resizeScene);
   lastSceneTime = performance.now();
@@ -2667,11 +2705,9 @@
       config.maxScale = highScale;
     }
     if (config.maxAnimals !== prevMaxAnimals || config.minAnimals !== prevMinAnimals) {
-      reconcileAnimalRange();
-      if (config.maxAnimals > prevMaxAnimals || config.minAnimals > prevMinAnimals) {
-        lastIncomingAt = -10;
-        lastBigCatIncomingAt = -10;
-      }
+      if (W > 0 && H > 0) seedScene(maxAnimalCount());
+      lastIncomingAt = -10;
+      lastBigCatIncomingAt = -10;
     }
     viewScale = Math.max(config.minScale, Math.min(config.maxScale, viewScale));
     camera.speed = Math.max(-config.maxScrollSpeed, Math.min(config.maxScrollSpeed, camera.speed));
