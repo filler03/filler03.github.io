@@ -197,6 +197,24 @@
     pointer-events: none;
     box-shadow: 0 0.4vmin 1.4vmin rgba(0, 0, 0, 0.35);
   }
+  .preview-credit {
+    position: fixed;
+    left: 2vmin;
+    bottom: 1.6vmin;
+    z-index: 8;
+    color: var(--muted);
+    font-size: clamp(9px, 1.05vmin, 14px);
+    letter-spacing: 0.02em;
+    opacity: 0.62;
+    text-decoration: none;
+    text-shadow: 0 0.2vmin 0.8vmin rgba(0, 0, 0, 0.85);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .preview-credit:hover {
+    opacity: 0.9;
+    text-decoration: underline;
+  }
   .interactive-hint {
     display: flex;
     align-items: center;
@@ -587,18 +605,14 @@
   }
 
   var DOG_BREEDS = [
-    { name: 'golden', body: '#d7a24c', bodyLight: '#efc777', belly: '#ead09a', dark: '#a8732f', earColor: '#b88338', muzzle: '#f2d9a6', nose: '#231c17', eye: '#2a1c10', ear: 'floppy', earSize: 1.0, tail: 'plume', tailColor: '#d7a24c', coat: 'solid', patternColor: '#edd29a', bodyLen: 1.0, legLen: 1.0, size: 1.0, snout: 0.95 },
-    { name: 'chocolate-lab', body: '#6b4630', bodyLight: '#8e6344', belly: '#7f573b', dark: '#4e3120', earColor: '#4f3322', muzzle: '#7d583d', nose: '#1d1712', eye: '#1b120b', ear: 'floppy', earSize: 0.9, tail: 'otter', tailColor: '#5b3a27', coat: 'solid', patternColor: '#8a6041', bodyLen: 1.0, legLen: 1.0, size: 0.98, snout: 0.95 },
-    { name: 'black-lab', body: '#2e2e31', bodyLight: '#4a4b4f', belly: '#3b3c40', dark: '#1d1d20', earColor: '#19191c', muzzle: '#3b3b3e', nose: '#0c0c0d', eye: '#0b0a08', ear: 'floppy', earSize: 0.9, tail: 'otter', tailColor: '#252528', coat: 'solid', patternColor: '#55565b', bodyLen: 1.0, legLen: 1.0, size: 1.0, snout: 0.95 },
-    { name: 'husky', body: '#77818b', bodyLight: '#e9edf0', belly: '#f4f5f5', dark: '#3d464f', earColor: '#4a545e', muzzle: '#f2f3f2', nose: '#171514', eye: '#4b8fca', ear: 'pointy', earSize: 1.0, tail: 'sickle', tailColor: '#65707b', coat: 'mask', patternColor: '#eef1f2', bodyLen: 1.0, legLen: 0.95, size: 0.95, snout: 0.85 },
-    { name: 'german-shepherd', body: '#a6753f', bodyLight: '#c6975d', belly: '#b2824b', dark: '#4b3a2a', earColor: '#493321', muzzle: '#2d241b', nose: '#11100e', eye: '#22160d', ear: 'pointy', earSize: 1.1, tail: 'plume', tailColor: '#4a3a2c', coat: 'saddle', patternColor: '#3d2f22', bodyLen: 1.03, legLen: 1.05, size: 1.06, snout: 1.0 },
-    { name: 'corgi', body: '#c98a4b', bodyLight: '#e6b272', belly: '#f1e4cf', dark: '#96612f', earColor: '#b7793e', muzzle: '#f3e6d3', nose: '#1d1713', eye: '#261a0e', ear: 'pointy', earSize: 1.25, tail: 'stub', tailColor: '#c98a4b', coat: 'tuxedo', patternColor: '#f7f2e7', bodyLen: 1.04, legLen: 0.55, size: 0.72, snout: 0.75 },
-    { name: 'dachshund', body: '#8a4e2d', bodyLight: '#ad6d45', belly: '#9f603b', dark: '#5f331d', earColor: '#5b321d', muzzle: '#9a5b37', nose: '#17120f', eye: '#1a110a', ear: 'floppy', earSize: 1.15, tail: 'otter', tailColor: '#734022', coat: 'solid', patternColor: '#b87c52', bodyLen: 1.28, legLen: 0.42, size: 0.62, snout: 1.1 },
-    { name: 'poodle', body: '#e7d5b8', bodyLight: '#f6ead7', belly: '#f1e2ca', dark: '#cbb38f', earColor: '#d8c09d', muzzle: '#f8efe1', nose: '#1c1815', eye: '#1a130c', ear: 'floppy', earSize: 1.1, tail: 'plume', tailColor: '#e3ceb1', coat: 'curly', patternColor: '#f5e7d3', bodyLen: 0.95, legLen: 1.12, size: 0.9, snout: 0.9 },
-    { name: 'dalmatian', body: '#f1f0eb', bodyLight: '#ffffff', belly: '#fbfaf6', dark: '#c8c5bd', earColor: '#232326', muzzle: '#fbfaf7', nose: '#151515', eye: '#17120d', ear: 'floppy', earSize: 0.85, tail: 'thin', tailColor: '#efeee9', coat: 'spots', patternColor: '#252529', bodyLen: 1.03, legLen: 1.05, size: 1.0, snout: 0.95 },
-    { name: 'beagle', body: '#a26638', bodyLight: '#c88754', belly: '#f3e8d6', dark: '#3f2d20', earColor: '#5b3a25', muzzle: '#f5ecdd', nose: '#1a1512', eye: '#21160d', ear: 'floppy', earSize: 1.0, tail: 'thin', tailColor: '#a26638', coat: 'tricolor', patternColor: '#f7efdd', bodyLen: 1.0, legLen: 0.78, size: 0.8, snout: 0.9 },
-    { name: 'shiba', body: '#c98542', bodyLight: '#e6aa63', belly: '#f3e8d0', dark: '#9a5d2b', earColor: '#bd7c3e', muzzle: '#f5ead6', nose: '#1b1612', eye: '#22170e', ear: 'pointy', earSize: 1.0, tail: 'curl', tailColor: '#c27f3f', coat: 'tuxedo', patternColor: '#f5ebd9', bodyLen: 0.93, legLen: 0.9, size: 0.75, snout: 0.8 },
-    { name: 'border-collie', body: '#2a2c2f', bodyLight: '#494d52', belly: '#f0eee5', dark: '#15171a', earColor: '#191b1e', muzzle: '#f3f0e8', nose: '#111111', eye: '#1a130b', ear: 'semi', earSize: 0.9, tail: 'plume', tailColor: '#f0eee5', coat: 'tuxedo', patternColor: '#f6f4ec', bodyLen: 1.0, legLen: 1.0, size: 0.88, snout: 0.95 }
+    { name: 'golden-retriever', sheet: 'vinish', sprite: 'media/dog-vinish-golden-retriever.png', bodyLen: 1.0, size: 1.0 },
+    { name: 'german-shepherd', sheet: 'vinish', sprite: 'media/dog-vinish-german-shepherd.png', bodyLen: 1.0, size: 1.0 },
+    { name: 'siberian-husky', sheet: 'vinish', sprite: 'media/dog-vinish-siberian-husky.png', bodyLen: 1.0, size: 1.0 },
+    { name: 'dalmatian', sheet: 'vinish', sprite: 'media/dog-vinish-dalmatian.png', bodyLen: 1.0, size: 1.0 },
+    { name: 'beagle', sheet: 'vinish', sprite: 'media/dog-vinish-beagle.png', bodyLen: 1.0, size: 1.0 },
+    { name: 'corgi', sheet: 'vinish', sprite: 'media/dog-vinish-corgi.png', bodyLen: 0.92, size: 1.0 },
+    { name: 'dachshund', sheet: 'vinish', sprite: 'media/dog-vinish-dachshund.png', bodyLen: 1.15, size: 1.0 },
+    { name: 'pug', sheet: 'vinish', sprite: 'media/dog-vinish-pug.png', bodyLen: 0.95, size: 1.0 }
   ];
 
   var DOG_FRAME_W = 384;
@@ -610,27 +624,31 @@
   var DOG_SPRITE_VERSION = 3;
   var PIXEL_ART_STYLE = true;
   var DOG_POSE_FPS = [4.2, 10, 7.5, 11, 16];
+  var DOG_VINISH_SHEET = { cols: 12, frameW: 352, frameH: 272, cx: 176, ground: 260 };
+  var DOG_VINISH_SPRITE_VERSION = 1;
+  var DOG_VINISH_CLIPS = {
+    idle: { row: 0, frames: 12, fps: 6 },
+    walk: { row: 1, frames: 8, fps: 8 },
+    trot: { row: 2, frames: 8, fps: 12 },
+    run: { row: 3, frames: 8, fps: 14 },
+    sit: { row: 4, frames: 12, fps: 6 },
+    bark: { row: 5, frames: 10, fps: 10 }
+  };
   var dogSpriteCache = {};
-  var CAT_BREEDS = [
-    { name: 'orange-tabby', size: 0.86 },
-    { name: 'gray-tabby', size: 0.86 },
-    { name: 'black', size: 0.88 },
-    { name: 'white', size: 0.86 },
-    { name: 'tuxedo', size: 0.88 },
-    { name: 'calico', size: 0.84 },
-    { name: 'siamese', size: 0.84 },
-    { name: 'brown-tabby', size: 0.86 }
-  ];
+  var CAT_BREEDS = [];
   var CAT_SPRITE_VERSION = 4;
   var CAT_POSE_FPS = [3.4, 9, 5.5, 7.5, 15];
   var catSpriteCache = {};
   var BIG_CAT_BREEDS = [
-    { name: 'lion', size: 0.56 },
-    { name: 'tiger', size: 0.52 },
-    { name: 'white-tiger', size: 0.52 }
+    { name: 'tiger', size: 0.52, sheet: 'vinish', sprite: 'media/bigcat-vinish-tiger.png' },
+    { name: 'white-tiger', size: 0.52, sheet: 'vinish', sprite: 'media/bigcat-vinish-white-tiger.png' }
   ];
   var BIG_CAT_SPRITE_VERSION = 7;
-  var BIG_CAT_SHEET_COLS = 8;
+  var BIG_CAT_VINISH_SPRITE_VERSION = 1;
+  var BIG_CAT_SHEETS = {
+    pixel: { cols: 8, frameW: DOG_FRAME_W, frameH: DOG_FRAME_H, cx: DOG_FRAME_CX, ground: DOG_FRAME_GROUND, smooth: false },
+    vinish: { cols: 12, frameW: 432, frameH: 192, cx: 216, ground: 180, smooth: true }
+  };
   var BIG_CAT_CLIPS = {
     walk: { startRow: 0, frames: 16, loop: true, fps: 16 },
     run: { startRow: 2, frames: 16, loop: true, fps: 22 },
@@ -640,6 +658,15 @@
     sit_lie: { startRow: 7, frames: 16, loop: false, fps: 18 },
     sit_stand: { startRow: 9, frames: 16, loop: false, fps: 18 },
     lie_stand: { startRow: 11, frames: 16, loop: false, fps: 18 }
+  };
+  var BIG_CAT_VINISH_CLIPS = {
+    idle: { startRow: 0, frames: 12, loop: true, fps: 6 },
+    walk: { startRow: 1, frames: 8, loop: true, fps: 8 },
+    trot: { startRow: 2, frames: 8, loop: true, fps: 12 },
+    run: { startRow: 3, frames: 8, loop: true, fps: 14 },
+    sit: { startRow: 4, frames: 12, loop: true, fps: 6 },
+    lie: { startRow: 4, frames: 12, loop: true, fps: 6 },
+    roar: { startRow: 5, frames: 10, loop: true, fps: 10 }
   };
   var BIG_CAT_DWELL = {
     sit: [4.2, 7.5],
@@ -675,15 +702,15 @@
   }
 
   function dogLimit() {
-    return Math.max(4, Math.min(7, Math.round(W / 260)));
+    return Math.max(8, Math.min(10, Math.round(W / 210)));
   }
 
   function catLimit() {
-    return Math.max(2, Math.min(4, Math.round(W / 480)));
+    return 0;
   }
 
   function bigCatLimit() {
-    return Math.max(2, Math.min(3, Math.round(W / 720)));
+    return Math.max(3, Math.min(4, Math.round(W / 480)));
   }
 
   function createDog(opts) {
@@ -696,88 +723,110 @@
       by: by,
       dir: opts.dir || (Math.random() < 0.5 ? -1 : 1),
       sizeVar: opts.sizeVar != null ? opts.sizeVar : rand(0.88, 1.12),
-      walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(17, 33),
-      runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(95, 140),
+      walkSpeed: opts.walkSpeed != null ? opts.walkSpeed : rand(24, 36),
+      trotSpeed: opts.trotSpeed != null ? opts.trotSpeed : rand(52, 72),
+      runSpeed: opts.runSpeed != null ? opts.runSpeed : rand(100, 145),
       state: opts.state || 'idle',
-      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(0.6, 2.2),
-      legPhase: Math.random(),
-      animPhase: Math.random() * DOG_FRAME_COLS,
-      spriteRow: 0,
-      prevSpriteRow: -1,
-      prevSpriteFrame: 0,
+      stateTimer: opts.stateTimer != null ? opts.stateTimer : rand(0.8, 2.4),
+      animPhase: Math.random() * 10,
+      vx: 0,
+      lastFrameInfo: null,
+      prevFrameInfo: null,
+      spriteRow: -1,
       poseBlend: 1,
       leaving: false
     };
-    d.spriteRow = dogPoseRow(d);
+    d.spriteRow = vinishDogClipRow(d);
     return d;
   }
 
-  function chooseDogBehavior(d) {
+  function vinishDogClipName(d) {
+    if (d.leaving || d.state === 'zoom' || d.state === 'leave' || d.state === 'run') return 'run';
+    if (d.state === 'walk') return 'walk';
+    if (d.state === 'trot') return 'trot';
+    if (d.state === 'sit' || d.state === 'sniff') return 'sit';
+    if (d.state === 'bark') return 'bark';
+    return 'idle';
+  }
+
+  function vinishDogClip(d) {
+    return DOG_VINISH_CLIPS[vinishDogClipName(d)] || DOG_VINISH_CLIPS.idle;
+  }
+
+  function vinishDogClipRow(d) {
+    return vinishDogClip(d).row;
+  }
+
+  function resetDogClipPhase(d) {
+    d.animPhase = -sceneElapsed * vinishDogClip(d).fps;
+  }
+
+  function pickVinishDogTarget(d) {
     var r = Math.random();
-    if (r < 0.42) {
-      d.state = 'walk';
-      d.stateTimer = rand(1.2, 4.2);
+    if (r < 0.30) {
       if (Math.random() < 0.22) d.dir *= -1;
-    } else if (r < 0.60) {
-      d.state = 'sniff';
-      d.stateTimer = rand(1.4, 3.4);
-      d.sniffPhase = Math.random() * Math.PI * 2;
-    } else if (r < 0.77) {
-      d.state = 'idle';
-      d.stateTimer = rand(0.9, 2.6);
-    } else if (r < 0.88) {
-      d.state = 'bark';
-      d.stateTimer = rand(0.8, 1.5);
-    } else {
-      d.state = 'zoom';
-      d.stateTimer = rand(1.1, 2.2);
-      if (Math.random() < 0.5) d.dir *= -1;
+      return { state: 'walk', timer: rand(1.6, 4.0) };
+    }
+    if (r < 0.52) {
+      if (Math.random() < 0.18) d.dir *= -1;
+      return { state: 'trot', timer: rand(1.2, 3.0) };
+    }
+    if (r < 0.68) return { state: 'idle', timer: rand(1.4, 3.2) };
+    if (r < 0.82) return { state: 'sit', timer: rand(1.8, 3.8) };
+    if (r < 0.93) return { state: 'bark', timer: rand(0.9, 1.7) };
+    if (Math.random() < 0.5) d.dir *= -1;
+    return { state: 'zoom', timer: rand(1.0, 2.0) };
+  }
+
+  function chooseVinishDogBehavior(d) {
+    var target = pickVinishDogTarget(d);
+    if (target.state === d.state) {
+      d.stateTimer = target.timer;
+      return;
+    }
+    d.state = target.state;
+    d.stateTimer = target.timer;
+    resetDogClipPhase(d);
+  }
+
+  function updateVinishDog(d, dt, leftBound, rightBound) {
+    if (!d.leaving) {
+      d.stateTimer -= dt;
+      if (d.stateTimer <= 0) chooseVinishDogBehavior(d);
+      if ((d.x < leftBound && d.dir < 0) || (d.x > rightBound && d.dir > 0)) {
+        d.dir *= -1;
+        d.vx *= -0.35;
+      }
+    }
+    var targetVx = 0;
+    if (d.leaving) targetVx = d.dir * d.runSpeed;
+    else if (d.state === 'walk') targetVx = d.dir * d.walkSpeed;
+    else if (d.state === 'trot') targetVx = d.dir * d.trotSpeed;
+    else if (d.state === 'zoom') targetVx = d.dir * d.runSpeed;
+    var ease = targetVx === 0 ? 7.5 : 4.5;
+    d.vx += (targetVx - d.vx) * Math.min(1, dt * ease);
+    if (Math.abs(d.vx) < 0.15) d.vx = 0;
+    d.x += d.vx * dt;
+    if (!d.leaving && d.state === 'zoom' && (d.x < leftBound || d.x > rightBound)) {
+      d.dir *= -1;
+      d.vx *= -0.35;
+      d.state = 'walk';
+      d.stateTimer = rand(0.8, 2.0);
+      resetDogClipPhase(d);
     }
   }
 
   function updateDog(d, dt) {
     var leftBound = camera.x - W * 0.08;
     var rightBound = camera.x + W * 1.08;
-    var row = dogPoseRow(d);
-    if (d.spriteRow !== row) {
-      d.prevSpriteRow = d.spriteRow;
-      d.prevSpriteFrame = dogSpriteFrame(d, d.spriteRow);
-      d.spriteRow = row;
+    updateVinishDog(d, dt, leftBound, rightBound);
+    var info = vinishDogFrameInfo(d);
+    if (d.spriteRow !== info.row) {
+      d.prevFrameInfo = d.lastFrameInfo;
+      d.spriteRow = info.row;
       d.poseBlend = 0;
     } else if (d.poseBlend < 1) {
-      d.poseBlend = Math.min(1, d.poseBlend + dt * 8);
-    }
-    if (d.leaving) {
-      d.x += d.dir * d.runSpeed * dt;
-      d.legPhase += dt * (d.runSpeed * 0.018 + 0.5);
-      d.tailPhase += dt * 6;
-      return;
-    }
-    if ((d.x < leftBound && d.dir < 0) || (d.x > rightBound && d.dir > 0)) d.dir *= -1;
-    d.stateTimer -= dt;
-    if (d.stateTimer <= 0) chooseDogBehavior(d);
-    if (d.state === 'walk') {
-      d.x += d.dir * d.walkSpeed * dt;
-      d.legPhase += dt * (d.walkSpeed * 0.045 + 0.25);
-      d.tailPhase += dt * 2.4;
-    } else if (d.state === 'zoom') {
-      d.x += d.dir * d.runSpeed * dt;
-      d.legPhase += dt * (d.runSpeed * 0.020 + 0.45);
-      d.tailPhase += dt * 5;
-      if (d.x < leftBound || d.x > rightBound) {
-        d.dir *= -1;
-        d.state = 'walk';
-        d.stateTimer = rand(0.8, 2.0);
-      }
-    } else if (d.state === 'sniff') {
-      d.legPhase += dt * 0.15;
-      d.tailPhase += dt * 1.8;
-    } else if (d.state === 'bark') {
-      d.legPhase += dt * 0.1;
-      d.tailPhase += dt * 8;
-    } else {
-      d.legPhase += dt * 0.12;
-      d.tailPhase += dt * 3;
+      d.poseBlend = Math.min(1, d.poseBlend + dt * 16);
     }
   }
 
@@ -790,6 +839,7 @@
     if (Math.abs(d.x - center) < W * 0.06) d.dir = Math.random() < 0.5 ? -1 : 1;
     else d.dir = d.x < center ? -1 : 1;
     d.runSpeed = rand(165, 225);
+    resetDogClipPhase(d);
   }
 
   function updateDogs(dt) {
@@ -840,7 +890,7 @@
         state: 'walk',
         stateTimer: rand(2.5, 4.5)
       });
-      incoming.walkSpeed = rand(22, 36);
+      incoming.walkSpeed = rand(24, 36);
       dogs.push(incoming);
     } else if (visible < 2 && sceneElapsed - lastIncomingAt > 3) {
       lastIncomingAt = sceneElapsed;
@@ -852,7 +902,7 @@
         state: 'walk',
         stateTimer: rand(2.5, 4.0)
       });
-      rescue.walkSpeed = rand(24, 38);
+      rescue.walkSpeed = rand(26, 38);
       dogs.push(rescue);
     }
   }
@@ -861,14 +911,16 @@
     dogs = [];
     lastFlockCheck = sceneElapsed;
     lastIncomingAt = sceneElapsed;
-    var initialCount = Math.max(4, Math.min(8, Math.round(W / 260)));
-    for (var i = 0; i < initialCount; i++) {
-      var t = clamp((i + 0.75 + rand(-0.24, 0.24)) / initialCount, 0.04, 0.96);
+    var initialStates = ['walk', 'idle', 'walk', 'sit', 'walk', 'bark', 'trot', 'walk'];
+    for (var i = 0; i < DOG_BREEDS.length; i++) {
+      var t = clamp((i + 0.75 + rand(-0.12, 0.12)) / DOG_BREEDS.length, 0.04, 0.96);
       var d = createDog({
-        x: camera.x + W * (0.12 + 0.76 * t),
+        breedIndex: i,
+        x: camera.x + W * (0.06 + 0.88 * t),
         by: rand(0.775, 0.93),
-        state: Math.random() < 0.55 ? 'walk' : 'idle',
-        stateTimer: rand(0.8, 3.0)
+        dir: i % 2 === 0 ? 1 : -1,
+        state: initialStates[i % initialStates.length],
+        stateTimer: rand(1.8, 3.4)
       });
       dogs.push(d);
     }
@@ -977,6 +1029,7 @@
   }
 
   function manageCats() {
+    if (catLimit() === 0) return;
     var visible = settledVisibleCats();
     var limit = catLimit();
     if (visible > limit) {
@@ -1023,21 +1076,22 @@
   function seedCats() {
     cats = [];
     lastCatIncomingAt = sceneElapsed;
-    var initialCats = Math.max(2, Math.min(3, Math.round(W / 720)));
-    for (var i = 0; i < initialCats; i++) {
-      var t = clamp((i + 0.55 + rand(-0.2, 0.2)) / initialCats, 0.06, 0.94);
-      var stateRoll = Math.random();
-      var c = createCat({
-        x: camera.x + W * (0.12 + 0.76 * t),
-        by: rand(0.785, 0.93),
-        state: stateRoll < 0.42 ? 'walk' : (stateRoll < 0.72 ? 'sit' : 'groom'),
-        stateTimer: rand(1.0, 3.0)
-      });
-      cats.push(c);
-    }
   }
 
-  function bigCatClip(name) {
+  function bigCatBreed(b) {
+    return BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
+  }
+
+  function bigCatSheetName(b) {
+    return bigCatBreed(b).sheet === 'vinish' ? 'vinish' : 'pixel';
+  }
+
+  function bigCatSheetConfig(sheet) {
+    return BIG_CAT_SHEETS[sheet] || BIG_CAT_SHEETS.pixel;
+  }
+
+  function bigCatClip(name, sheet) {
+    if (sheet === 'vinish') return BIG_CAT_VINISH_CLIPS[name] || BIG_CAT_VINISH_CLIPS.sit;
     return BIG_CAT_CLIPS[name] || BIG_CAT_CLIPS.sit;
   }
 
@@ -1071,14 +1125,14 @@
   }
 
   function bigCatLoopFrame(b, name) {
-    var c = bigCatClip(name);
+    var c = bigCatClip(name, bigCatSheetName(b));
     var f = Math.floor(sceneElapsed * c.fps + b.animPhase) % c.frames;
     if (f < 0) f += c.frames;
     return f;
   }
 
   function bigCatTransFrame(b) {
-    var c = bigCatClip(b.trans.clip);
+    var c = bigCatClip(b.trans.clip, bigCatSheetName(b));
     var f = Math.floor(b.trans.elapsed * c.fps);
     if (f < 0) f = 0;
     if (f >= c.frames) f = c.frames - 1;
@@ -1102,6 +1156,14 @@
       return;
     }
     beginBigCatFade(b);
+    if (bigCatSheetName(b) === 'vinish') {
+      b.trans = null;
+      b.pose = target;
+      b.state = target;
+      var vinishDwell = BIG_CAT_DWELL[target] || [3.5, 6.0];
+      b.stateTimer = rand(vinishDwell[0], vinishDwell[1]);
+      return;
+    }
     var from = b.pose;
     b.state = target;
     var r;
@@ -1262,10 +1324,10 @@
   function seedBigCats() {
     bigCats = [];
     lastBigCatIncomingAt = sceneElapsed;
-    var initialBigCats = Math.max(2, Math.min(3, Math.round(W / 720)));
-    var breedOrder = [0, 1, 2];
-    var stateOrder = ['lie', 'walk', 'lie'];
-    var spread = initialBigCats >= 3 ? [0.18, 0.50, 0.82] : [0.30, 0.70];
+    var initialBigCats = Math.max(3, Math.min(4, Math.round(W / 480)));
+    var breedOrder = [0, 1, 0, 1];
+    var stateOrder = ['lie', 'walk', 'lie', 'walk'];
+    var spread = initialBigCats >= 4 ? [0.12, 0.37, 0.63, 0.88] : [0.18, 0.50, 0.82];
     for (var i = 0; i < initialBigCats; i++) {
       var b = createBigCat({
         breedIndex: breedOrder[i % breedOrder.length],
@@ -1438,7 +1500,9 @@
     var entry = { img: new Image(), loaded: false, failed: false };
     entry.img.onload = function () { entry.loaded = true; };
     entry.img.onerror = function () { entry.failed = true; };
-    entry.img.src = 'media/dog-' + breed.name + '.png?v=' + DOG_SPRITE_VERSION;
+    entry.img.src = breed.sprite
+      ? breed.sprite + '?v=' + (breed.spriteVersion || DOG_VINISH_SPRITE_VERSION)
+      : 'media/dog-' + breed.name + '.png?v=' + DOG_SPRITE_VERSION;
     dogSpriteCache[idx] = entry;
     return entry;
   }
@@ -1470,7 +1534,9 @@
     var entry = { img: new Image(), loaded: false, failed: false };
     entry.img.onload = function () { entry.loaded = true; };
     entry.img.onerror = function () { entry.failed = true; };
-    entry.img.src = 'media/bigcat-' + breed.name + '.png?v=' + BIG_CAT_SPRITE_VERSION;
+    entry.img.src = breed.sprite
+      ? breed.sprite + '?v=' + BIG_CAT_VINISH_SPRITE_VERSION
+      : 'media/bigcat-' + breed.name + '.png?v=' + BIG_CAT_SPRITE_VERSION;
     bigCatSpriteCache[idx] = entry;
     return entry;
   }
@@ -1479,19 +1545,13 @@
     for (var i = 0; i < BIG_CAT_BREEDS.length; i++) preloadBigCatSprite(i);
   }
 
-  function dogPoseRow(d) {
-    if (d.leaving || d.state === 'zoom' || d.state === 'leave') return 4;
-    if (d.state === 'walk') return 1;
-    if (d.state === 'sniff') return 2;
-    if (d.state === 'bark') return 3;
-    return 0;
-  }
-
-  function dogSpriteFrame(d, row) {
-    var fps = DOG_POSE_FPS[row] || 6;
-    var f = Math.floor(sceneElapsed * fps + d.animPhase) % DOG_FRAME_COLS;
-    if (f < 0) f += DOG_FRAME_COLS;
-    return f;
+  function vinishDogFrameInfo(d) {
+    var clipName = vinishDogClipName(d);
+    var clip = DOG_VINISH_CLIPS[clipName] || DOG_VINISH_CLIPS.idle;
+    var pos = sceneElapsed * clip.fps + d.animPhase;
+    var f = Math.floor(pos) % clip.frames;
+    if (f < 0) f += clip.frames;
+    return { clip: clipName, row: clip.row, frame: f };
   }
 
   function catPoseRow(c) {
@@ -1509,17 +1569,43 @@
     return f;
   }
 
-  function drawDogSpriteFrame(sprite, row, frame, k, sx, groundY, dir, alpha) {
+  function drawDogSpriteFrame(sprite, row, frame, k, sx, groundY, dir, alpha, smooth, scaleX, scaleY) {
     if (!sprite || !sprite.loaded || alpha <= 0.001) return;
+    var tx = scaleX == null ? 1 : scaleX;
+    var ty = scaleY == null ? 1 : scaleY;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(sx, groundY);
-    ctx.scale(dir, 1);
-    ctx.imageSmoothingEnabled = false;
+    ctx.scale(dir * tx, ty);
+    ctx.imageSmoothingEnabled = !!smooth;
+    if (smooth) ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       sprite.img,
       frame * DOG_FRAME_W, row * DOG_FRAME_H, DOG_FRAME_W, DOG_FRAME_H,
       -DOG_FRAME_CX * k, -DOG_FRAME_GROUND * k, DOG_FRAME_W * k, DOG_FRAME_H * k
+    );
+    ctx.restore();
+  }
+
+  function drawVinishDogFrame(sprite, info, k, sx, groundY, dir, alpha, breed) {
+    if (!sprite || !sprite.loaded || !info || alpha <= 0.001) return;
+    var sh = DOG_VINISH_SHEET;
+    var shiftY = breed && breed.name === 'german-shepherd' && info.clip === 'sit' ? 63 : 0;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(sx, groundY);
+    ctx.scale(dir, 1);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (shiftY) {
+      ctx.beginPath();
+      ctx.rect(-sh.cx * k, -sh.ground * k, sh.frameW * k, sh.frameH * k);
+      ctx.clip();
+    }
+    ctx.drawImage(
+      sprite.img,
+      info.frame * sh.frameW, info.row * sh.frameH, sh.frameW, sh.frameH,
+      -sh.cx * k, (-sh.ground + shiftY) * k, sh.frameW * k, sh.frameH * k
     );
     ctx.restore();
   }
@@ -1533,23 +1619,20 @@
     var unit = H * 0.135 * dogGroundScale(d.by) * d.sizeVar * viewScale;
     var k = unit / (DOG_FRAME_UNIT * breed.size);
     var dogSize = unit * breed.size;
-    if (PIXEL_ART_STYLE) {
-      drawPixelDogShadow(sx, groundY, dogSize * (rx * 0.96 + 0.13), light);
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.16 + 0.14 * light).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(sx, groundY + dogSize * 0.02, dogSize * (rx * 0.96 + 0.13), dogSize * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    var info = vinishDogFrameInfo(d);
+    if (d.prevFrameInfo && d.poseBlend < 1) {
+      drawVinishDogFrame(sprite, d.prevFrameInfo, k, sx, groundY, d.dir, 1 - d.poseBlend, breed);
+      drawVinishDogFrame(sprite, info, k, sx, groundY, d.dir, d.poseBlend, breed);
     } else {
-      ctx.save();
-      ctx.fillStyle = 'rgba(18, 46, 22, ' + (0.16 + 0.14 * light).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.ellipse(sx, groundY + dogSize * 0.02, dogSize * (rx * 0.96 + 0.13), dogSize * 0.11, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawVinishDogFrame(sprite, info, k, sx, groundY, d.dir, 1, breed);
     }
-    var curFrame = dogSpriteFrame(d, d.spriteRow);
-    if (d.prevSpriteRow >= 0 && d.poseBlend < 1) {
-      drawDogSpriteFrame(sprite, d.prevSpriteRow, d.prevSpriteFrame, k, sx, groundY, d.dir, 1 - d.poseBlend);
-      drawDogSpriteFrame(sprite, d.spriteRow, curFrame, k, sx, groundY, d.dir, d.poseBlend);
-    } else {
-      drawDogSpriteFrame(sprite, d.spriteRow, curFrame, k, sx, groundY, d.dir, 1);
-    }
+    d.lastFrameInfo = info;
   }
 
   function drawCat(c, sx, groundY) {
@@ -1581,27 +1664,31 @@
     }
   }
 
-  function drawBigCatClipFrame(sprite, clipName, frame, k, sx, groundY, dir, alpha) {
+  function drawBigCatClipFrame(sprite, clipName, frame, k, sx, groundY, dir, alpha, sheet) {
     if (!sprite || !sprite.loaded || alpha <= 0.001) return;
-    var c = bigCatClip(clipName);
+    var cfg = bigCatSheetConfig(sheet);
+    var c = bigCatClip(clipName, sheet);
     var f = Math.max(0, Math.min(c.frames - 1, frame | 0));
-    var row = c.startRow + Math.floor(f / BIG_CAT_SHEET_COLS);
-    var col = f % BIG_CAT_SHEET_COLS;
+    var row = c.startRow + Math.floor(f / cfg.cols);
+    var col = f % cfg.cols;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(sx, groundY);
     ctx.scale(dir, 1);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = cfg.smooth;
+    if (cfg.smooth) ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       sprite.img,
-      col * DOG_FRAME_W, row * DOG_FRAME_H, DOG_FRAME_W, DOG_FRAME_H,
-      -DOG_FRAME_CX * k, -DOG_FRAME_GROUND * k, DOG_FRAME_W * k, DOG_FRAME_H * k
+      col * cfg.frameW, row * cfg.frameH, cfg.frameW, cfg.frameH,
+      -cfg.cx * k, -cfg.ground * k, cfg.frameW * k, cfg.frameH * k
     );
     ctx.restore();
   }
 
   function drawBigCat(b, sx, groundY) {
-    var breed = BIG_CAT_BREEDS[b.breedIndex] || BIG_CAT_BREEDS[0];
+    var breed = bigCatBreed(b);
+    var sheet = bigCatSheetName(b);
+    var sheetCfg = bigCatSheetConfig(sheet);
     var sprite = preloadBigCatSprite(b.breedIndex);
     if (!sprite || !sprite.loaded) return;
     var light = sceneLight();
@@ -1610,7 +1697,7 @@
     var bigSize = unit / breed.size;
     var basePose = b.trans ? b.trans.target : b.pose;
     var widthFactor = (basePose === 'sit' || basePose === 'lie') ? 0.26 : 0.31;
-    if (PIXEL_ART_STYLE) {
+    if (PIXEL_ART_STYLE && !sheetCfg.smooth) {
       drawPixelDogShadow(sx, groundY, bigSize * widthFactor, light);
     } else {
       ctx.save();
@@ -1624,10 +1711,10 @@
     if (b.fade) {
       var eased = b.fade.age / b.fade.dur;
       eased = eased * eased * (3 - 2 * eased);
-      drawBigCatClipFrame(sprite, b.fade.anim.clip, b.fade.anim.frame, k, sx, groundY, b.dir, 1 - eased);
-      drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, eased);
+      drawBigCatClipFrame(sprite, b.fade.anim.clip, b.fade.anim.frame, k, sx, groundY, b.dir, 1 - eased, sheet);
+      drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, eased, sheet);
     } else {
-      drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, 1);
+      drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, 1, sheet);
     }
   }
 
@@ -2053,16 +2140,24 @@
     previewBadge.className = 'preview-badge';
     previewBadge.textContent = 'Preview - test area';
     document.body.appendChild(previewBadge);
+    var previewCredit = document.createElement('a');
+    previewCredit.className = 'preview-credit';
+    previewCredit.href = 'https://vinish.dev/free-2d-game-assets';
+    previewCredit.target = '_blank';
+    previewCredit.rel = 'noopener noreferrer';
+    previewCredit.textContent = 'Dogs, Tigers and White Tigers by vinish.dev (https://vinish.dev/free-2d-game-assets), CC BY 4.0';
+    document.body.appendChild(previewCredit);
     window.tvScreensaverDebug = function () {
-      var stats = { total: dogs.length, onScreen: 0, leaving: 0, walking: 0, zooming: 0, sniffing: 0, barking: 0, idle: 0, scale: viewScale, breeds: {} };
+      var stats = { total: dogs.length, onScreen: 0, leaving: 0, walking: 0, trotting: 0, zooming: 0, sitting: 0, barking: 0, idle: 0, scale: viewScale, breeds: {} };
       for (var i = 0; i < dogs.length; i++) {
         var d = dogs[i];
         var breed = DOG_BREEDS[d.breedIndex] || DOG_BREEDS[0];
         stats.breeds[breed.name] = (stats.breeds[breed.name] || 0) + 1;
         if (d.leaving) stats.leaving++;
         else if (d.state === 'walk') stats.walking++;
+        else if (d.state === 'trot') stats.trotting++;
         else if (d.state === 'zoom') stats.zooming++;
-        else if (d.state === 'sniff') stats.sniffing++;
+        else if (d.state === 'sit' || d.state === 'sniff') stats.sitting++;
         else if (d.state === 'bark') stats.barking++;
         else stats.idle++;
         if (d.x > camera.x && d.x < camera.x + W) stats.onScreen++;

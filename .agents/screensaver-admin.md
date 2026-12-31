@@ -232,15 +232,34 @@ is initial factor × height multiplier.
   content/settings changes via SSE immediately and new HTML on their next page
   load/restart, or immediately via the optional reload event. Existing pages
   must already contain the `reload` handler to respond.
-- **Current pixel-art pets variant (live and preview):**
-  `public/screensavers/christmas/index.html` and
-  `public/screensavers/christmas-preview/index.html` currently serve the
-  pixel-art pets variant instead of the winter tree scene. It draws a pixel-art
-  meadow with 12 dog breeds, 8 cat breeds, and 3 big cats (lion, tiger, white
-  tiger) from 2× resolution sprite sheets in `media/` (dogs: idle/walk/sniff/
-  bark/zoom; cats: sit/walk/groom/meow/pounce; big cats: walk/roar/run/
-  lie). Up to 7 dogs, 4 cats, and 3 big cats; the big cats spawn at a
-  further-back depth and render larger than the foreground pets. Content
+- **Current pets variant (live: pixel art; preview: new smooth animals only):**
+  `public/screensavers/christmas/index.html` serves the original pixel-art pets
+  variant instead of the winter tree scene: a pixel-art meadow with 12 dog
+  breeds, 8 cat breeds, and 3 big cats (lion, tiger, white tiger) from
+  2× resolution sprite sheets in `media/` (dogs: idle/walk/sniff/bark/zoom;
+  cats: sit/walk/groom/meow/pounce; big cats: walk/roar/run/lie); up to 7 dogs,
+  4 cats, and 3 big cats, with big cats at a further-back depth and larger than
+  foreground pets. Live is unchanged by the preview tests.
+  **Preview shows only new smooth animals (no old pixel animals):** all dogs
+  are the 8 **Vinish dogs** (`DOG_BREEDS`: golden-retriever, german-shepherd,
+  siberian-husky, dalmatian, beagle, corgi, dachshund, pug;
+  `christmas-preview/media/dog-vinish-*.png`, 12×6 atlas of 352×272 cells,
+  ground line y=260, faces right). One of each breed is seeded, dog limit
+  8–10; animations are idle/walk/trot/run/sit/bark (6/8/12/14/6/10 fps).
+  States walk/trot/zoom move at 24–36 / 52–72 / 100–145 px/s; leaving runs
+  off; clip changes use a ~60ms crossfade and eased velocity (`vx`). The German
+  shepherd sit row is drawn shifted 63 px down (clipped to its cell) because
+  the source sheet places that pose too high, so its paws land on the ground
+  line instead of jumping upward. All cats
+  are disabled (`CAT_BREEDS = []`, `catLimit() = 0`). All 3–4 big cats are
+  smooth Vinish tigers only (`BIG_CAT_BREEDS` = tiger, white tiger;
+  `media/bigcat-vinish-tiger.png`, `bigcat-vinish-white-tiger.png`; 12×6 atlas
+  of 432×192 cells; clips idle, walk, trot, run, sit, roar; `lie` maps to sit).
+  No pixel dog/cat/lion sheets are preloaded or drawn in preview. Smooth
+  animals draw with image smoothing enabled. Source and credit (CC BY 4.0,
+  required): preview bottom-left credit link and
+  `christmas-preview/media/CREDITS-vinish-dogs.txt` /
+  `CREDITS-vinish-big-cats.txt`. Content
   messages (`headline`/`subtext`), reminders, and SSE/admin APIs are retained. The `#birthdayPreview`
   decorative-letter overlay engine is also retained, but its `lines` array is
   currently empty, so no celebration message is displayed; add future messages
