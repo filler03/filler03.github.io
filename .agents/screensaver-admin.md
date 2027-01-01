@@ -275,8 +275,10 @@ replaces the existing value instead of inserting at its left edge.
   immediately spawns a replacement (same species when possible, different
   breed where available), so the active count stays within the selected range
   while the cast randomly changes. Saving a changed `minAnimals`/`maxAnimals`
-  broadcasts a `settings` SSE event and the page immediately calls
-  `seedScene(maxAnimalCount())` so the new count appears at once.
+  broadcasts a `settings` SSE event and the page adjusts the live cast in
+  place without reseeding: excess animals (beyond each species limit/new max)
+  run off, and if the active count is below the new min, replacements are
+  spawned at once; existing animals that fit the new range stay put.
   No pixel dog/cat/lion sheets are preloaded or drawn. Vinish dog/big-cat
   sheets are lazy-loaded per breed on first use (no bulk preload of all 11
   sheets), and `pruneUnusedSprites()` releases unreferenced cached image

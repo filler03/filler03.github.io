@@ -1058,6 +1058,25 @@
     ensureMinimumAnimals(kind, animal.breedIndex);
   }
 
+  function retireExcess(list, count) {
+    for (var i = list.length - 1; i >= 0 && count > 0; i--) {
+      if (list[i].leaving) continue;
+      startLeaving(list[i]);
+      count--;
+    }
+  }
+
+  function adjustAnimalsToRange() {
+    if (W <= 0 || H <= 0) return;
+    var overDogs = activeDogsCount() - dogLimit();
+    if (overDogs > 0) retireExcess(dogs, overDogs);
+    var overBigCats = activeBigCatsCount() - bigCatLimit();
+    if (overBigCats > 0) retireExcess(bigCats, overBigCats);
+    var overCats = activeCatsCount() - catLimit();
+    if (overCats > 0) retireExcess(cats, overCats);
+    ensureMinimumAnimals();
+  }
+
   function updateDogs(dt) {
     for (var i = dogs.length - 1; i >= 0; i--) {
       var d = dogs[i];
@@ -1080,18 +1099,17 @@
   }
 
   function manageDogs() {
-    var visible = settledVisibleDogs();
+    var activeDogs = activeDogsCount();
     var limit = dogLimit();
     var total = activeAnimalCount();
     var maxA = maxAnimalCount();
     var minA = minAnimalCount();
-    if (visible > limit) {
+    if (activeDogs > limit) {
       var candidates = [];
       for (var i = 0; i < dogs.length; i++) {
-        var d = dogs[i];
-        if (!d.leaving && d.x > camera.x - W * 0.04 && d.x < camera.x + W * 1.04) candidates.push(d);
+        if (!dogs[i].leaving) candidates.push(dogs[i]);
       }
-      var send = Math.min(2, visible - limit);
+      var send = Math.min(2, activeDogs - limit);
       for (var n = 0; n < send && candidates.length; n++) {
         var idx = Math.floor(Math.random() * candidates.length);
         startLeaving(candidates[idx]);
@@ -1099,10 +1117,10 @@
       }
       return;
     }
-    if (sceneElapsed - lastIncomingAt > 7 && visible < limit && total < maxA && Math.random() < 0.55) {
+    if (sceneElapsed - lastIncomingAt > 7 && activeDogs < limit && total < maxA && Math.random() < 0.55) {
       lastIncomingAt = sceneElapsed;
       spawnIncomingDog();
-    } else if (visible < limit && total < maxA && total < minA && sceneElapsed - lastIncomingAt > 3) {
+    } else if (activeDogs < limit && total < maxA && total < minA && sceneElapsed - lastIncomingAt > 3) {
       lastIncomingAt = sceneElapsed;
       spawnIncomingDog();
     }
@@ -1506,18 +1524,17 @@
   }
 
   function manageBigCats() {
-    var visible = settledVisibleBigCats();
+    var activeBigCats = activeBigCatsCount();
     var limit = bigCatLimit();
     var total = activeAnimalCount();
     var maxA = maxAnimalCount();
     var minA = minAnimalCount();
-    if (visible > limit) {
+    if (activeBigCats > limit) {
       var candidates = [];
       for (var i = 0; i < bigCats.length; i++) {
-        var b = bigCats[i];
-        if (!b.leaving && b.x > camera.x - W * 0.04 && b.x < camera.x + W * 1.04) candidates.push(b);
+        if (!bigCats[i].leaving) candidates.push(bigCats[i]);
       }
-      var send = Math.min(1, visible - limit);
+      var send = Math.min(1, activeBigCats - limit);
       for (var n = 0; n < send && candidates.length; n++) {
         var idx = Math.floor(Math.random() * candidates.length);
         startLeaving(candidates[idx]);
@@ -1525,10 +1542,10 @@
       }
       return;
     }
-    if (sceneElapsed - lastBigCatIncomingAt > 12 && visible < limit && total < maxA && Math.random() < 0.35) {
+    if (sceneElapsed - lastBigCatIncomingAt > 12 && activeBigCats < limit && total < maxA && Math.random() < 0.35) {
       lastBigCatIncomingAt = sceneElapsed;
       spawnIncomingBigCat();
-    } else if (visible < limit && total < maxA && total < minA && sceneElapsed - lastBigCatIncomingAt > 5) {
+    } else if (activeBigCats < limit && total < maxA && total < minA && sceneElapsed - lastBigCatIncomingAt > 5) {
       lastBigCatIncomingAt = sceneElapsed;
       spawnIncomingBigCat();
     }
@@ -2778,9 +2795,9 @@
       config.maxScale = highScale;
     }
     if (config.maxAnimals !== prevMaxAnimals || config.minAnimals !== prevMinAnimals) {
-      if (W > 0 && H > 0) seedScene(maxAnimalCount());
       lastIncomingAt = -10;
       lastBigCatIncomingAt = -10;
+      adjustAnimalsToRange();
     }
     viewScale = Math.max(config.minScale, Math.min(config.maxScale, viewScale));
     camera.speed = Math.max(-config.maxScrollSpeed, Math.min(config.maxScrollSpeed, camera.speed));
