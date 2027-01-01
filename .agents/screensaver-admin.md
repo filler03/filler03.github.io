@@ -209,8 +209,8 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
 |---|---|---|---|
 | `scrollSpeedSensitivity` | `30` | 1–200 | Camera px/s added/subtracted per left/right press |
 | `maxScrollSpeed` | `140` | 10–600 | Actual CSS px/s cap on signed camera speed in either direction (no viewport scaling) |
-| `minAnimals` | `2` | 0–20 | Minimum total animals (dogs + big cats); seed picks between min and max, arrivals/rescues honor it |
-| `maxAnimals` | `4` | 1–20 | Maximum total animals shown at once (must be ≥ min); lowering it sends excess animals off-screen |
+| `minAnimals` | `2` | 0–20 | Minimum active total animals (dogs + big cats); seed picks between min and max, departures at min immediately spawn a replacement |
+| `maxAnimals` | `4` | 1–20 | Maximum active total animals (must be ≥ min); lowering it sends excess animals off-screen |
 | `pollSeconds` | `600` | 5–3600 | Legacy poll interval for the old pre-SSE TV page only |
 | `resetLocalStorage` | `false` | boolean | One-shot TV local-storage reset request |
 
@@ -268,8 +268,13 @@ replaces the existing value instead of inserting at its left edge.
   tiger at the default max 4. `lie`/`sit` use idle frames; the lion roar row is
   idle with a synthetic head-lift, and trot replays walk frames faster.
   `minAnimals` (default 2, 0–20) and `maxAnimals` (default 4, 1–20) control the
-  total `dogs + cats + bigCats` range: seeding picks between them, arrivals and
-  rescues gate on that range. Saving a changed `minAnimals`/`maxAnimals`
+  active `dogs + cats + bigCats` range (leaving animals do not count): seeding
+  picks between them, arrivals/rescues gate on that range, and every animal
+  has a random stay timer (dogs 12–32 s, big cats 18–48 s) after which it runs
+  off-screen and a new one can enter. A departure while at `minAnimals`
+  immediately spawns a replacement (same species when possible, different
+  breed where available), so the active count stays within the selected range
+  while the cast randomly changes. Saving a changed `minAnimals`/`maxAnimals`
   broadcasts a `settings` SSE event and the page immediately calls
   `seedScene(maxAnimalCount())` so the new count appears at once.
   No pixel dog/cat/lion sheets are preloaded or drawn. Vinish dog/big-cat

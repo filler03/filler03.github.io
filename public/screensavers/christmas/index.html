@@ -770,6 +770,8 @@
     roar: [1.8, 2.8],
     run: [1.6, 2.6]
   };
+  var DOG_STAY_RANGE = [12, 32];
+  var BIG_CAT_STAY_RANGE = [18, 48];
   var bigCatSpriteCache = {};
 
   function rand(min, max) {
@@ -798,6 +800,34 @@
 
   function animalCount() {
     return dogs.length + cats.length + bigCats.length;
+  }
+
+  function activeDogsCount() {
+    var n = 0;
+    for (var i = 0; i < dogs.length; i++) {
+      if (!dogs[i].leaving) n++;
+    }
+    return n;
+  }
+
+  function activeCatsCount() {
+    var n = 0;
+    for (var i = 0; i < cats.length; i++) {
+      if (!cats[i].leaving) n++;
+    }
+    return n;
+  }
+
+  function activeBigCatsCount() {
+    var n = 0;
+    for (var i = 0; i < bigCats.length; i++) {
+      if (!bigCats[i].leaving) n++;
+    }
+    return n;
+  }
+
+  function activeAnimalCount() {
+    return activeDogsCount() + activeCatsCount() + activeBigCatsCount();
   }
 
   function maxAnimalCount() {
@@ -847,6 +877,7 @@
       prevFrameInfo: null,
       spriteRow: -1,
       poseBlend: 1,
+      dwellTimer: opts.dwellTimer != null ? opts.dwellTimer : rand(DOG_STAY_RANGE[0], DOG_STAY_RANGE[1]),
       leaving: false
     };
     d.spriteRow = vinishDogClipRow(d);
@@ -934,6 +965,10 @@
     var leftBound = camera.x - W * 0.08;
     var rightBound = camera.x + W * 1.08;
     updateVinishDog(d, dt, leftBound, rightBound);
+    if (!d.leaving) {
+      d.dwellTimer -= dt;
+      if (d.dwellTimer <= 0) retireAnimal(d, 'dog');
+    }
     var info = vinishDogFrameInfo(d);
     if (d.spriteRow !== info.row) {
       d.prevFrameInfo = d.lastFrameInfo;
@@ -954,6 +989,73 @@
     else d.dir = d.x < center ? -1 : 1;
     d.runSpeed = rand(165, 225);
     resetDogClipPhase(d);
+  }
+
+  function spawnIncomingDog(opts) {
+    opts = opts || {};
+    var fromLeft = opts.fromLeft != null ? opts.fromLeft : Math.random() < 0.5;
+    var breedIndex = opts.breedIndex;
+    if (breedIndex == null && opts.avoidBreedIndex != null && DOG_BREEDS.length > 1) {
+      breedIndex = randInt(0, DOG_BREEDS.length - 2);
+      if (breedIndex >= opts.avoidBreedIndex) breedIndex++;
+    }
+    var d = createDog({
+      breedIndex: breedIndex,
+      x: fromLeft ? camera.x - 110 : camera.x + W + 110,
+      by: opts.by != null ? opts.by : rand(0.78, 0.93),
+      dir: fromLeft ? 1 : -1,
+      state: 'walk',
+      stateTimer: rand(2.5, 4.5),
+      dwellTimer: opts.dwellTimer
+    });
+    d.walkSpeed = opts.walkSpeed != null ? opts.walkSpeed : rand(24, 36);
+    dogs.push(d);
+    return d;
+  }
+
+  function spawnIncomingBigCat(opts) {
+    opts = opts || {};
+    var fromLeft = opts.fromLeft != null ? opts.fromLeft : Math.random() < 0.5;
+    var breedIndex = opts.breedIndex;
+    if (breedIndex == null && opts.avoidBreedIndex != null && BIG_CAT_BREEDS.length > 1) {
+      breedIndex = randInt(0, BIG_CAT_BREEDS.length - 2);
+      if (breedIndex >= opts.avoidBreedIndex) breedIndex++;
+    }
+    var b = createBigCat({
+      breedIndex: breedIndex,
+      x: fromLeft ? camera.x - 160 : camera.x + W + 160,
+      by: opts.by != null ? opts.by : rand(0.695, 0.752),
+      dir: fromLeft ? 1 : -1,
+      state: 'walk',
+      stateTimer: rand(3.0, 5.0),
+      dwellTimer: opts.dwellTimer
+    });
+    bigCats.push(b);
+    return b;
+  }
+
+  function ensureMinimumAnimals(preferKind, avoidBreedIndex) {
+    var guard = 0;
+    var minA = minAnimalCount();
+    while (activeAnimalCount() < minA && guard++ < 20) {
+      var dogCap = dogLimit() - activeDogsCount();
+      var bigCap = bigCatLimit() - activeBigCatsCount();
+      if (dogCap <= 0 && bigCap <= 0) break;
+      var pickBig;
+      if (preferKind === 'bigCat' && bigCap > 0) pickBig = true;
+      else if (preferKind === 'dog' && dogCap > 0) pickBig = false;
+      else pickBig = bigCap > 0 && (dogCap <= 0 || Math.random() < 0.5);
+      if (pickBig) spawnIncomingBigCat({ avoidBreedIndex: avoidBreedIndex });
+      else spawnIncomingDog({ avoidBreedIndex: avoidBreedIndex });
+      preferKind = null;
+      avoidBreedIndex = null;
+    }
+  }
+
+  function retireAnimal(animal, kind) {
+    if (animal.leaving) return;
+    startLeaving(animal);
+    ensureMinimumAnimals(kind, animal.breedIndex);
   }
 
   function updateDogs(dt) {
@@ -980,7 +1082,7 @@
   function manageDogs() {
     var visible = settledVisibleDogs();
     var limit = dogLimit();
-    var total = animalCount();
+    var total = activeAnimalCount();
     var maxA = maxAnimalCount();
     var minA = minAnimalCount();
     if (visible > limit) {
@@ -997,30 +1099,12 @@
       }
       return;
     }
-    if (sceneElapsed - lastIncomingAt > 7 && visible < limit && total < maxA && (Math.random() < 0.55 || total < minA)) {
+    if (sceneElapsed - lastIncomingAt > 7 && visible < limit && total < maxA && Math.random() < 0.55) {
       lastIncomingAt = sceneElapsed;
-      var fromLeft = Math.random() < 0.5;
-      var incoming = createDog({
-        x: fromLeft ? camera.x - 110 : camera.x + W + 110,
-        by: rand(0.78, 0.93),
-        dir: fromLeft ? 1 : -1,
-        state: 'walk',
-        stateTimer: rand(2.5, 4.5)
-      });
-      incoming.walkSpeed = rand(24, 36);
-      dogs.push(incoming);
-    } else if (visible < limit && total < maxA && (visible < 2 || total < minA) && sceneElapsed - lastIncomingAt > 3) {
+      spawnIncomingDog();
+    } else if (visible < limit && total < maxA && total < minA && sceneElapsed - lastIncomingAt > 3) {
       lastIncomingAt = sceneElapsed;
-      var fromLeft2 = Math.random() < 0.5;
-      var rescue = createDog({
-        x: fromLeft2 ? camera.x - 90 : camera.x + W + 90,
-        by: rand(0.79, 0.93),
-        dir: fromLeft2 ? 1 : -1,
-        state: 'walk',
-        stateTimer: rand(2.5, 4.0)
-      });
-      rescue.walkSpeed = rand(26, 38);
-      dogs.push(rescue);
+      spawnIncomingDog();
     }
   }
 
@@ -1255,6 +1339,7 @@
       trans: null,
       fade: null,
       vx: 0,
+      dwellTimer: opts.dwellTimer != null ? opts.dwellTimer : rand(BIG_CAT_STAY_RANGE[0], BIG_CAT_STAY_RANGE[1]),
       leaving: false
     };
     preloadBigCatSprite(b.breedIndex);
@@ -1351,6 +1436,10 @@
   }
 
   function updateBigCat(b, dt) {
+    if (!b.leaving) {
+      b.dwellTimer -= dt;
+      if (b.dwellTimer <= 0) retireAnimal(b, 'bigCat');
+    }
     if (b.fade) {
       b.fade.age += dt;
       if (b.fade.age >= b.fade.dur) b.fade = null;
@@ -1419,7 +1508,7 @@
   function manageBigCats() {
     var visible = settledVisibleBigCats();
     var limit = bigCatLimit();
-    var total = animalCount();
+    var total = activeAnimalCount();
     var maxA = maxAnimalCount();
     var minA = minAnimalCount();
     if (visible > limit) {
@@ -1436,28 +1525,12 @@
       }
       return;
     }
-    if (sceneElapsed - lastBigCatIncomingAt > 12 && visible < limit && total < maxA && (Math.random() < 0.35 || total < minA)) {
+    if (sceneElapsed - lastBigCatIncomingAt > 12 && visible < limit && total < maxA && Math.random() < 0.35) {
       lastBigCatIncomingAt = sceneElapsed;
-      var fromLeft = Math.random() < 0.5;
-      var incoming = createBigCat({
-        x: fromLeft ? camera.x - 160 : camera.x + W + 160,
-        by: rand(0.695, 0.752),
-        dir: fromLeft ? 1 : -1,
-        state: 'walk',
-        stateTimer: rand(3.0, 5.0)
-      });
-      bigCats.push(incoming);
-    } else if (visible < limit && total < maxA && (visible < 2 || total < minA) && sceneElapsed - lastBigCatIncomingAt > 5) {
+      spawnIncomingBigCat();
+    } else if (visible < limit && total < maxA && total < minA && sceneElapsed - lastBigCatIncomingAt > 5) {
       lastBigCatIncomingAt = sceneElapsed;
-      var fromLeft2 = Math.random() < 0.5;
-      var rescue = createBigCat({
-        x: fromLeft2 ? camera.x - 150 : camera.x + W + 150,
-        by: rand(0.695, 0.752),
-        dir: fromLeft2 ? 1 : -1,
-        state: 'walk',
-        stateTimer: rand(3.0, 4.5)
-      });
-      bigCats.push(rescue);
+      spawnIncomingBigCat();
     }
   }
 
