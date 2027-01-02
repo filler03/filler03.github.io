@@ -506,12 +506,22 @@
     hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, holdMs || 2800);
   }
 
+  function controlledStateLabel(a) {
+    if (!a) return '';
+    if (a.isBigCat) return titleCaseName(a.pose || a.state || '');
+    if (a.isCat) return titleCaseName(a.state || '');
+    if (a.state === 'zoom') return 'Run';
+    if (a.state === 'trot') return 'Trot';
+    return titleCaseName(a.state || '');
+  }
+
   function showControlHud() {
     if (controlMode === 'selecting') {
       var label = highlightedAnimal && animalInScene(highlightedAnimal) ? controlAnimalLabel(highlightedAnimal) : '';
       showHud('Choose an animal: Left/Right cycle | Select confirm | Down cancel' + (label ? ' — ' + label : ''), 4200);
     } else if (controlMode === 'controlled' && controlledAnimal && animalInScene(controlledAnimal)) {
-      showHud('Controlling ' + controlAnimalLabel(controlledAnimal) + ': Left/Right walk/run | Up stand | Down rest | Select release', 4200);
+      var stateLabel = controlledStateLabel(controlledAnimal);
+      showHud('Controlling ' + controlAnimalLabel(controlledAnimal) + (stateLabel ? ' (' + stateLabel + ')' : '') + ': Left/Right move/run/brake | Up stand | Down rest | Select release', 4200);
     } else if (controlMode === 'free') {
       showHud('Press Select to choose an animal');
     }
@@ -928,6 +938,20 @@
     showControlHud();
   }
 
+  function setControlledWalkOrRun(a, gait) {
+    a.controlGait = gait;
+    if (a.isBigCat) setControlledBigCatPose(a, gait === 'run' ? 'run' : 'walk');
+    else if (a.isCat) setControlledCatState(a, 'walk');
+    else setControlledDogState(a, gait === 'run' ? 'zoom' : 'walk');
+  }
+
+  function stopControlledMotion(a) {
+    a.controlGait = 'walk';
+    if (a.isBigCat) setControlledBigCatPose(a, 'idle');
+    else if (a.isCat) setControlledCatState(a, 'sit');
+    else setControlledDogState(a, 'idle');
+  }
+
   function moveControlledAnimal(direction) {
     var a = controlledAnimal;
     if (!a || !animalInScene(a) || a.leaving) return;
@@ -935,20 +959,15 @@
     if (a.isBigCat) moving = a.pose === 'walk' || a.pose === 'run' || !!(a.trans && (a.trans.target === 'walk' || a.trans.target === 'run'));
     else if (a.isCat) moving = a.state === 'walk' || a.state === 'pounce';
     else moving = a.state === 'walk' || a.state === 'zoom' || a.state === 'trot';
-    var sameDir = moving && a.dir === direction;
-    a.dir = direction;
     if (!moving) {
-      a.controlGait = 'walk';
-      if (a.isBigCat) setControlledBigCatPose(a, 'walk');
-      else if (a.isCat) setControlledCatState(a, 'walk');
-      else setControlledDogState(a, 'walk');
+      a.dir = direction;
+      setControlledWalkOrRun(a, 'walk');
+    } else if (a.dir === direction) {
+      if (a.controlGait !== 'run') setControlledWalkOrRun(a, 'run');
+    } else if (a.controlGait === 'run') {
+      setControlledWalkOrRun(a, 'walk');
     } else {
-      if (!a.controlGait) a.controlGait = 'walk';
-      if (sameDir) a.controlGait = a.controlGait === 'walk' ? 'run' : 'walk';
-      var target = a.controlGait === 'run' ? 'run' : 'walk';
-      if (a.isBigCat) setControlledBigCatPose(a, target);
-      else if (a.isCat) setControlledCatState(a, 'walk');
-      else setControlledDogState(a, a.controlGait === 'run' ? 'zoom' : 'walk');
+      stopControlledMotion(a);
     }
     showControlHud();
   }
@@ -973,7 +992,9 @@
       current = moving ? null : a.state;
     }
     var idx = current == null ? -1 : states.indexOf(current);
-    var target = idx < 0 ? states[0] : states[(idx + 1) % states.length];
+    var target;
+    if (moving) target = states.length > 1 ? states[1] : states[0];
+    else target = idx < 0 ? (states.length > 1 ? states[1] : states[0]) : states[(idx + 1) % states.length];
     a.controlGait = 'walk';
     if (a.isBigCat) setControlledBigCatPose(a, target);
     else if (a.isCat) setControlledCatState(a, target);
@@ -1013,6 +1034,20 @@
     return a.isBigCat ? Math.max(80, unit * 0.62) : Math.max(50, unit * 0.48);
   }
 
+  function keepControlledAtEdge(a) {
+    var margin = controlledScreenMargin(a);
+    var sx = a.x - camera.x;
+    if (sx > W - margin) {
+      var over = sx - (W - margin);
+      if (a.vx > 0) camera.x += over;
+      else a.x -= over;
+    } else if (sx < margin) {
+      var under = margin - sx;
+      if (a.vx < 0) camera.x -= under;
+      else a.x += under;
+    }
+  }
+
   function updateControlledDog(d, dt) {
     var speed = d.state === 'zoom' ? CONTROL_DOG_RUN_SPEED : (d.state === 'walk' ? CONTROL_DOG_WALK_SPEED : 0);
     var targetVx = d.dir * speed;
@@ -1020,20 +1055,7 @@
     d.vx += (targetVx - d.vx) * Math.min(1, dt * ease);
     if (Math.abs(d.vx) < 0.15) d.vx = 0;
     d.x += d.vx * dt;
-    var margin = controlledScreenMargin(d);
-    if (d.x < margin) {
-      d.x = margin;
-      if (d.vx < 0) {
-        d.vx = 0;
-        if (d.state === 'walk' || d.state === 'zoom') setControlledDogState(d, 'idle');
-      }
-    } else if (d.x > W - margin) {
-      d.x = W - margin;
-      if (d.vx > 0) {
-        d.vx = 0;
-        if (d.state === 'walk' || d.state === 'zoom') setControlledDogState(d, 'idle');
-      }
-    }
+    keepControlledAtEdge(d);
   }
 
   function updateControlledCat(c, dt) {
@@ -1042,9 +1064,7 @@
     c.vx += (targetVx - c.vx) * Math.min(1, dt * (speed === 0 ? 8 : 5));
     if (Math.abs(c.vx) < 0.15) c.vx = 0;
     c.x += c.vx * dt;
-    var margin = controlledScreenMargin(c);
-    if (c.x < margin) { c.x = margin; c.vx = 0; if (c.state === 'walk') setControlledCatState(c, 'sit'); }
-    else if (c.x > W - margin) { c.x = W - margin; c.vx = 0; if (c.state === 'walk') setControlledCatState(c, 'sit'); }
+    keepControlledAtEdge(c);
   }
 
   function updateControlledBigCat(b, dt) {
@@ -1058,20 +1078,7 @@
     b.vx += (targetVx - b.vx) * Math.min(1, dt * accel);
     if (Math.abs(b.vx) < 0.2) b.vx = 0;
     b.x += b.vx * dt;
-    var margin = controlledScreenMargin(b);
-    if (b.x < margin) {
-      b.x = margin;
-      if (b.vx < 0) {
-        b.vx = 0;
-        if (b.pose === 'walk' || b.pose === 'run') setControlledBigCatPose(b, 'idle');
-      }
-    } else if (b.x > W - margin) {
-      b.x = W - margin;
-      if (b.vx > 0) {
-        b.vx = 0;
-        if (b.pose === 'walk' || b.pose === 'run') setControlledBigCatPose(b, 'idle');
-      }
-    }
+    keepControlledAtEdge(b);
   }
 
   function maxAnimalCount() {
@@ -2767,6 +2774,7 @@
     window.tvScreensaverDebug = function () {
       var stats = { total: dogs.length, onScreen: 0, leaving: 0, walking: 0, trotting: 0, zooming: 0, sitting: 0, barking: 0, idle: 0, scale: viewScale, breeds: {} };
       stats.controlMode = controlMode;
+      stats.cameraX = Math.round(camera.x * 100) / 100;
       stats.highlighted = highlightedAnimal ? controlAnimalLabel(highlightedAnimal) : null;
       stats.highlightedX = highlightedAnimal ? Math.round(highlightedAnimal.x) : null;
       stats.highlightedState = highlightedAnimal ? (highlightedAnimal.isBigCat ? highlightedAnimal.pose : highlightedAnimal.state) : null;

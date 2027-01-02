@@ -299,13 +299,17 @@ mobile typing replaces the existing value instead of inserting at its left edge.
   Select enters selection mode (highlighted candidate nearest screen center is
   frozen in `idle`, with a pulsing ground ring, arrow, and breed label; Left/Right
   cycles on-screen active animals using a frozen candidate list; Select confirms;
-  Down cancels). While controlling: Left/Right starts walking in that direction,
-  repeats same-direction toggles walk/run, opposite direction turns immediately;
-  Up stands to `idle`; Down cycles `idle -> sit` (dogs) or `idle -> sit -> lie`
-  (big cats); Select releases the animal back to ambient with a fresh stay timer.
-  Controlled animals count in min/max, are clamped to screen margins, and are
-  exempt from automatic turnover/range trimming unless their species cap forces
-  release. Keyboard uses arrows + Enter/Space; browser tap/click anywhere (except
+  Down cancels). While controlling: Left/Right starts walking in that direction;
+  same direction again runs (run stays run); opposite direction brakes — run
+  becomes walk, then walk becomes idle/stop; pressing a direction from idle/sit
+  starts walking that way. Up stands to `idle`; Down from moving goes straight
+  to the first rest pose (sit; big cats then cycle sit -> lie -> idle, dogs
+  sit -> idle); the HUD shows the current controlled state. Select releases the
+  animal back to ambient with a fresh stay timer. Walking/running into a screen
+  edge keeps the animal at the margin and scrolls the camera/world in that
+  direction at its movement speed (both left and right). Controlled animals
+  count in min/max and are exempt from automatic turnover/range trimming unless
+  their species cap forces release. Keyboard uses arrows + Enter/Space; browser tap/click anywhere (except
   links) triggers Select; the Android TV APK forwards D-pad and maps
   DPAD_CENTER/ENTER to `select`.
   Earlier variants remain in git: chicken at commit `dbec60c` and winter tree
