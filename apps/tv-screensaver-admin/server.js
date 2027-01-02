@@ -29,8 +29,6 @@ const EPHEMERAL_TYPES = ['ding', 'reload'];
 const EPHEMERAL_CHANNELS = ['live', 'preview'];
 
 const LIMITS = {
-  scrollSpeedSensitivity: { min: 1, max: 200, integer: false },
-  maxScrollSpeed: { min: 10, max: 600, integer: false },
   minAnimals: { min: 0, max: 20, integer: true },
   maxAnimals: { min: 1, max: 20, integer: true },
   pollSeconds: { min: 5, max: 3600, integer: true },
@@ -38,16 +36,12 @@ const LIMITS = {
 
 const DEFAULTS = {
   pollSeconds: 600,
-  scrollSpeedSensitivity: 30,
-  maxScrollSpeed: 140,
   minAnimals: 2,
   maxAnimals: 4,
 };
 
 const SETTINGS_ORDER = [
   'pollSeconds',
-  'scrollSpeedSensitivity',
-  'maxScrollSpeed',
   'minAnimals',
   'maxAnimals',
 ];

@@ -207,21 +207,17 @@ reconnect via initial SSE snapshot/heartbeat/content poll).
 
 | Key | Default | Range | Effect |
 |---|---|---|---|
-| `scrollSpeedSensitivity` | `30` | 1–200 | Camera px/s added/subtracted per left/right press |
-| `maxScrollSpeed` | `140` | 10–600 | Actual CSS px/s cap on signed camera speed in either direction (no viewport scaling) |
 | `minAnimals` | `2` | 0–20 | Minimum active total animals (dogs + big cats); seed picks between min and max, departures at min immediately spawn a replacement |
 | `maxAnimals` | `4` | 1–20 | Maximum active total animals (must be ≥ min); lowering it sends excess animals off-screen |
 | `pollSeconds` | `600` | 5–3600 | Legacy poll interval for the old pre-SSE TV page only |
 | `resetLocalStorage` | `false` | boolean | One-shot TV local-storage reset request |
 
-Camera speed is signed: left/right move one sensitivity step toward negative/positive,
-passing through `0` (still) rather than immediately reversing direction. Tree
-settings were removed from the admin panels; legacy tree values stored on old
-installs are ignored. `minAnimals`/`maxAnimals` replace them and are validated
-server-side (`minAnimals <= maxAnimals`). In both admin panels the fields are
-linked (lowering max below min updates min, and raising min above max updates
-max); number inputs are left-aligned and select-all on tap/click so mobile typing
-replaces the existing value instead of inserting at its left edge.
+Camera pan/scale and tree settings were removed from the admin panels and the
+server allowlist; legacy stored values are ignored. `minAnimals`/`maxAnimals`
+are validated server-side (`minAnimals <= maxAnimals`). In both admin panels the
+fields are linked (lowering max below min updates min, and raising min above max
+updates max); number inputs are left-aligned and select-all on tap/click so
+mobile typing replaces the existing value instead of inserting at its left edge.
 
 ## Page updates, SSE, and polling
 
@@ -294,14 +290,24 @@ replaces the existing value instead of inserting at its left edge.
   (alpha/ground sheet checker, GLB-to-sheet renderer, preview smoke test).
   Content messages (`headline`/`subtext`), reminders, SSE, and admin APIs are
   retained. The `#birthdayPreview` decorative-letter overlay engine remains,
-  but its `lines` array is empty; add future messages as
-  `{ className, words: [...] }` entries in **both** pages. Both pages also have
-  `#newyearPreview` showing "HAPPY NEWYEARS EVE" (3.4vw / max 66px, 50%
-  transparent, slow 3D-extruded rainbow letter flow, 0.7em word gaps).
-  Earlier pixel-art pets/winter-tree variants remain in git history (winter tree
-  at `a83a006`, chicken at `dbec60c`).
-  Both pages ignore server `objectDefinitions` and the old tree settings;
-  Up/Down adjusts pet visual scale (`viewScale`) and Left/Right pans the camera.
+  but its `lines` array is empty (the `#newyearPreview` overlay was removed);
+  add future messages as `{ className, words: [...] }` entries in **both**
+  pages. Earlier pixel-art pets/winter-tree variants remain in git history
+  (winter tree at `a83a006`, chicken at `dbec60c`).
+  Both pages ignore server `objectDefinitions` and the old tree settings.
+  **Interactive controls (live and preview):** there is no camera pan or scale.
+  Select enters selection mode (highlighted candidate nearest screen center is
+  frozen in `idle`, with a pulsing ground ring, arrow, and breed label; Left/Right
+  cycles on-screen active animals using a frozen candidate list; Select confirms;
+  Down cancels). While controlling: Left/Right starts walking in that direction,
+  repeats same-direction toggles walk/run, opposite direction turns immediately;
+  Up stands to `idle`; Down cycles `idle -> sit` (dogs) or `idle -> sit -> lie`
+  (big cats); Select releases the animal back to ambient with a fresh stay timer.
+  Controlled animals count in min/max, are clamped to screen margins, and are
+  exempt from automatic turnover/range trimming unless their species cap forces
+  release. Keyboard uses arrows + Enter/Space; browser tap/click anywhere (except
+  links) triggers Select; the Android TV APK forwards D-pad and maps
+  DPAD_CENTER/ENTER to `select`.
   Earlier variants remain in git: chicken at commit `dbec60c` and winter tree
   at `a83a006`. Restore page files with
   `git checkout <commit> -- public/screensavers/christmas/index.html public/screensavers/christmas-preview/index.html`.
@@ -342,7 +348,9 @@ replaces the existing value instead of inserting at its left edge.
   `apps/tv-screensaver/app/build/outputs/apk/debug/app-debug.apk` and staged on
   home-pc as `C:\Users\deploy-bot\tv-screensaver-app-debug.apk`. The app is a
   WebView shell loading `https://filler03.duckdns.org/screensavers/christmas/`;
-  the page itself is not embedded in the APK.
+  the page itself is not embedded in the APK. Version 1.1 maps D-pad
+  Left/Right/Up/Down plus Select (`KEYCODE_DPAD_CENTER`/Enter/Numpad Enter) to
+  `window.tvScreensaverKey`.
 
 ### Remote TV power and screensaver control
 

@@ -3,8 +3,6 @@
   "updateMode": "version",
   "reloadNonce": "christmas-filler-7",
   "pollSeconds": 700,
-  "scrollSpeedSensitivity": 24,
-  "maxScrollSpeed": 525,
   "minAnimals": 1,
   "maxAnimals": 5,
   "resetLocalStorage": false,

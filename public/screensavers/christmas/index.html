@@ -316,77 +316,6 @@
     75% { transform: translate3d(0.014em, -0.03em, 0) rotate(var(--r1, 3deg)); }
   }
 
-  #newyearPreview {
-    position: fixed;
-    inset: 0;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 9vmin 3vmin;
-    box-sizing: border-box;
-    pointer-events: none;
-    text-align: center;
-    overflow: hidden;
-    font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    font-size: clamp(15px, 3.4vw, 66px);
-    perspective: 1000px;
-    perspective-origin: 50% 45%;
-  }
-  .newyear-line {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    width: 100%;
-    white-space: nowrap;
-    transform-style: preserve-3d;
-  }
-  .newyear-word {
-    display: inline-flex;
-    align-items: baseline;
-    transform-style: preserve-3d;
-  }
-  .newyear-word + .newyear-word { margin-left: 0.7em; }
-  .newyear-letter {
-    display: inline-block;
-    color: hsl(var(--hue, 48) 94% 64%);
-    opacity: 0.5;
-    transform-origin: 50% 60%;
-    transform-style: preserve-3d;
-    animation: newyearFlow var(--dur, 9s) ease-in-out infinite;
-    animation-delay: var(--delay, 0s);
-    will-change: transform;
-    text-shadow:
-      0.012em 0.012em 0 hsl(var(--hue, 48) 84% 42%),
-      0.024em 0.024em 0 hsl(var(--hue, 48) 82% 38%),
-      0.036em 0.036em 0 hsl(var(--hue, 48) 80% 34%),
-      0.048em 0.048em 0 hsl(var(--hue, 48) 78% 31%),
-      0.060em 0.060em 0 hsl(var(--hue, 48) 76% 28%),
-      0.072em 0.072em 0 hsl(var(--hue, 48) 74% 25%),
-      0.084em 0.084em 0 hsl(var(--hue, 48) 72% 22%),
-      0.096em 0.096em 0 hsl(var(--hue, 48) 70% 19%),
-      0.130em 0.150em 0.220em rgba(0, 0, 0, 0.60);
-  }
-  @keyframes newyearFlow {
-    0%, 100% {
-      transform: translate3d(0, 0.10em, -16px) rotateX(6deg) rotateY(var(--r0, 0deg)) rotateZ(var(--r0, 0deg));
-    }
-    20% {
-      transform: translate3d(0, -0.04em, 10px) rotateX(-4deg) rotateY(calc(var(--r0, 0deg) + 12deg)) rotateZ(calc(var(--r0, 0deg) + 2deg));
-    }
-    40% {
-      transform: translate3d(0, -0.14em, 24px) rotateX(-7deg) rotateY(calc(var(--r0, 0deg) + 4deg)) rotateZ(var(--r0, 0deg));
-    }
-    60% {
-      transform: translate3d(0, -0.05em, 8px) rotateX(-2deg) rotateY(calc(var(--r0, 0deg) - 10deg)) rotateZ(calc(var(--r0, 0deg) - 2deg));
-    }
-    80% {
-      transform: translate3d(0, 0.04em, -10px) rotateX(3deg) rotateY(calc(var(--r0, 0deg) - 4deg)) rotateZ(var(--r0, 0deg));
-    }
-  }
 </style>
 </head>
 <body data-mode="ambient">
@@ -419,7 +348,6 @@
   <div id="hud" aria-hidden="true"></div>
 </div>
 <div id="birthdayPreview" aria-hidden="true"></div>
-<div id="newyearPreview" role="img" aria-label="HAPPY NEWYEARS EVE"></div>
 <script>
 (function () {
   'use strict';
@@ -457,17 +385,20 @@
   var ctx = el.canvas.getContext('2d');
   var W = 0;
   var H = 0;
-  var camera = { x: 0, speed: 0 };
+  var camera = { x: 0 };
   var config = {
-    scrollSpeedSensitivity: 30,
-    maxScrollSpeed: 140,
-    scaleChangeSensitivity: 0.15,
-    minScale: 0.65,
-    maxScale: 1.65,
     minAnimals: 2,
     maxAnimals: 4
   };
   var viewScale = 1.0;
+  var CONTROL_DOG_WALK_SPEED = 95;
+  var CONTROL_DOG_RUN_SPEED = 205;
+  var CONTROL_BIGCAT_WALK_SPEED = 78;
+  var CONTROL_BIGCAT_RUN_SPEED = 185;
+  var controlMode = 'free';
+  var highlightedAnimal = null;
+  var controlledAnimal = null;
+  var selectionList = [];
   var drawables = [];
   var dogs = [];
   var nextDogId = 1;
@@ -509,7 +440,6 @@
   var sceneInitialized = false;
   var PREVIEW_MODE = window.location.pathname.indexOf('/screensavers/christmas-preview') === 0;
   var STORAGE_PREFIX = PREVIEW_MODE ? 'tvs-screensaver:preview:' : 'tvs-screensaver:';
-  var SETTINGS_KEY = STORAGE_PREFIX + 'settings:v1';
   var STORAGE_SCHEMA = 2;
   var SCHEMA_KEY = STORAGE_PREFIX + 'schema';
   var DEVICE_KEY = STORAGE_PREFIX + 'device:v1';
@@ -559,35 +489,8 @@
     return id;
   }
 
-  function saveSettings() {
-    if (!LOCAL_PERSISTENCE_ENABLED) return;
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        cameraSpeed: camera.speed,
-        viewScale: viewScale
-      }));
-    } catch (e) {}
-  }
-
-  function loadSettings() {
-    if (!LOCAL_PERSISTENCE_ENABLED) return;
-    try {
-      var raw = localStorage.getItem(SETTINGS_KEY);
-      if (!raw) return;
-      var saved = JSON.parse(raw);
-      if (!saved || typeof saved !== 'object') return;
-      if (typeof saved.cameraSpeed === 'number' && isFinite(saved.cameraSpeed)) {
-        camera.speed = Math.max(-1000, Math.min(1000, Math.round(saved.cameraSpeed * 100) / 100));
-      }
-      if (typeof saved.viewScale === 'number' && isFinite(saved.viewScale)) {
-        viewScale = Math.max(0.01, Math.min(10, Math.round(saved.viewScale * 1000) / 1000));
-      }
-    } catch (e) {}
-  }
-
   if (LOCAL_PERSISTENCE_ENABLED) {
     migrateLocalStorage();
-    loadSettings();
   }
   var deviceId = ensureDeviceId();
 
@@ -596,94 +499,87 @@
     return isFinite(n) ? n : fallback;
   }
 
-  function currentCameraSpeed() {
-    return camera.speed;
-  }
-
-  function showHud() {
-    var speed = currentCameraSpeed();
-    var cameraText = 'still';
-    if (camera.speed > 0) cameraText = 'right ' + Math.round(speed) + ' px/s';
-    else if (camera.speed < 0) cameraText = 'left ' + Math.round(-speed) + ' px/s';
-    el.hud.textContent = 'Camera: ' + cameraText + ' | Size: ' + viewScale.toFixed(2) + 'x | Dogs: ' + dogs.length + ' | Cats: ' + cats.length + ' | Big cats: ' + bigCats.length;
+  function showHud(message, holdMs) {
+    el.hud.textContent = message;
     el.hud.classList.add('show');
     if (hudTimer) clearTimeout(hudTimer);
-    hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, 2400);
+    hudTimer = setTimeout(function () { el.hud.classList.remove('show'); }, holdMs || 2800);
   }
 
-  function cameraKey(direction) {
-    var next = camera.speed + direction * config.scrollSpeedSensitivity;
-    camera.speed = Math.max(-config.maxScrollSpeed, Math.min(config.maxScrollSpeed, Math.round(next * 100) / 100));
-    saveSettings();
-    showHud();
+  function showControlHud() {
+    if (controlMode === 'selecting') {
+      var label = highlightedAnimal && animalInScene(highlightedAnimal) ? controlAnimalLabel(highlightedAnimal) : '';
+      showHud('Choose an animal: Left/Right cycle | Select confirm | Down cancel' + (label ? ' — ' + label : ''), 4200);
+    } else if (controlMode === 'controlled' && controlledAnimal && animalInScene(controlledAnimal)) {
+      showHud('Controlling ' + controlAnimalLabel(controlledAnimal) + ': Left/Right walk/run | Up stand | Down rest | Select release', 4200);
+    } else if (controlMode === 'free') {
+      showHud('Press Select to choose an animal');
+    }
   }
 
-  function scaleKey(direction) {
-    var next = viewScale + direction * config.scaleChangeSensitivity;
-    viewScale = Math.max(config.minScale, Math.min(config.maxScale, Math.round(next * 100) / 100));
-    saveSettings();
-    showHud();
+  function handleControlKey(key) {
+    if (key !== 'left' && key !== 'right' && key !== 'up' && key !== 'down' && key !== 'select') return false;
+    if (controlMode === 'free') {
+      if (key === 'select') enterSelectionMode();
+      else showHud('Press Select to choose an animal');
+      return true;
+    }
+    if (controlMode === 'selecting') {
+      if (key === 'left') cycleSelection(-1);
+      else if (key === 'right') cycleSelection(1);
+      else if (key === 'down') cancelSelectionMode();
+      else if (key === 'select') confirmSelection();
+      else showControlHud();
+      return true;
+    }
+    if (controlMode === 'controlled') {
+      if (key === 'left') moveControlledAnimal(-1);
+      else if (key === 'right') moveControlledAnimal(1);
+      else if (key === 'up') standControlledAnimal();
+      else if (key === 'down') cycleControlledRest();
+      else if (key === 'select') releaseControlledAnimal('release');
+      else showControlHud();
+      return true;
+    }
+    return false;
   }
 
   window.tvScreensaverKey = function (key) {
-    if (key === 'left') cameraKey(-1);
-    else if (key === 'right') cameraKey(1);
-    else if (key === 'up') scaleKey(1);
-    else if (key === 'down') scaleKey(-1);
+    handleControlKey(key);
   };
 
   window.addEventListener('keydown', function (event) {
     var key = event.key;
     var code = event.keyCode;
-    var handled = true;
-    if (key === 'ArrowLeft' || code === 37) {
-      if (!event.repeat) cameraKey(-1);
-    } else if (key === 'ArrowRight' || code === 39) {
-      if (!event.repeat) cameraKey(1);
-    } else if (key === 'ArrowUp' || code === 38) {
-      if (!event.repeat) scaleKey(1);
-    } else if (key === 'ArrowDown' || code === 40) {
-      if (!event.repeat) scaleKey(-1);
-    } else {
-      handled = false;
-    }
-    if (handled) {
+    var action = null;
+    if (key === 'ArrowLeft' || code === 37) action = 'left';
+    else if (key === 'ArrowRight' || code === 39) action = 'right';
+    else if (key === 'ArrowUp' || code === 38) action = 'up';
+    else if (key === 'ArrowDown' || code === 40) action = 'down';
+    else if (key === 'Enter' || key === ' ' || key === 'Spacebar' || key === 'Select' || key === 'OK' || code === 13 || code === 32) action = 'select';
+    if (action) {
+      if (!event.repeat) handleControlKey(action);
       event.preventDefault();
       event.stopPropagation();
     }
   }, { passive: false });
 
-  function handleEdgeTap(clientX, clientY) {
-    var vw = W || window.innerWidth;
-    var vh = H || window.innerHeight;
-    var leftDist = clientX;
-    var rightDist = vw - clientX;
-    var topDist = clientY;
-    var bottomDist = vh - clientY;
-    var xDist = Math.min(leftDist, rightDist);
-    var yDist = Math.min(topDist, bottomDist);
-    var inX = xDist <= vw * 0.25;
-    var inY = yDist <= vh * 0.25;
-    if (!inX && !inY) return;
-    if (inX && inY) {
-      if (xDist / vw <= yDist / vh) inY = false;
-      else inX = false;
-    }
-    if (inX) cameraKey(clientX < vw / 2 ? -1 : 1);
-    else scaleKey(clientY < vh / 2 ? 1 : -1);
+  function isScreensaverTap(event) {
+    var target = event.target;
+    if (target && target.closest && target.closest('a, button, input, select, textarea')) return false;
+    return true;
   }
 
   if (window.PointerEvent) {
     document.addEventListener('pointerdown', function (event) {
-      if (event.pointerType === 'mouse') return;
-      handleEdgeTap(event.clientX, event.clientY);
+      if (!isScreensaverTap(event)) return;
+      handleControlKey('select');
       if (event.cancelable) event.preventDefault();
     }, { passive: false });
   } else {
     document.addEventListener('touchstart', function (event) {
-      var touch = event.changedTouches && event.changedTouches[0];
-      if (!touch) return;
-      handleEdgeTap(touch.clientX, touch.clientY);
+      if (!isScreensaverTap(event)) return;
+      handleControlKey('select');
       if (event.cancelable) event.preventDefault();
     }, { passive: false });
   }
@@ -830,6 +726,354 @@
     return activeDogsCount() + activeCatsCount() + activeBigCatsCount();
   }
 
+  function animalInScene(a) {
+    if (!a) return false;
+    return dogs.indexOf(a) !== -1 || cats.indexOf(a) !== -1 || bigCats.indexOf(a) !== -1;
+  }
+
+  function isControlledAnimal(a) {
+    return !!a && a === controlledAnimal;
+  }
+
+  function isProtectedAnimal(a) {
+    return !!a && (a === controlledAnimal || a === highlightedAnimal);
+  }
+
+  function titleCaseName(value) {
+    return String(value || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+
+  function controlAnimalLabel(a) {
+    if (!a) return '';
+    if (a.isBigCat) return titleCaseName((bigCatBreed(a) || {}).name || 'big cat');
+    if (a.isCat) return titleCaseName((CAT_BREEDS[a.breedIndex] || {}).name || 'cat');
+    var breed = DOG_BREEDS[a.breedIndex] || DOG_BREEDS[0];
+    return titleCaseName(breed && breed.name);
+  }
+
+  function clearControlState() {
+    controlMode = 'free';
+    highlightedAnimal = null;
+    controlledAnimal = null;
+    selectionList = [];
+  }
+
+  function isHighlightedForSelection(a) {
+    return !!a && a === highlightedAnimal && controlMode === 'selecting';
+  }
+
+  function holdHighlightedAnimalIdle(a) {
+    if (!a) return;
+    a.vx = 0;
+    if (a.isBigCat) {
+      if (a.pose !== 'idle' || a.trans) setControlledBigCatPose(a, 'idle');
+    } else if (a.isCat) {
+      setControlledCatState(a, 'sit');
+    } else if (a.state !== 'idle') {
+      setControlledDogState(a, 'idle');
+    }
+  }
+
+  function resumeHighlightedAnimal(a) {
+    if (!a || !animalInScene(a) || a.leaving) return;
+    a.vx = 0;
+    if (a.isBigCat) {
+      if (a.pose !== 'idle' || a.trans) setControlledBigCatPose(a, 'idle');
+      a.stateTimer = rand(1.0, 2.5);
+    } else if (a.isCat) {
+      setControlledCatState(a, 'sit');
+      a.stateTimer = rand(1.0, 2.5);
+    } else {
+      if (a.state !== 'idle') setControlledDogState(a, 'idle');
+      a.stateTimer = rand(1.0, 2.5);
+    }
+  }
+
+  function highlightAnimal(a) {
+    if (highlightedAnimal && highlightedAnimal !== a) resumeHighlightedAnimal(highlightedAnimal);
+    highlightedAnimal = a || null;
+    if (a) holdHighlightedAnimalIdle(a);
+  }
+
+  function isSelectableAnimal(a) {
+    return !!a && !a.leaving && a.x > camera.x - 40 && a.x < camera.x + W + 40;
+  }
+
+  function selectionCandidates() {
+    var list = [];
+    var i;
+    for (i = 0; i < dogs.length; i++) if (isSelectableAnimal(dogs[i])) list.push(dogs[i]);
+    for (i = 0; i < cats.length; i++) if (isSelectableAnimal(cats[i])) list.push(cats[i]);
+    for (i = 0; i < bigCats.length; i++) if (isSelectableAnimal(bigCats[i])) list.push(bigCats[i]);
+    list.sort(function (a, b) { return a.x - b.x || a.id - b.id; });
+    return list;
+  }
+
+  function nearestSelectionCandidate(list, centerX) {
+    var best = null;
+    var bestDist = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var d = Math.abs(list[i].x - centerX);
+      if (d < bestDist) { bestDist = d; best = list[i]; }
+    }
+    return best;
+  }
+
+  function validSelectionList() {
+    var out = [];
+    for (var i = 0; i < selectionList.length; i++) {
+      var a = selectionList[i];
+      if (a && animalInScene(a) && !a.leaving && isSelectableAnimal(a)) out.push(a);
+    }
+    return out;
+  }
+
+  function enterSelectionMode() {
+    selectionList = selectionCandidates();
+    if (!selectionList.length) {
+      showHud('No animals to select');
+      return;
+    }
+    controlledAnimal = null;
+    controlMode = 'selecting';
+    highlightAnimal(nearestSelectionCandidate(selectionList, camera.x + W / 2));
+    showControlHud();
+  }
+
+  function cycleSelection(direction) {
+    var list = validSelectionList();
+    if (!list.length) {
+      cancelSelectionMode();
+      return;
+    }
+    selectionList = list;
+    var idx = list.indexOf(highlightedAnimal);
+    if (idx < 0) {
+      highlightAnimal(nearestSelectionCandidate(list, camera.x + W / 2));
+    } else {
+      idx = (idx + direction + list.length) % list.length;
+      highlightAnimal(list[idx]);
+    }
+    showControlHud();
+  }
+
+  function cancelSelectionMode() {
+    var a = highlightedAnimal;
+    highlightedAnimal = null;
+    controlMode = 'free';
+    selectionList = [];
+    resumeHighlightedAnimal(a);
+    showHud('Selection cancelled');
+  }
+
+  function confirmSelection() {
+    var list = validSelectionList();
+    var a = highlightedAnimal;
+    if (list.indexOf(a) === -1) a = list.length ? nearestSelectionCandidate(list, camera.x + W / 2) : null;
+    if (!a) {
+      cancelSelectionMode();
+      return;
+    }
+    highlightedAnimal = null;
+    selectionList = [];
+    controlledAnimal = a;
+    controlMode = 'controlled';
+    a.controlGait = 'walk';
+    a.vx = 0;
+    if (a.isBigCat) setControlledBigCatPose(a, 'idle');
+    else if (a.isCat) setControlledCatState(a, 'idle');
+    else setControlledDogState(a, 'idle');
+    showControlHud();
+  }
+
+  function releaseControlledAnimal(reason) {
+    var a = controlledAnimal;
+    controlledAnimal = null;
+    highlightedAnimal = null;
+    selectionList = [];
+    controlMode = 'free';
+    if (!a) return;
+    a.controlGait = null;
+    if (a.isBigCat) {
+      a.dwellTimer = rand(BIG_CAT_STAY_RANGE[0], BIG_CAT_STAY_RANGE[1]);
+      if (!a.leaving) {
+        setControlledBigCatPose(a, 'idle');
+        a.stateTimer = rand(1.0, 2.5);
+        a.vx = 0;
+      }
+    } else if (a.isCat) {
+      if (!a.leaving) {
+        setControlledCatState(a, 'sit');
+        a.vx = 0;
+      }
+    } else {
+      a.dwellTimer = rand(DOG_STAY_RANGE[0], DOG_STAY_RANGE[1]);
+      if (!a.leaving) {
+        setControlledDogState(a, 'idle');
+        a.stateTimer = rand(1.0, 2.5);
+        a.vx = 0;
+      }
+    }
+    if (reason === 'release') showHud('Released ' + controlAnimalLabel(a));
+  }
+
+  function standControlledAnimal() {
+    var a = controlledAnimal;
+    if (!a || !animalInScene(a) || a.leaving) return;
+    a.controlGait = 'walk';
+    a.vx = 0;
+    if (a.isBigCat) setControlledBigCatPose(a, 'idle');
+    else if (a.isCat) setControlledCatState(a, 'idle');
+    else setControlledDogState(a, 'idle');
+    showControlHud();
+  }
+
+  function moveControlledAnimal(direction) {
+    var a = controlledAnimal;
+    if (!a || !animalInScene(a) || a.leaving) return;
+    var moving;
+    if (a.isBigCat) moving = a.pose === 'walk' || a.pose === 'run' || !!(a.trans && (a.trans.target === 'walk' || a.trans.target === 'run'));
+    else if (a.isCat) moving = a.state === 'walk' || a.state === 'pounce';
+    else moving = a.state === 'walk' || a.state === 'zoom' || a.state === 'trot';
+    var sameDir = moving && a.dir === direction;
+    a.dir = direction;
+    if (!moving) {
+      a.controlGait = 'walk';
+      if (a.isBigCat) setControlledBigCatPose(a, 'walk');
+      else if (a.isCat) setControlledCatState(a, 'walk');
+      else setControlledDogState(a, 'walk');
+    } else {
+      if (!a.controlGait) a.controlGait = 'walk';
+      if (sameDir) a.controlGait = a.controlGait === 'walk' ? 'run' : 'walk';
+      var target = a.controlGait === 'run' ? 'run' : 'walk';
+      if (a.isBigCat) setControlledBigCatPose(a, target);
+      else if (a.isCat) setControlledCatState(a, 'walk');
+      else setControlledDogState(a, a.controlGait === 'run' ? 'zoom' : 'walk');
+    }
+    showControlHud();
+  }
+
+  function cycleControlledRest() {
+    var a = controlledAnimal;
+    if (!a || !animalInScene(a) || a.leaving) return;
+    var states;
+    var moving;
+    var current;
+    if (a.isBigCat) {
+      states = bigCatSheetName(a) === 'pixel' ? ['idle', 'sit'] : ['idle', 'sit', 'lie'];
+      moving = a.pose === 'walk' || a.pose === 'run' || !!(a.trans && (a.trans.target === 'walk' || a.trans.target === 'run'));
+      current = moving ? null : a.pose;
+    } else if (a.isCat) {
+      states = ['idle', 'sit'];
+      moving = a.state === 'walk' || a.state === 'pounce';
+      current = moving ? null : (a.state === 'sit' ? 'sit' : 'idle');
+    } else {
+      states = ['idle', 'sit'];
+      moving = a.state === 'walk' || a.state === 'zoom' || a.state === 'trot';
+      current = moving ? null : a.state;
+    }
+    var idx = current == null ? -1 : states.indexOf(current);
+    var target = idx < 0 ? states[0] : states[(idx + 1) % states.length];
+    a.controlGait = 'walk';
+    if (a.isBigCat) setControlledBigCatPose(a, target);
+    else if (a.isCat) setControlledCatState(a, target);
+    else setControlledDogState(a, target);
+    showControlHud();
+  }
+
+  function setControlledDogState(d, state) {
+    if (d.state !== state) {
+      d.state = state;
+      resetDogClipPhase(d);
+    }
+    d.stateTimer = 0;
+  }
+
+  function setControlledCatState(c, state) {
+    if (c.state !== state) {
+      c.state = state;
+      c.spriteRow = catPoseRow(c);
+    }
+    c.stateTimer = 0;
+  }
+
+  function setControlledBigCatPose(b, pose) {
+    if (b.pose === pose && !b.trans) {
+      b.state = pose;
+      return;
+    }
+    beginBigCatFade(b);
+    b.trans = null;
+    b.pose = pose;
+    b.state = pose;
+  }
+
+  function controlledScreenMargin(a) {
+    var unit = H * 0.135 * dogGroundScale(a.by) * a.sizeVar * viewScale;
+    return a.isBigCat ? Math.max(80, unit * 0.62) : Math.max(50, unit * 0.48);
+  }
+
+  function updateControlledDog(d, dt) {
+    var speed = d.state === 'zoom' ? CONTROL_DOG_RUN_SPEED : (d.state === 'walk' ? CONTROL_DOG_WALK_SPEED : 0);
+    var targetVx = d.dir * speed;
+    var ease = speed === 0 ? 8 : 5;
+    d.vx += (targetVx - d.vx) * Math.min(1, dt * ease);
+    if (Math.abs(d.vx) < 0.15) d.vx = 0;
+    d.x += d.vx * dt;
+    var margin = controlledScreenMargin(d);
+    if (d.x < margin) {
+      d.x = margin;
+      if (d.vx < 0) {
+        d.vx = 0;
+        if (d.state === 'walk' || d.state === 'zoom') setControlledDogState(d, 'idle');
+      }
+    } else if (d.x > W - margin) {
+      d.x = W - margin;
+      if (d.vx > 0) {
+        d.vx = 0;
+        if (d.state === 'walk' || d.state === 'zoom') setControlledDogState(d, 'idle');
+      }
+    }
+  }
+
+  function updateControlledCat(c, dt) {
+    var speed = c.state === 'walk' ? CONTROL_DOG_WALK_SPEED * 0.7 : 0;
+    var targetVx = c.dir * speed;
+    c.vx += (targetVx - c.vx) * Math.min(1, dt * (speed === 0 ? 8 : 5));
+    if (Math.abs(c.vx) < 0.15) c.vx = 0;
+    c.x += c.vx * dt;
+    var margin = controlledScreenMargin(c);
+    if (c.x < margin) { c.x = margin; c.vx = 0; if (c.state === 'walk') setControlledCatState(c, 'sit'); }
+    else if (c.x > W - margin) { c.x = W - margin; c.vx = 0; if (c.state === 'walk') setControlledCatState(c, 'sit'); }
+  }
+
+  function updateControlledBigCat(b, dt) {
+    if (b.fade) {
+      b.fade.age += dt;
+      if (b.fade.age >= b.fade.dur) b.fade = null;
+    }
+    var speed = b.pose === 'run' ? CONTROL_BIGCAT_RUN_SPEED : (b.pose === 'walk' ? CONTROL_BIGCAT_WALK_SPEED : 0);
+    var targetVx = b.dir * speed;
+    var accel = (!b.trans && b.pose === 'run') ? 4.5 : 3.0;
+    b.vx += (targetVx - b.vx) * Math.min(1, dt * accel);
+    if (Math.abs(b.vx) < 0.2) b.vx = 0;
+    b.x += b.vx * dt;
+    var margin = controlledScreenMargin(b);
+    if (b.x < margin) {
+      b.x = margin;
+      if (b.vx < 0) {
+        b.vx = 0;
+        if (b.pose === 'walk' || b.pose === 'run') setControlledBigCatPose(b, 'idle');
+      }
+    } else if (b.x > W - margin) {
+      b.x = W - margin;
+      if (b.vx > 0) {
+        b.vx = 0;
+        if (b.pose === 'walk' || b.pose === 'run') setControlledBigCatPose(b, 'idle');
+      }
+    }
+  }
+
   function maxAnimalCount() {
     var n = Math.round(Number(config.maxAnimals));
     if (!isFinite(n)) n = 4;
@@ -962,12 +1206,18 @@
   }
 
   function updateDog(d, dt) {
-    var leftBound = camera.x - W * 0.08;
-    var rightBound = camera.x + W * 1.08;
-    updateVinishDog(d, dt, leftBound, rightBound);
-    if (!d.leaving) {
-      d.dwellTimer -= dt;
-      if (d.dwellTimer <= 0) retireAnimal(d, 'dog');
+    if (isControlledAnimal(d)) {
+      updateControlledDog(d, dt);
+    } else if (isHighlightedForSelection(d)) {
+      d.vx = 0;
+    } else {
+      var leftBound = camera.x - W * 0.08;
+      var rightBound = camera.x + W * 1.08;
+      updateVinishDog(d, dt, leftBound, rightBound);
+      if (!d.leaving && !isProtectedAnimal(d)) {
+        d.dwellTimer -= dt;
+        if (d.dwellTimer <= 0) retireAnimal(d, 'dog');
+      }
     }
     var info = vinishDogFrameInfo(d);
     if (d.spriteRow !== info.row) {
@@ -980,7 +1230,7 @@
   }
 
   function startLeaving(d) {
-    if (d.leaving) return;
+    if (d.leaving || isProtectedAnimal(d)) return;
     d.leaving = true;
     d.state = 'leave';
     d.stateTimer = 0;
@@ -1059,11 +1309,26 @@
   }
 
   function retireExcess(list, count) {
-    for (var i = list.length - 1; i >= 0 && count > 0; i--) {
-      if (list[i].leaving) continue;
-      startLeaving(list[i]);
-      count--;
+    var retired = 0;
+    for (var i = list.length - 1; i >= 0 && retired < count; i--) {
+      var a = list[i];
+      if (a.leaving || isControlledAnimal(a)) continue;
+      if (a === highlightedAnimal) {
+        highlightedAnimal = null;
+        if (controlMode === 'selecting') controlMode = 'free';
+      }
+      startLeaving(a);
+      retired++;
     }
+    if (retired < count && controlledAnimal && list.indexOf(controlledAnimal) !== -1 && !controlledAnimal.leaving) {
+      var controlled = controlledAnimal;
+      releaseControlledAnimal('trim');
+      if (!controlled.leaving) {
+        startLeaving(controlled);
+        retired++;
+      }
+    }
+    return retired;
   }
 
   function adjustAnimalsToRange() {
@@ -1105,16 +1370,7 @@
     var maxA = maxAnimalCount();
     var minA = minAnimalCount();
     if (activeDogs > limit) {
-      var candidates = [];
-      for (var i = 0; i < dogs.length; i++) {
-        if (!dogs[i].leaving) candidates.push(dogs[i]);
-      }
-      var send = Math.min(2, activeDogs - limit);
-      for (var n = 0; n < send && candidates.length; n++) {
-        var idx = Math.floor(Math.random() * candidates.length);
-        startLeaving(candidates[idx]);
-        candidates.splice(idx, 1);
-      }
+      retireExcess(dogs, activeDogs - limit);
       return;
     }
     if (sceneElapsed - lastIncomingAt > 7 && activeDogs < limit && total < maxA && Math.random() < 0.55) {
@@ -1127,6 +1383,7 @@
   }
 
   function seedScene(targetTotal) {
+    clearControlState();
     dogs = [];
     lastFlockCheck = sceneElapsed;
     lastIncomingAt = sceneElapsed;
@@ -1222,6 +1479,14 @@
       c.poseBlend = 0;
     } else if (c.poseBlend < 1) {
       c.poseBlend = Math.min(1, c.poseBlend + dt * 8);
+    }
+    if (isControlledAnimal(c)) {
+      updateControlledCat(c, dt);
+      return;
+    }
+    if (isHighlightedForSelection(c)) {
+      c.vx = 0;
+      return;
     }
     if (c.leaving) {
       c.x += c.dir * c.runSpeed * dt;
@@ -1454,7 +1719,19 @@
   }
 
   function updateBigCat(b, dt) {
-    if (!b.leaving) {
+    if (isControlledAnimal(b)) {
+      updateControlledBigCat(b, dt);
+      return;
+    }
+    if (isHighlightedForSelection(b)) {
+      if (b.fade) {
+        b.fade.age += dt;
+        if (b.fade.age >= b.fade.dur) b.fade = null;
+      }
+      b.vx = 0;
+      return;
+    }
+    if (!b.leaving && !isProtectedAnimal(b)) {
       b.dwellTimer -= dt;
       if (b.dwellTimer <= 0) retireAnimal(b, 'bigCat');
     }
@@ -1530,16 +1807,7 @@
     var maxA = maxAnimalCount();
     var minA = minAnimalCount();
     if (activeBigCats > limit) {
-      var candidates = [];
-      for (var i = 0; i < bigCats.length; i++) {
-        if (!bigCats[i].leaving) candidates.push(bigCats[i]);
-      }
-      var send = Math.min(1, activeBigCats - limit);
-      for (var n = 0; n < send && candidates.length; n++) {
-        var idx = Math.floor(Math.random() * candidates.length);
-        startLeaving(candidates[idx]);
-        candidates.splice(idx, 1);
-      }
+      retireExcess(bigCats, activeBigCats - limit);
       return;
     }
     if (sceneElapsed - lastBigCatIncomingAt > 12 && activeBigCats < limit && total < maxA && Math.random() < 0.35) {
@@ -1721,7 +1989,6 @@
 
   function updateScene(dt) {
     sceneElapsed += dt;
-    camera.x += currentCameraSpeed() * dt;
     updateDogs(dt);
     updateCats(dt);
     updateBigCats(dt);
@@ -2001,6 +2268,76 @@
     } else {
       drawBigCatClipFrame(sprite, anim.clip, anim.frame, k, sx, groundY, b.dir, 1, sheet);
     }
+  }
+
+  function drawAnimalHighlight(a, active) {
+    if (!a || a.leaving || !animalInScene(a)) return;
+    var sx = a.x - camera.x;
+    if (sx < -260 || sx > W + 260) return;
+    var groundY = H * a.by;
+    var unit = H * 0.135 * dogGroundScale(a.by) * a.sizeVar * viewScale;
+    var topY;
+    var rx;
+    var ry;
+    if (a.isBigCat) {
+      var breed = bigCatBreed(a);
+      var cfg = bigCatSheetConfig(bigCatSheetName(a));
+      var k = unit / (DOG_FRAME_UNIT * breed.size);
+      topY = groundY - cfg.ground * k * 0.55;
+      rx = Math.max(unit * 0.85, cfg.frameW * k * 0.28);
+      ry = Math.max(10, unit * 0.13);
+    } else if (a.isCat) {
+      var cbreed = CAT_BREEDS[a.breedIndex] || CAT_BREEDS[0];
+      var ck = unit / (DOG_FRAME_UNIT * (cbreed ? cbreed.size : 1));
+      topY = groundY - DOG_FRAME_GROUND * ck * 0.52;
+      rx = Math.max(unit * 0.7, DOG_FRAME_W * ck * 0.3);
+      ry = Math.max(8, unit * 0.12);
+    } else {
+      var dbreed = DOG_BREEDS[a.breedIndex] || DOG_BREEDS[0];
+      var dk = unit / (DOG_FRAME_UNIT * dbreed.size);
+      var sh = DOG_VINISH_SHEET;
+      topY = groundY - sh.ground * dk * 0.52;
+      rx = Math.max(unit * 0.7, sh.frameW * dk * 0.3);
+      ry = Math.max(8, unit * 0.12);
+    }
+    var pulse = 0.5 + 0.5 * Math.sin(sceneElapsed * 5.2);
+    var rgb = active ? '255, 222, 120' : '255, 244, 200';
+    var arrowTop = topY - 16 - pulse * 5;
+    ctx.save();
+    ctx.globalAlpha = (active ? 0.8 : 0.55) + pulse * 0.2;
+    ctx.strokeStyle = 'rgba(' + rgb + ', 0.96)';
+    ctx.lineWidth = active ? 3.5 : 2.5;
+    ctx.shadowColor = 'rgba(' + rgb + ', 0.9)';
+    ctx.shadowBlur = active ? 18 : 10;
+    ctx.beginPath();
+    ctx.ellipse(sx, groundY + ry * 0.15, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    var arrow = active ? 14 : 11;
+    ctx.fillStyle = 'rgba(' + rgb + ', 1)';
+    ctx.beginPath();
+    ctx.moveTo(sx, arrowTop + arrow);
+    ctx.lineTo(sx - arrow * 0.82, arrowTop);
+    ctx.lineTo(sx + arrow * 0.82, arrowTop);
+    ctx.closePath();
+    ctx.fill();
+    var label = controlAnimalLabel(a);
+    ctx.font = '600 ' + Math.max(13, Math.min(24, H * 0.021)) + 'px system-ui, -apple-system, Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = 6;
+    ctx.strokeText(label, sx, arrowTop - 5);
+    ctx.fillStyle = active ? '#fff2b0' : '#fffbe8';
+    ctx.fillText(label, sx, arrowTop - 5);
+    ctx.restore();
+  }
+
+  function drawSelectionHighlight() {
+    if (controlMode === 'selecting') drawAnimalHighlight(highlightedAnimal, false);
+    else if (controlMode === 'controlled') drawAnimalHighlight(controlledAnimal, true);
   }
 
   function drawHills() {
@@ -2400,6 +2737,7 @@
       else if (item.isCat) drawCat(item, itemSx, H * item.by);
       else drawDog(item, itemSx, H * item.by);
     }
+    drawSelectionHighlight();
 
     if (pixelScene) drawPixelForeground(P);
     else drawForegroundGrass();
@@ -2428,6 +2766,15 @@
     document.body.appendChild(previewCredit);
     window.tvScreensaverDebug = function () {
       var stats = { total: dogs.length, onScreen: 0, leaving: 0, walking: 0, trotting: 0, zooming: 0, sitting: 0, barking: 0, idle: 0, scale: viewScale, breeds: {} };
+      stats.controlMode = controlMode;
+      stats.highlighted = highlightedAnimal ? controlAnimalLabel(highlightedAnimal) : null;
+      stats.highlightedX = highlightedAnimal ? Math.round(highlightedAnimal.x) : null;
+      stats.highlightedState = highlightedAnimal ? (highlightedAnimal.isBigCat ? highlightedAnimal.pose : highlightedAnimal.state) : null;
+      stats.controlled = controlledAnimal ? controlAnimalLabel(controlledAnimal) : null;
+      stats.controlledX = controlledAnimal ? Math.round(controlledAnimal.x) : null;
+      stats.controlledDir = controlledAnimal ? controlledAnimal.dir : null;
+      stats.controlledState = controlledAnimal ? (controlledAnimal.isBigCat ? controlledAnimal.pose : controlledAnimal.state) : null;
+      stats.controlledGait = controlledAnimal && controlledAnimal.controlGait ? controlledAnimal.controlGait : null;
       for (var i = 0; i < dogs.length; i++) {
         var d = dogs[i];
         var breed = DOG_BREEDS[d.breedIndex] || DOG_BREEDS[0];
@@ -2780,27 +3127,15 @@
   function applyConfigFromState(data) {
     var prevMinAnimals = config.minAnimals;
     var prevMaxAnimals = config.maxAnimals;
-    configNumber(data, 'scrollSpeedSensitivity', 1, 200, false);
-    configNumber(data, 'maxScrollSpeed', 10, 600, false);
-    configNumber(data, 'scaleChangeSensitivity', 0.05, 1, false);
-    configNumber(data, 'minScale', 0.2, 2, false);
-    configNumber(data, 'maxScale', 0.3, 4, false);
     configNumber(data, 'minAnimals', 0, 20, true);
     configNumber(data, 'maxAnimals', 1, 20, true);
     if (config.minAnimals > config.maxAnimals) config.minAnimals = config.maxAnimals;
-    if (config.minScale > config.maxScale) {
-      var lowScale = Math.min(config.minScale, config.maxScale);
-      var highScale = Math.max(config.minScale, config.maxScale);
-      config.minScale = lowScale;
-      config.maxScale = highScale;
-    }
     if (config.maxAnimals !== prevMaxAnimals || config.minAnimals !== prevMinAnimals) {
       lastIncomingAt = -10;
       lastBigCatIncomingAt = -10;
       adjustAnimalsToRange();
     }
-    viewScale = Math.max(config.minScale, Math.min(config.maxScale, viewScale));
-    camera.speed = Math.max(-config.maxScrollSpeed, Math.min(config.maxScrollSpeed, camera.speed));
+    viewScale = 1.0;
   }
 
   function resetLocalState() {
@@ -2811,8 +3146,8 @@
     deviceId = ensureDeviceId();
     acknowledgedReminders = {};
     camera.x = 0;
-    camera.speed = 0;
-    viewScale = Math.max(config.minScale, Math.min(config.maxScale, 1.0));
+    viewScale = 1.0;
+    clearControlState();
     dogs = [];
     nextDogId = 1;
     cats = [];
@@ -2915,37 +3250,5 @@
     root.appendChild(line);
   });
 })();
-</script>
-<script>
-(function () {
-  'use strict';
-
-  var root = document.getElementById('newyearPreview');
-  if (!root) return;
-  var words = ['HAPPY', 'NEWYEARS', 'EVE'];
-  var hues = [354, 28, 48, 130, 168, 198, 224, 268, 304];
-  var idx = 0;
-  var line = document.createElement('div');
-  line.className = 'newyear-line';
-  words.forEach(function (word) {
-    var wordEl = document.createElement('span');
-    wordEl.className = 'newyear-word';
-    Array.from(word).forEach(function (ch) {
-      var letter = document.createElement('span');
-      letter.className = 'newyear-letter';
-      letter.textContent = ch;
-      var hue = hues[idx % hues.length];
-      letter.style.setProperty('--hue', String(hue));
-      letter.style.setProperty('--r0', (((idx % 5) - 2) * 0.9).toFixed(2) + 'deg');
-      letter.style.setProperty('--dur', (8.4 + ((idx * 7) % 9) * 0.16).toFixed(2) + 's');
-      letter.style.setProperty('--delay', (-(idx * 0.42)).toFixed(2) + 's');
-      wordEl.appendChild(letter);
-      idx++;
-    });
-    line.appendChild(wordEl);
-  });
-  root.appendChild(line);
-})();
-</script>
-</body>
+</script></body>
 </html>

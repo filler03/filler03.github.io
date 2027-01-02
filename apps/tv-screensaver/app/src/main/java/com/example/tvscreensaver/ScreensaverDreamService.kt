@@ -100,6 +100,9 @@ class ScreensaverDreamService : DreamService() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
             KeyEvent.KEYCODE_DPAD_UP -> "up"
             KeyEvent.KEYCODE_DPAD_DOWN -> "down"
+            KeyEvent.KEYCODE_DPAD_CENTER -> "select"
+            KeyEvent.KEYCODE_ENTER -> "select"
+            KeyEvent.KEYCODE_NUMPAD_ENTER -> "select"
             else -> null
         }
         if (keyName != null) {

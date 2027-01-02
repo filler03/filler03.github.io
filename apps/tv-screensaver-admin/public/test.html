@@ -551,10 +551,6 @@
   'use strict';
 
   var FIELDS = [
-    { key: 'scrollSpeedSensitivity', label: 'Scroll speed sensitivity', unit: 'px/s per press', min: 1, max: 200, step: 1,
-      help: 'How much each left/right press adds to or subtracts from the scroll speed.' },
-    { key: 'maxScrollSpeed', label: 'Max scroll speed', unit: 'px/s', min: 10, max: 600, step: 5,
-      help: 'Caps the scroll speed in either direction (actual CSS pixels per second).' },
     { key: 'minAnimals', label: 'Min animals', unit: 'animals', min: 0, max: 20, step: 1,
       help: 'Smallest total number of animals (dogs + big cats) kept in the scene. If set above Max animals, Max updates to match.' },
     { key: 'maxAnimals', label: 'Max animals', unit: 'animals', min: 1, max: 20, step: 1,
@@ -564,8 +560,6 @@
   ];
 
   var DEFAULTS = {
-    scrollSpeedSensitivity: 30,
-    maxScrollSpeed: 140,
     minAnimals: 2,
     maxAnimals: 4,
     pollSeconds: 600
