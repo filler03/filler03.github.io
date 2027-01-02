@@ -297,7 +297,8 @@ mobile typing replaces the existing value instead of inserting at its left edge.
   Both pages ignore server `objectDefinitions` and the old tree settings.
   **Interactive controls (live and preview):** there is no camera pan or scale.
   Select enters selection mode (highlighted candidate nearest screen center is
-  frozen in `idle`, with a pulsing ground ring, arrow, and breed label; Left/Right
+  frozen in `idle`, with a subtle translucent pulsing ground ring drawn beneath
+  the animal plus a softer arrow and breed label above; Left/Right
   cycles on-screen active animals using a frozen candidate list; Select confirms;
   Down cancels). While controlling: Left/Right starts walking in that direction;
   same direction again runs (run stays run); opposite direction brakes — run

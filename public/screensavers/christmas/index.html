@@ -2277,10 +2277,10 @@
     }
   }
 
-  function drawAnimalHighlight(a, active) {
-    if (!a || a.leaving || !animalInScene(a)) return;
+  function highlightGeometry(a) {
+    if (!a || a.leaving || !animalInScene(a)) return null;
     var sx = a.x - camera.x;
-    if (sx < -260 || sx > W + 260) return;
+    if (sx < -260 || sx > W + 260) return null;
     var groundY = H * a.by;
     var unit = H * 0.135 * dogGroundScale(a.by) * a.sizeVar * viewScale;
     var topY;
@@ -2307,44 +2307,64 @@
       rx = Math.max(unit * 0.7, sh.frameW * dk * 0.3);
       ry = Math.max(8, unit * 0.12);
     }
-    var pulse = 0.5 + 0.5 * Math.sin(sceneElapsed * 5.2);
-    var rgb = active ? '255, 222, 120' : '255, 244, 200';
-    var arrowTop = topY - 16 - pulse * 5;
+    return { sx: sx, groundY: groundY, topY: topY, rx: rx, ry: ry };
+  }
+
+  function currentHighlightTarget() {
+    if (controlMode === 'selecting') return { animal: highlightedAnimal, active: false };
+    if (controlMode === 'controlled') return { animal: controlledAnimal, active: true };
+    return null;
+  }
+
+  function drawAnimalGroundHighlight(target) {
+    var g = highlightGeometry(target.animal);
+    if (!g) return;
+    var active = target.active;
+    var pulse = 0.5 + 0.5 * Math.sin(sceneElapsed * 3.4);
     ctx.save();
-    ctx.globalAlpha = (active ? 0.8 : 0.55) + pulse * 0.2;
-    ctx.strokeStyle = 'rgba(' + rgb + ', 0.96)';
-    ctx.lineWidth = active ? 3.5 : 2.5;
-    ctx.shadowColor = 'rgba(' + rgb + ', 0.9)';
-    ctx.shadowBlur = active ? 18 : 10;
+    ctx.globalAlpha = (active ? 0.24 : 0.17) + pulse * (active ? 0.09 : 0.06);
+    ctx.strokeStyle = active ? 'rgba(255, 236, 196, 1)' : 'rgba(255, 246, 224, 1)';
+    ctx.lineWidth = active ? 2.1 : 1.6;
+    ctx.shadowColor = 'rgba(255, 236, 196, 0.3)';
+    ctx.shadowBlur = active ? 5 : 3;
     ctx.beginPath();
-    ctx.ellipse(sx, groundY + ry * 0.15, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(g.sx, g.groundY + g.ry * 0.15, g.rx, g.ry, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 1;
-    var arrow = active ? 14 : 11;
-    ctx.fillStyle = 'rgba(' + rgb + ', 1)';
+    ctx.restore();
+  }
+
+  function drawAnimalMarker(target) {
+    var a = target.animal;
+    var g = highlightGeometry(a);
+    if (!g) return;
+    var active = target.active;
+    var pulse = 0.5 + 0.5 * Math.sin(sceneElapsed * 3.8);
+    var rgb = active ? '255, 232, 176' : '255, 244, 214';
+    var arrowTop = g.topY - 16 - pulse * 4;
+    var arrow = active ? 13 : 10;
+    ctx.save();
+    ctx.globalAlpha = active ? 0.86 : 0.68;
+    ctx.fillStyle = 'rgba(' + rgb + ', 0.9)';
+    ctx.shadowColor = 'rgba(' + rgb + ', 0.35)';
+    ctx.shadowBlur = 5;
     ctx.beginPath();
-    ctx.moveTo(sx, arrowTop + arrow);
-    ctx.lineTo(sx - arrow * 0.82, arrowTop);
-    ctx.lineTo(sx + arrow * 0.82, arrowTop);
+    ctx.moveTo(g.sx, arrowTop + arrow);
+    ctx.lineTo(g.sx - arrow * 0.82, arrowTop);
+    ctx.lineTo(g.sx + arrow * 0.82, arrowTop);
     ctx.closePath();
     ctx.fill();
     var label = controlAnimalLabel(a);
     ctx.font = '600 ' + Math.max(13, Math.min(24, H * 0.021)) + 'px system-ui, -apple-system, Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-    ctx.shadowBlur = 6;
-    ctx.strokeText(label, sx, arrowTop - 5);
-    ctx.fillStyle = active ? '#fff2b0' : '#fffbe8';
-    ctx.fillText(label, sx, arrowTop - 5);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = 5;
+    ctx.strokeText(label, g.sx, arrowTop - 5);
+    ctx.fillStyle = active ? 'rgba(255, 242, 184, 0.92)' : 'rgba(255, 250, 230, 0.88)';
+    ctx.fillText(label, g.sx, arrowTop - 5);
     ctx.restore();
-  }
-
-  function drawSelectionHighlight() {
-    if (controlMode === 'selecting') drawAnimalHighlight(highlightedAnimal, false);
-    else if (controlMode === 'controlled') drawAnimalHighlight(controlledAnimal, true);
   }
 
   function drawHills() {
@@ -2731,6 +2751,8 @@
       drawMeadowDetails();
     }
 
+    var highlightTarget = currentHighlightTarget();
+    if (highlightTarget) drawAnimalGroundHighlight(highlightTarget);
     drawables.length = 0;
     for (var ci = 0; ci < dogs.length; ci++) drawables.push(dogs[ci]);
     for (var cc = 0; cc < cats.length; cc++) drawables.push(cats[cc]);
@@ -2744,7 +2766,7 @@
       else if (item.isCat) drawCat(item, itemSx, H * item.by);
       else drawDog(item, itemSx, H * item.by);
     }
-    drawSelectionHighlight();
+    if (highlightTarget) drawAnimalMarker(highlightTarget);
 
     if (pixelScene) drawPixelForeground(P);
     else drawForegroundGrass();
