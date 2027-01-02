@@ -295,6 +295,9 @@ mobile typing replaces the existing value instead of inserting at its left edge.
   pages. Earlier pixel-art pets/winter-tree variants remain in git history
   (winter tree at `a83a006`, chicken at `dbec60c`).
   Both pages ignore server `objectDefinitions` and the old tree settings.
+  In live mode only (`!PREVIEW_MODE`), the page schedules a one-time burst of
+  four shooting stars diagonally across the upper sky roughly 2–12 s after page
+  load (`drawShootingStars`), then never repeats until reload; preview omits it.
   **Interactive controls (live and preview):** there is no camera pan or scale.
   Select enters selection mode (highlighted candidate nearest screen center is
   frozen in `idle`, with a subtle translucent pulsing ground ring drawn beneath
