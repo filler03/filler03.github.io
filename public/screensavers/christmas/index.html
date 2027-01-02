@@ -33,9 +33,7 @@
   }
   #stage {
     position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
+    inset: -8px;
     transition: transform 10s ease-in-out;
     will-change: transform;
   }
@@ -1976,8 +1974,8 @@
   }
 
   function resizeScene() {
-    W = window.innerWidth;
-    H = window.innerHeight;
+    W = el.canvas.clientWidth || window.innerWidth;
+    H = el.canvas.clientHeight || window.innerHeight;
     var dpr = window.devicePixelRatio || 1;
     var scale = Math.min(dpr, 2, 2560 / Math.max(1, Math.max(W, H)));
     if (scale < 0.35) scale = 0.35;
